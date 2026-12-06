@@ -5,6 +5,7 @@ import { viewports } from './layout.js';
 import { LEVELS, trackFor } from './levels.js';
 import { createSlots, dropMissing, entrantsFor, updateLobby } from './lobby.js';
 import { createRace } from './race.js';
+import { ENGINES, engineSound, hears, panFor, soundOf } from './sound.js';
 import { createHud, showJoin, showPause, showResults, showSelect } from './ui.js';
 import { createBackdrop, createRaceView, createRenderer } from './view.js';
 
@@ -32,6 +33,7 @@ const anyPressed = (input, button) => [...input.values()].some((pad) => pad.pres
 
 function leaveRace() {
   session?.view.dispose();
+  session?.engines.stop();
   session = null;
   backdrop = createBackdrop(LEVELS[levelIndex]);
 }
@@ -73,33 +75,46 @@ function enterRace() {
   const level = LEVELS[levelIndex];
   const entrants = entrantsFor(slots);
   const race = createRace({ track: trackFor(level), level, entrants, laps });
+  const humans = race.racers.filter((racer) => racer.human);
+  const rects = viewports(humans.length);
+  // Each player's sounds come from their side of the screen.
+  const pans = new Map(humans.map((racer, i) => [racer, panFor(rects[i])]));
   session = {
     race,
-    rects: viewports(entrants.filter((entrant) => entrant.human).length),
+    humans,
+    rects,
+    pans,
     view: createRaceView(race),
     advance: createDriver(race),
+    engines: audio.engines(humans.map((racer) => ({ engine: ENGINES[level.vehicle], pan: pans.get(racer) }))),
   };
   resumeRace();
 }
 
 function resumeRace() {
-  const { race, rects, advance } = session;
+  const { race, humans, rects, pans, advance, engines } = session;
   const hud = createHud(root, race, rects);
+  const { maxSpeed } = race.level.handling;
+  const engine = ENGINES[race.level.vehicle];
   update = (input, dt) => {
     const pauser = race.racers.find((racer) => input.get(racer.pad)?.pressed.start);
     if (pauser) return enterPause(pauser);
     for (const event of advance(input, dt)) {
-      if (event.racer && !event.racer.human) continue;
-      audio.play(event.type);
+      if (!hears(event)) continue;
+      audio.play(soundOf(event, race.laps), pans.get(event.racer) ?? pans.get(event.by) ?? 0);
+      if (!event.racer?.human || event.racer.finished) continue;
       if (event.type === 'hit') pads.rumble(event.racer.pad);
+      if (event.type === 'bump') pads.rumble(event.racer.pad, 0.3, 120);
     }
     if (race.phase === 'finished') return enterResults();
+    engines.update(humans.map((racer) => engineSound(engine, racer, maxSpeed)));
     hud.update(input);
   };
 }
 
 // Only the player who paused can resume or quit, so a brake press elsewhere does not end the race.
 function enterPause(pauser) {
+  session.engines.mute();
   showPause(root, pauser.name);
   update = (input) => {
     const pad = input.get(pauser.pad);
@@ -109,6 +124,7 @@ function enterPause(pauser) {
 }
 
 function enterResults() {
+  session.engines.mute();
   showResults(root, session.race);
   update = after(RESULTS_HOLD, (input) => {
     if (anyPressed(input, 'a')) enterSelect();

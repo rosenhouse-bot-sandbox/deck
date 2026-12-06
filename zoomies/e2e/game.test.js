@@ -24,12 +24,40 @@ after(async () => {
   server?.kill();
 });
 
+// Taps everything the page sends to its speakers, and returns how loud it is.
+function tapSpeakers() {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    if (target instanceof AudioDestinationNode) {
+      window.speakers ??= new AnalyserNode(target.context, { fftSize: 2048 });
+      connect.call(this, window.speakers);
+    }
+    return connect.call(this, target, ...rest);
+  };
+  // Counts the sources that are playing, or waiting to.
+  window.sources = 0;
+  window.started = 0;
+  const start = AudioScheduledSourceNode.prototype.start;
+  AudioScheduledSourceNode.prototype.start = function (...args) {
+    window.sources++;
+    window.started++;
+    this.addEventListener('ended', () => window.sources--);
+    return start.apply(this, args);
+  };
+  window.loudness = () => {
+    const samples = new Float32Array(2048);
+    window.speakers?.getFloatTimeDomainData(samples);
+    return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+  };
+}
+
 async function open() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await installGamepads(page);
+  await page.addInitScript(tapSpeakers);
   await page.goto(GAME);
   await page.waitForSelector('body[data-screen=join]');
   return { page, errors };
@@ -42,6 +70,7 @@ async function selectIsReady(page) {
   await screenIs(page, 'select');
   await page.waitForTimeout(3000);
 }
+const loudness = (page) => page.evaluate(() => window.loudness());
 const text = (page, selector) => page.locator(selector).first().textContent();
 
 async function join(page, players) {
@@ -167,8 +196,9 @@ test('a one-lap race with steering help ends on the results, then returns to the
   assert.deepEqual(await page.locator('.rank').allTextContents(), ['1st', '2nd', '3rd', '4th', '5th', '6th']);
 
   // The throttle is still held, and must not skip the results.
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(800);
   await screenIs(page, 'results');
+  assert.ok((await loudness(page)) < 0.001, 'the engine is silent on the results');
   await hold(page, 0, []);
   for (let i = 0; i < 60 && (await page.locator('body[data-screen=results]').count()); i++) await press(page, 0, BUTTON.a);
   await screenIs(page, 'select');
@@ -217,6 +247,40 @@ test('three players get an overview in the fourth quarter', async () => {
   assert.equal(await page.locator('.hud').count(), 3);
   const overview = await pixels(page, { x: 800, y: 420, width: 460, height: 360 });
   assert.ok(share(overview, isAsphalt) > 0.01, 'the overview shows the track');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('engines run during a race and fall silent on pause and on leaving', async () => {
+  const { page, errors } = await open();
+  await join(page, 1);
+  await press(page, 0, BUTTON.a);
+  await screenIs(page, 'race');
+  const engineSources = await page.evaluate(() => window.started);
+  await hold(page, 0, [BUTTON.rt]);
+  await page.waitForTimeout(1500);
+  assert.ok((await loudness(page)) > 0.01, 'the engine is audible');
+  await page.waitForTimeout(2000);
+  assert.ok((await page.evaluate(() => window.started)) > engineSources, 'the countdown beeps');
+
+  await hold(page, 0, []);
+  await press(page, 0, BUTTON.start);
+  await screenIs(page, 'pause');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness(page)) < 0.001, 'the paused engine is silent');
+
+  await press(page, 0, BUTTON.a);
+  await screenIs(page, 'race');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness(page)) > 0.01, 'the engine starts again');
+
+  await press(page, 0, BUTTON.start);
+  await screenIs(page, 'pause');
+  await press(page, 0, BUTTON.b);
+  await screenIs(page, 'select');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness(page)) < 0.001, 'the engine stops after the race');
+  assert.equal(await page.evaluate(() => window.sources), 0, 'no sound is left playing');
   assert.deepEqual(errors, []);
   await page.close();
 });

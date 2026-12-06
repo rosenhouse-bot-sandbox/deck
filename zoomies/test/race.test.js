@@ -37,6 +37,12 @@ describe('countdown', () => {
     expect(events.map((e) => e.type)).toEqual(['tick', 'tick']);
     expect(steps(race, 1).map((e) => e.type)).toContain('go');
   });
+
+  it('lets racers rev on the grid', () => {
+    const race = createRace({ track, level, entrants: [{ human: true }, { human: true }], rng: seeded() });
+    stepRace(race, { 0: { ...GO, throttle: 0.6 } }, DT);
+    expect(race.racers.map((r) => r.throttle)).toEqual([0.6, 0]);
+  });
 });
 
 describe.each(LEVELS)('bots on $name', (level) => {
@@ -79,6 +85,20 @@ describe('laps', () => {
     expect(lapOf(race, racer)).toBe(2);
     racer.dist = 3 * track.n + 5;
     expect(lapOf(race, racer)).toBe(3);
+  });
+
+  it('announces each new lap, but not the finish', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const crossLine = (lap) => {
+      place(racer, track.n - 3);
+      racer.slide = racer.heading;
+      racer.dist = lap * track.n - 3;
+      return steps(race, 1, () => ({ 0: GO })).filter((e) => e.racer === racer);
+    };
+    expect(crossLine(1)).toEqual([{ type: 'lap', racer, lap: 2 }]);
+    expect(crossLine(2)).toEqual([{ type: 'lap', racer, lap: 3 }]);
+    expect(crossLine(3)).toEqual([{ type: 'finish', racer }]);
   });
 });
 
@@ -148,6 +168,29 @@ describe('road', () => {
     expect(Math.abs(racer.offset)).toBeLessThanOrEqual(level.halfWidth + level.shoulder + 0.01);
     // Scraping the wall costs more speed than the rough ground alone.
     expect(racer.speed).toBeLessThan(level.handling.maxSpeed * level.offroad * 0.8);
+  });
+
+  it('bumps once on hitting the wall, and knows while it is against it', () => {
+    const race = start();
+    const racer = race.racers[0];
+    racer.heading = racer.slide += Math.PI / 2;
+    const events = steps(race, 3, () => ({ 0: GO }));
+    expect(events.filter((e) => e.type === 'bump')).toEqual([{ type: 'bump', racer }]);
+    expect(racer.wall).toBe(true);
+    place(racer, racer.s);
+    stepRace(race, {}, DT);
+    expect(racer.wall).toBe(false);
+  });
+
+  it('does not bump when creeping into the wall', () => {
+    const race = start();
+    const racer = race.racers[0];
+    place(racer, 100, level.halfWidth + level.shoulder - 0.2);
+    racer.heading = racer.slide = racer.heading + Math.PI / 2;
+    racer.speed = 3;
+    const events = steps(race, 1);
+    expect(racer.wall).toBe(true);
+    expect(events).toEqual([]);
   });
 
   it('turns a racer who hits the wall along the track, so nobody gets stuck', () => {
@@ -285,9 +328,9 @@ describe('power-ups', () => {
     racer.item = 'shield';
     stepRace(race, { 0: { ...GO, use: true } }, DT);
     expect(race.events).toEqual([{ type: 'use', racer, item: 'shield' }]);
-    steps(race, 5.5);
+    expect(steps(race, 5.5)).toEqual([]);
     expect(racer.shield).toBeGreaterThan(0);
-    steps(race, 1);
+    expect(steps(race, 1)).toEqual([{ type: 'expire', racer, item: 'shield' }]);
     expect(racer.shield).toBe(0);
   });
 
@@ -329,7 +372,7 @@ describe('power-ups', () => {
 
     Object.assign(victim, { x: race.goo[0].x, z: race.goo[0].z, index: 100, speed: 20 });
     stepRace(race, {}, DT);
-    expect(race.events).toEqual([{ type: 'hit', racer: victim }]);
+    expect(race.events).toEqual([{ type: 'hit', racer: victim, item: 'goo', by: dropper }]);
     expect(victim.spin).toBeGreaterThan(1.1);
     expect(race.goo).toHaveLength(0);
     const { heading } = victim;
@@ -343,7 +386,7 @@ describe('power-ups', () => {
     stepRace(race, { 2: { ...GO, use: true } }, DT);
     Object.assign(shielded, { x: race.goo[0].x, z: race.goo[0].z, index: 200 });
     stepRace(race, {}, DT);
-    expect(race.events).toEqual([{ type: 'block', racer: shielded }]);
+    expect(race.events).toEqual([{ type: 'block', racer: shielded, item: 'goo', by: dropper }]);
     expect(shielded).toMatchObject({ spin: 0, shield: 0 });
     expect(race.goo).toHaveLength(0);
   });
@@ -357,7 +400,7 @@ describe('power-ups', () => {
     stepRace(race, { 0: { ...GO, use: true } }, DT);
     expect(race.balls).toHaveLength(1);
     const events = steps(race, 3);
-    expect(events.find((e) => e.type === 'hit').racer).toBe(target);
+    expect(events.find((e) => e.type === 'hit')).toEqual({ type: 'hit', racer: target, item: 'ball', by: thrower });
     expect(thrower.spin).toBe(0);
     expect(race.balls).toHaveLength(0);
   });
