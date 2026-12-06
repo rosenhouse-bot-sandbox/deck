@@ -258,7 +258,8 @@ export function stepRace(race, inputs, dt) {
     const input = inputs[racer.id] ?? IDLE;
     const lap = lapOf(race, racer);
     moveRacer(race, racer, input, dt);
-    if (lapOf(race, racer) > lap) race.events.push({ type: 'lap', racer, lap: lapOf(race, racer) });
+    const next = lapOf(race, racer);
+    if (next > lap) race.events.push({ type: 'lap', racer, lap: next });
     collect(race, racer, input, dt);
   }
   separate(race.racers);

@@ -4,8 +4,9 @@ import { SOUNDS, engineLevel } from './sound.js';
 const GLIDE = 0.04;
 const FADE = 0.08;
 const VIBRATO_CENTS = 25;
-// The noise layer of an engine is quieter than its tone.
 const NOISE_LEVEL = 0.5;
+// Players' engines are detuned by up to this many cents, so they do not add up in phase.
+const SPREAD_CENTS = 15;
 
 const silentEngines = { update() {}, mute() {}, stop() {} };
 
@@ -29,8 +30,12 @@ export function createAudio() {
       const noise = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
       noise.getChannelData(0).forEach((_, i, data) => (data[i] = Math.random() * 2 - 1));
       graph = { context, master, noise };
+      // Engines only change on animation frames, which stop in a hidden page.
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) context.suspend();
+      });
     }
-    if (graph.context.state === 'suspended') graph.context.resume().catch(() => {});
+    if (graph.context.state !== 'running' && !document.hidden) graph.context.resume().catch(() => {});
     return graph;
   }
 
@@ -74,8 +79,9 @@ export function createAudio() {
     const chug = new GainNode(context, { gain: 1 - engine.chug });
     const filter = new BiquadFilterNode(context, { type: 'lowpass', Q: 2 });
     filter.connect(body).connect(chug).connect(out);
-    const main = new OscillatorNode(context, { type: engine.wave });
-    const sub = new OscillatorNode(context, { type: 'sine' });
+    const detune = (Math.random() * 2 - 1) * SPREAD_CENTS;
+    const main = new OscillatorNode(context, { type: engine.wave, detune });
+    const sub = new OscillatorNode(context, { type: 'sine', detune });
     const subLevel = new GainNode(context, { gain: 0.6 });
     main.connect(filter);
     sub.connect(subLevel).connect(filter);
@@ -102,10 +108,10 @@ export function createAudio() {
     const band = new BiquadFilterNode(context, { type: 'bandpass', Q: 1 });
     const hissLevel = new GainNode(context, { gain: 0 });
     hiss.connect(band).connect(hissLevel).connect(out);
-    sources.push(hiss);
 
     const now = context.currentTime;
     for (const source of sources) source.start(now);
+    hiss.start(now, Math.random());
 
     return {
       update(sound) {
@@ -119,7 +125,8 @@ export function createAudio() {
         hissLevel.gain.setTargetAtTime(sound.noise * NOISE_LEVEL, at, GLIDE);
       },
       stop(at) {
-        for (const source of sources) source.stop(at);
+        for (const source of [...sources, hiss]) source.stop(at);
+        main.onended = () => out.disconnect();
       },
     };
   }
@@ -137,8 +144,7 @@ export function createAudio() {
     // Starts one engine for each of `voices`, a list of { engine, pan }.
     // `update(sounds)` takes one `engineSound` per voice, and unmutes them.
     engines(voices) {
-      const graph = start();
-      if (!graph) return silentEngines;
+      if (!start()) return silentEngines;
       const { context } = graph;
       const bus = new GainNode(context, { gain: 0 });
       bus.connect(graph.master);
@@ -148,6 +154,7 @@ export function createAudio() {
       const fadeTo = (gain) => bus.gain.setTargetAtTime(gain, context.currentTime, FADE);
       return {
         update(sounds) {
+          start();
           if (muted) fadeTo(level);
           muted = false;
           sounds.forEach((sound, i) => engines[i].update(sound));
@@ -160,7 +167,6 @@ export function createAudio() {
           fadeTo(0);
           const end = context.currentTime + FADE * 5;
           for (const engine of engines) engine.stop(end);
-          setTimeout(() => bus.disconnect(), FADE * 5000 + 100);
         },
       };
     },

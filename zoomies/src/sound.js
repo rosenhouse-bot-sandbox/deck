@@ -34,7 +34,7 @@ function revs(engine, fraction) {
 export function engineSound(engine, racer, maxSpeed) {
   const fraction = clamp(Math.abs(racer.speed) / maxSpeed, 0, 1.5);
   // A slow engine revs freely on the throttle, as on the grid.
-  const freeRev = 0.6 * racer.throttle * (1 - Math.min(1, fraction * 3));
+  const freeRev = 0.6 * racer.throttle * Math.max(0, 1 - fraction);
   const rpm = Math.max(revs(engine, fraction) + 0.1 * racer.throttle, freeRev) * (racer.boost > 0 ? 1.15 : 1);
   const open = clamp(0.3 * rpm + 0.7 * racer.throttle, 0, 1);
   const [low, high] = engine.cutoff;
@@ -91,8 +91,11 @@ export function soundOf(event, laps) {
   return event.item ? `${event.type}-${event.item}` : event.type;
 }
 
-// Players share one speaker, so they hear events that concern any of them, but not bots among themselves.
-export const hears = (event) => !event.racer || event.racer.human || Boolean(event.by?.human);
+// Players share one speaker, so they hear events that concern any of them, but not bots among
+// themselves. A player who has finished is driven by a bot, so is quiet after the finish.
+const playing = (racer) => Boolean(racer?.human && !racer.finished);
+export const hears = (event) =>
+  !event.racer || playing(event.racer) || playing(event.by) || (event.type === 'finish' && event.racer.human);
 
 // A player in a quarter of the screen hears their sounds from that side.
 export const panFor = (rect) => (rect.w < 1 ? (rect.x < 0.5 ? -0.5 : 0.5) : 0);

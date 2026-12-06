@@ -95,18 +95,19 @@ function resumeRace() {
   const { race, humans, rects, pans, advance, engines } = session;
   const hud = createHud(root, race, rects);
   const { maxSpeed } = race.level.handling;
+  const engine = ENGINES[race.level.vehicle];
   update = (input, dt) => {
     const pauser = race.racers.find((racer) => input.get(racer.pad)?.pressed.start);
     if (pauser) return enterPause(pauser);
     for (const event of advance(input, dt)) {
       if (!hears(event)) continue;
       audio.play(soundOf(event, race.laps), pans.get(event.racer) ?? pans.get(event.by) ?? 0);
-      if (!event.racer?.human) continue;
+      if (!event.racer?.human || event.racer.finished) continue;
       if (event.type === 'hit') pads.rumble(event.racer.pad);
       if (event.type === 'bump') pads.rumble(event.racer.pad, 0.3, 120);
     }
     if (race.phase === 'finished') return enterResults();
-    engines.update(humans.map((racer) => engineSound(ENGINES[race.level.vehicle], racer, maxSpeed)));
+    engines.update(humans.map((racer) => engineSound(engine, racer, maxSpeed)));
     hud.update(input);
   };
 }

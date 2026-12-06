@@ -107,6 +107,14 @@ describe('sound effects', () => {
     expect(hears({ type: 'hit', racer: human, by: bot })).toBe(true);
   });
 
+  it('quietens a finished player, whom a bot drives', () => {
+    const finished = { human: true, finished: true };
+    expect(hears({ type: 'finish', racer: finished })).toBe(true);
+    expect(hears({ type: 'use', racer: finished })).toBe(false);
+    expect(hears({ type: 'hit', racer: bot, by: finished })).toBe(false);
+    expect(hears({ type: 'hit', racer: finished, by: human })).toBe(true);
+  });
+
   it('keeps every sound short and quiet enough to overlap', () => {
     for (const [name, layers] of Object.entries(SOUNDS)) {
       for (const layer of layers) {

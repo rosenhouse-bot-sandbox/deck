@@ -170,7 +170,7 @@ describe('road', () => {
     expect(racer.speed).toBeLessThan(level.handling.maxSpeed * level.offroad * 0.8);
   });
 
-  it('bumps once on hitting the wall, and scrapes while against it', () => {
+  it('bumps once on hitting the wall, and knows while it is against it', () => {
     const race = start();
     const racer = race.racers[0];
     racer.heading = racer.slide += Math.PI / 2;
