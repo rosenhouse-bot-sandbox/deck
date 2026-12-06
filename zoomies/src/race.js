@@ -13,6 +13,8 @@ const SPIN_TIME = 1.2;
 const STRAGGLER_GRACE = 30;
 // A racer against the wall turns to face along the track at this rate, per second.
 const WALL_TURN = 3;
+// Hitting the wall faster than this, in metres per second, makes a bump sound.
+const BUMP_SPEED = 8;
 
 const BOX_ROWS = [0.12, 0.37, 0.62, 0.87];
 const PAD_SPOTS = [0.25, 0.5, 0.75];
@@ -31,6 +33,7 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
       heading: start.heading,
       slide: start.heading,
       speed: 0,
+      throttle: 0,
       index: wrap(s, track.n),
       s: wrap(s, track.n),
       // `dist` counts samples travelled since the start line. It is negative on the grid.
@@ -38,6 +41,7 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
       offset: lane,
       lane: lane + (rng() - 0.5) * 4,
       offroad: false,
+      wall: false,
       place: id + 1,
       finished: false,
       finishTime: null,
@@ -92,15 +96,17 @@ function rollItem(race, racer) {
   return 'turbo';
 }
 
-function hit(race, racer) {
+// `hazard` is the goo or ball that hit `racer`.
+function hit(race, racer, item, hazard) {
+  const by = race.racers[hazard.owner];
   if (racer.shield > 0) {
     racer.shield = 0;
-    race.events.push({ type: 'block', racer });
+    race.events.push({ type: 'block', racer, item, by });
     return;
   }
   racer.spin = SPIN_TIME;
   racer.speed *= 0.4;
-  race.events.push({ type: 'hit', racer });
+  race.events.push({ type: 'hit', racer, item, by });
 }
 
 function useItem(race, racer) {
@@ -110,6 +116,7 @@ function useItem(race, racer) {
   if (item === 'shield') racer.shield = 6;
   if (item === 'goo') {
     race.goo.push({
+      owner: racer.id,
       x: racer.x - Math.sin(racer.heading) * 4,
       z: racer.z - Math.cos(racer.heading) * 4,
       s: racer.s,
@@ -122,7 +129,9 @@ function useItem(race, racer) {
 
 function moveRacer(race, racer, input, dt) {
   const { track, level } = race;
+  const shielded = racer.shield > 0;
   for (const timer of ['boost', 'shield', 'spin']) racer[timer] = Math.max(0, racer[timer] - dt);
+  if (shielded && racer.shield === 0) race.events.push({ type: 'expire', racer, item: 'shield' });
 
   if (input.reset && !racer.finished) {
     const centre = pointAt(track, racer.s);
@@ -136,7 +145,10 @@ function moveRacer(race, racer, input, dt) {
 
   let spot = locate(track, racer.x, racer.z, racer.index);
   const limit = level.halfWidth + level.shoulder;
-  if (Math.abs(spot.offset) > limit) {
+  const wasAtWall = racer.wall;
+  racer.wall = Math.abs(spot.offset) > limit;
+  if (racer.wall && !wasAtWall && Math.abs(racer.speed) > BUMP_SPEED) race.events.push({ type: 'bump', racer });
+  if (racer.wall) {
     const excess = spot.offset - Math.sign(spot.offset) * limit;
     const t = track.tan[spot.index];
     racer.x -= t.z * excess;
@@ -199,7 +211,7 @@ function moveHazards(race, dt) {
   race.goo = race.goo.filter((goo) => {
     goo.ttl -= dt;
     const victim = race.racers.find((r) => r.spin <= 0 && near(r, goo, HIT_RADIUS));
-    if (victim) hit(race, victim);
+    if (victim) hit(race, victim, 'goo', goo);
     return !victim && goo.ttl > 0;
   });
   race.balls = race.balls.filter((ball) => {
@@ -211,7 +223,7 @@ function moveHazards(race, dt) {
     if (target) ball.offset += Math.max(-20 * dt, Math.min(20 * dt, target.offset - ball.offset));
     Object.assign(ball, pointAt(track, ball.s, ball.offset));
     const victim = others.find((r) => near(r, ball, HIT_RADIUS));
-    if (victim) hit(race, victim);
+    if (victim) hit(race, victim, 'ball', ball);
     return !victim && ball.ttl > 0;
   });
 }
@@ -227,6 +239,7 @@ function rank(race) {
 // `inputs[id]` is { steer, throttle, brake, use, reset } for each racer.
 export function stepRace(race, inputs, dt) {
   race.events = [];
+  for (const racer of race.racers) racer.throttle = (inputs[racer.id] ?? IDLE).throttle;
   if (race.phase === 'countdown') {
     const before = Math.ceil(race.countdown);
     race.countdown -= dt;
@@ -243,7 +256,9 @@ export function stepRace(race, inputs, dt) {
   for (const box of race.boxes) box.respawn -= dt;
   for (const racer of race.racers) {
     const input = inputs[racer.id] ?? IDLE;
+    const lap = lapOf(race, racer);
     moveRacer(race, racer, input, dt);
+    if (lapOf(race, racer) > lap) race.events.push({ type: 'lap', racer, lap: lapOf(race, racer) });
     collect(race, racer, input, dt);
   }
   separate(race.racers);

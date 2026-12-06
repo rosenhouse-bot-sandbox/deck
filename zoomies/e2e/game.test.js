@@ -16,7 +16,8 @@ before(async () => {
   const up = () => fetch(GAME).then((response) => response.ok, () => false);
   for (let i = 0; i < 50 && !(await up()); i++) await new Promise((resolve) => setTimeout(resolve, 200));
   assert.ok(await up(), 'the preview server is up');
-  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  // The Deck's kiosk tile also lets pages play sound without a click.
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 });
 
 after(async () => {
@@ -217,6 +218,57 @@ test('three players get an overview in the fourth quarter', async () => {
   assert.equal(await page.locator('.hud').count(), 3);
   const overview = await pixels(page, { x: 800, y: 420, width: 460, height: 360 });
   assert.ok(share(overview, isAsphalt) > 0.01, 'the overview shows the track');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// Taps everything the page sends to its speakers, and returns how loud it is.
+function tapSpeakers() {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    if (target instanceof AudioDestinationNode) {
+      window.speakers ??= new AnalyserNode(target.context, { fftSize: 2048 });
+      connect.call(this, window.speakers);
+    }
+    return connect.call(this, target, ...rest);
+  };
+  window.loudness = () => {
+    const samples = new Float32Array(2048);
+    window.speakers?.getFloatTimeDomainData(samples);
+    return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+  };
+}
+
+test('engines run during a race and fall silent on pause and on leaving', async () => {
+  const { page, errors } = await open();
+  await page.addInitScript(tapSpeakers);
+  await page.reload();
+  await page.waitForSelector('body[data-screen=join]');
+  await join(page, 1);
+  await press(page, 0, BUTTON.a);
+  await screenIs(page, 'race');
+  await hold(page, 0, [BUTTON.rt]);
+  await page.waitForTimeout(1500);
+  const loudness = () => page.evaluate(() => window.loudness());
+  assert.ok((await loudness()) > 0.01, 'the engine is audible');
+
+  await hold(page, 0, []);
+  await press(page, 0, BUTTON.start);
+  await screenIs(page, 'pause');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness()) < 0.001, 'the paused engine is silent');
+
+  await press(page, 0, BUTTON.a);
+  await screenIs(page, 'race');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness()) > 0.01, 'the engine starts again');
+
+  await press(page, 0, BUTTON.start);
+  await screenIs(page, 'pause');
+  await press(page, 0, BUTTON.b);
+  await screenIs(page, 'select');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness()) < 0.001, 'the engine stops after the race');
   assert.deepEqual(errors, []);
   await page.close();
 });
