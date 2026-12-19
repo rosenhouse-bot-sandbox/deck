@@ -6,6 +6,7 @@ import { LEVELS, trackFor } from './levels.js';
 import { createSlots, dropMissing, entrantsFor, updateLobby } from './lobby.js';
 import { createRace } from './race.js';
 import { ENGINES, engineSound, hears, panFor, soundOf } from './sound.js';
+import { TOUCH, createTouchPad, firstMode, showTouchControls } from './touch.js';
 import { createHud, showJoin, showPause, showResults, showSelect } from './ui.js';
 import { createBackdrop, createRaceView, createRenderer } from './view.js';
 
@@ -20,6 +21,20 @@ const root = document.querySelector('#ui');
 const pads = createPads();
 const audio = createAudio();
 const slots = createSlots();
+const touchPad = createTouchPad();
+// The hub is outside the installed app, so it has no way back there.
+const hub = !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+
+// `body[data-input]` says whether to show touch controls or pad labels: whichever was used last.
+const setMode = (mode) => (document.body.dataset.input = mode);
+const touchScreen = matchMedia('(any-pointer: coarse)').matches;
+setMode(firstMode({ touchScreen, hover: matchMedia('(any-hover: hover)').matches }));
+addEventListener('pointerdown', (event) => event.pointerType === 'touch' && setMode('touch'), { capture: true });
+for (const type of ['touchend', 'click']) addEventListener(type, () => audio.unlock(), { capture: true });
+root.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-press]');
+  if (button) touchPad.tap(button.dataset.press);
+});
 
 let levelIndex = 0;
 let laps = 3;
@@ -40,14 +55,14 @@ function leaveRace() {
 
 function enterJoin() {
   leaveRace();
-  showJoin(root, slots);
+  showJoin(root, slots, { hub });
   update = (input) => {
     const outcome = updateLobby(slots, input);
-    if (outcome === 'hub') location.href = HUB_URL;
+    if (outcome === 'hub' && hub) location.href = HUB_URL;
     if (outcome === 'start') return enterSelect();
     if (outcome === 'changed') {
       audio.play('menu');
-      showJoin(root, slots);
+      showJoin(root, slots, { hub });
     }
   };
 }
@@ -94,6 +109,7 @@ function enterRace() {
 function resumeRace() {
   const { race, humans, rects, pans, advance, engines } = session;
   const hud = createHud(root, race, rects);
+  if (humans.some((racer) => racer.pad === TOUCH)) showTouchControls(root, touchPad);
   const { maxSpeed } = race.level.handling;
   const engine = ENGINES[race.level.vehicle];
   update = (input, dt) => {
@@ -115,7 +131,7 @@ function resumeRace() {
 // Only the player who paused can resume or quit, so a brake press elsewhere does not end the race.
 function enterPause(pauser) {
   session.engines.mute();
-  showPause(root, pauser.name);
+  showPause(root, pauser.name, pauser.pad === TOUCH);
   update = (input) => {
     const pad = input.get(pauser.pad);
     if (!pad || pad.pressed.a || pad.pressed.start) return resumeRace();
@@ -136,7 +152,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  update(pads.poll(), dt);
+  const input = pads.poll();
+  if ([...input.values()].some((pad) => Object.values(pad.pressed).some(Boolean))) setMode('pad');
+  if (touchScreen) input.set(TOUCH, touchPad.read());
+  update(input, dt);
   if (session) {
     session.view.update(now / 1000, dt);
     session.view.render(renderer, session.rects);
@@ -145,5 +164,6 @@ function frame(now) {
   }
 }
 
+navigator.serviceWorker?.register('./sw.js');
 enterJoin();
 requestAnimationFrame(frame);

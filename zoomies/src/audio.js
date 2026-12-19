@@ -132,6 +132,11 @@ export function createAudio() {
   }
 
   return {
+    // iOS lets audio start only in a touch or click handler.
+    unlock() {
+      start();
+    },
+
     // Plays a sound from `SOUNDS`. `pan` runs from -1 (left) to 1 (right).
     play(name, pan = 0) {
       const graph = start();

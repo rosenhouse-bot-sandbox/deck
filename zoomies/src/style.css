@@ -5,6 +5,35 @@ body {
   overflow: hidden;
   background: #000;
   cursor: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body[data-input='touch'] {
+  cursor: auto;
+}
+
+body[data-input='touch'] .pad-only,
+body:not([data-input='touch']) .touch-only {
+  display: none;
+}
+
+#ui button {
+  all: unset;
+}
+
+body[data-input='touch'] #ui button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0.3em 0.9em;
+  border-radius: 0.8em;
+  background: #fff3;
+  border: 0.3vh solid #fff8;
 }
 
 canvas,
@@ -18,7 +47,7 @@ canvas,
   font-weight: 800;
   color: #fff;
   text-shadow: 0 0.06em 0 #000a, 0 0 0.3em #0008;
-  font-size: 2.4vh;
+  font-size: 2.4vmin;
   user-select: none;
 }
 
@@ -41,7 +70,10 @@ canvas,
 
 .footer {
   position: absolute;
-  bottom: 4vh;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
   font-size: 1.3em;
   white-space: pre;
 }
@@ -52,6 +84,9 @@ canvas,
 }
 
 .slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 20vw;
   padding: 3vh 0;
   border-radius: 2vh;
@@ -70,7 +105,8 @@ canvas,
   font-size: 3em;
 }
 
-.slot .help {
+.slot .help,
+.slot .leave {
   margin-top: 1vh;
   font-size: 0.9em;
 }
@@ -78,12 +114,18 @@ canvas,
 .controls {
   position: absolute;
   bottom: 10vh;
-  white-space: pre;
+  max-inline-size: 90vw;
+  text-align: center;
+  white-space: pre-wrap;
 }
 
 .arrows,
 .laps {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
   font-size: 2em;
+  white-space: pre;
 }
 
 .blurb {
@@ -186,4 +228,102 @@ canvas,
   text-align: center;
   font-size: 2.4em;
   color: #ffe14d;
+}
+
+body[data-input='touch'] .controls {
+  bottom: 13vh;
+}
+
+/* The HUD leaves room for the race controls in the bottom corners. */
+body:has(.touch-controls) .item {
+  bottom: auto;
+  top: 9vmin;
+}
+
+body:has(.touch-controls) .speed {
+  bottom: auto;
+  top: calc(1.5vh + 4.5vmin);
+}
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --edge-left: max(4vmin, env(safe-area-inset-left));
+  --edge-right: max(4vmin, env(safe-area-inset-right));
+  --edge-bottom: max(4vmin, env(safe-area-inset-bottom));
+}
+
+.touch-controls > * {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  border-radius: 50%;
+  background: #fff3;
+  border: 0.4vmin solid #fff8;
+  box-sizing: border-box;
+}
+
+.stick {
+  left: 0;
+  bottom: 0;
+  width: 45%;
+  height: 60%;
+  border-radius: 0;
+  background: none;
+  border: none;
+}
+
+.knob {
+  position: absolute;
+  left: calc(var(--edge-left) + 8vmin);
+  bottom: var(--edge-bottom);
+  width: 18vmin;
+  height: 18vmin;
+  border-radius: 50%;
+  background: #fff4;
+  border: 0.5vmin solid #fffa;
+}
+
+.go {
+  right: var(--edge-right);
+  bottom: var(--edge-bottom);
+  width: 22vmin;
+  height: 22vmin;
+  font-size: 1.6em;
+  background: #3ddc6a88;
+}
+
+.brake {
+  right: calc(var(--edge-right) + 25vmin);
+  bottom: var(--edge-bottom);
+  width: 15vmin;
+  height: 15vmin;
+  font-size: 1.1em;
+  background: #ff4d4d88;
+}
+
+.use {
+  right: calc(var(--edge-right) + 5vmin);
+  bottom: calc(var(--edge-bottom) + 25vmin);
+  width: 12vmin;
+  height: 12vmin;
+  font-size: 2em;
+}
+
+.reset {
+  right: calc(var(--edge-right) + 26vmin);
+  bottom: calc(var(--edge-bottom) + 18vmin);
+  width: 10vmin;
+  height: 10vmin;
+  font-size: 1.8em;
+}
+
+.pause {
+  top: max(1.5vmin, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: 8vmin;
+  height: 8vmin;
 }

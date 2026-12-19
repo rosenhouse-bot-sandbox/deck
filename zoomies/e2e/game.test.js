@@ -1,27 +1,21 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { BUTTON, hold, installGamepads, press } from './gamepad.js';
+import { GAME, HUB, startPreview } from './preview.js';
 
-const HUB = 'http://localhost:4173/';
-const GAME = `${HUB}zoomies/`;
 const LEVEL_IDS = ['circuit', 'dunes', 'lagoon', 'peaks', 'stars'];
-let server;
+let stopPreview;
 let browser;
 
 before(async () => {
-  const vite = ['node_modules/vite/bin/vite.js', 'preview', '--port', '4173', '--strictPort', '--base', '/zoomies/'];
-  server = spawn(process.execPath, vite, { stdio: 'ignore' });
-  const up = () => fetch(GAME).then((response) => response.ok, () => false);
-  for (let i = 0; i < 50 && !(await up()); i++) await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.ok(await up(), 'the preview server is up');
+  stopPreview = await startPreview();
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 });
 
 after(async () => {
   await browser?.close();
-  server?.kill();
+  stopPreview?.();
 });
 
 // Taps everything the page sends to its speakers, and returns how loud it is.
