@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import playwright, { devices } from 'playwright';
+import { BUTTON, installGamepads, press } from './gamepad.js';
+import { GAME, startPreview } from './preview.js';
+
+// CI also runs this file in WebKit, the engine of every iPad browser.
+const engine = process.env.E2E_BROWSER ?? 'chromium';
+const { defaultBrowserType, ...IPAD } = devices['iPad Pro 11 landscape'];
+let stopPreview;
+let browser;
+
+before(async () => {
+  stopPreview = await startPreview();
+  browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {});
+});
+
+after(async () => {
+  await browser?.close();
+  stopPreview?.();
+});
+
+async function open(device = IPAD, init = () => {}) {
+  const context = await browser.newContext(device);
+  const page = await context.newPage();
+  await page.addInitScript(init);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await installGamepads(page);
+  await page.goto(GAME);
+  await page.waitForSelector('body[data-screen=join]');
+  return { page, errors, context };
+}
+
+const screenIs = (page, name) => page.waitForSelector(`body[data-screen=${name}]`);
+const inputIs = (page, mode) => page.waitForSelector(`body[data-input=${mode}]`);
+const text = (page, selector) => page.locator(selector).first().textContent();
+const tap = (page, selector) => page.locator(selector).filter({ visible: true }).first().tap();
+
+// Like a Steam Deck, whose trackpads hover.
+const touchScreenAndMouse = () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 10 });
+
+// Puts a finger on `selector`, `dx` pixels right of its centre, and keeps it there.
+async function touch(page, selector, dx = 0) {
+  await page.locator(selector).evaluate((node, dx) => {
+    const box = node.getBoundingClientRect();
+    const at = { clientX: box.x + box.width / 2 + dx, clientY: box.y + box.height / 2 };
+    const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, ...at };
+    node.dispatchEvent(new PointerEvent('pointerdown', { ...finger, clientX: box.x + box.width / 2 }));
+    node.dispatchEvent(new PointerEvent('pointermove', finger));
+  }, dx);
+}
+
+const lift = (page, selector) =>
+  page.locator(selector).evaluate((node) => node.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true })));
+
+async function startRace(page) {
+  await tap(page, '.slot button');
+  await tap(page, 'button[data-press=start]');
+  await screenIs(page, 'select');
+  await page.waitForTimeout(2000);
+  await tap(page, 'button[data-press=a]');
+  await screenIs(page, 'race');
+}
+
+test('an iPad player joins, races and quits by touch', async () => {
+  const { page, errors, context } = await open();
+  await inputIs(page, 'touch');
+  assert.match(await text(page, '.slot button'), /Tap to join/);
+  await tap(page, '.slot button');
+  assert.equal(await page.locator('.slot.joined').count(), 1);
+  await tap(page, '.slot .help');
+  assert.match(await text(page, '.slot .help'), /ON/);
+  await tap(page, '.slot .help');
+  await tap(page, 'button[data-press=start]');
+  await screenIs(page, 'select');
+  await page.waitForTimeout(2000);
+  await tap(page, '.laps button[data-press=down]');
+  assert.match(await text(page, '.laps'), /2 laps/);
+  await tap(page, '.arrows button[data-press=right]');
+  assert.equal(await page.locator('.title').getAttribute('data-level'), 'dunes');
+  await tap(page, 'button[data-press=a]');
+  await screenIs(page, 'race');
+
+  assert.ok(await page.locator('.touch-controls .go').isVisible(), 'the race controls show');
+  await touch(page, '.touch-controls .go');
+  await page.waitForFunction(() => parseInt(document.querySelector('.speed').textContent) > 40, null, { timeout: 30000 });
+  await touch(page, '.touch-controls .stick', 100);
+  assert.notEqual(await page.locator('.knob').evaluate((node) => node.style.translate), '');
+  await lift(page, '.touch-controls .stick');
+
+  await touch(page, '.touch-controls .pause');
+  await screenIs(page, 'pause');
+  await tap(page, 'button[data-press=b]');
+  await screenIs(page, 'select');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a finger left on GO lets go when the race ends', async () => {
+  const { page, errors, context } = await open();
+  await startRace(page);
+  await touch(page, '.touch-controls .go');
+  await touch(page, '.touch-controls .pause');
+  await screenIs(page, 'pause');
+  await tap(page, 'button[data-press=a]');
+  await screenIs(page, 'race');
+  await page.waitForFunction(() => document.querySelector('.banner').textContent === '');
+  await page.waitForTimeout(1000);
+  assert.equal(await text(page, '.speed'), '0 km/h');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the labels follow the last thing touched or pressed', async () => {
+  const { page, context } = await open();
+  await inputIs(page, 'touch');
+  await press(page, 0, BUTTON.a);
+  await inputIs(page, 'pad');
+  assert.ok(await page.locator('.footer .pad-only').first().isVisible(), 'the pad labels show');
+  await tap(page, '.slot:not(.joined) button');
+  await inputIs(page, 'touch');
+  assert.equal(await page.locator('.slot.joined').count(), 2);
+  await context.close();
+});
+
+test('a touch screen with a pointer that hovers starts with pad labels', async () => {
+  const { page, context } = await open({ viewport: { width: 1280, height: 800 } }, touchScreenAndMouse);
+  assert.equal(await page.evaluate(() => navigator.maxTouchPoints), 10);
+  await inputIs(page, 'pad');
+  await context.close();
+});
+
+test('the game installs to the Home Screen and plays offline', async () => {
+  const { page, errors, context } = await open();
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel=manifest]');
+    const json = await (await fetch(link.href)).json();
+    const icons = await Promise.all(json.icons.map((icon) => fetch(new URL(icon.src, link.href)).then((r) => r.ok)));
+    return { ...json, iconsLoad: icons.every(Boolean) };
+  });
+  assert.equal(manifest.display, 'fullscreen');
+  assert.ok(manifest.iconsLoad, 'the icons load');
+  assert.ok(await page.evaluate(() => fetch(document.querySelector('link[rel=apple-touch-icon]').href).then((r) => r.ok)));
+
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('body[data-screen=join]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the installed game has no way back to the hub', async () => {
+  const installed = () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = (query) => (query.includes('display-mode') ? { matches: true } : matchMedia(query));
+  };
+  const { page, context } = await open(IPAD, installed);
+  assert.doesNotMatch(await page.locator('.footer').textContent(), /hub/);
+  await press(page, 0, BUTTON.y);
+  await page.waitForTimeout(500);
+  assert.equal(page.url(), GAME);
+  await context.close();
+});
