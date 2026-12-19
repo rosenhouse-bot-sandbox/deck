@@ -52,8 +52,9 @@ Here are some possible reviewer personas to use, depending on context:
 Before writing HTML, CSS or client-side JS, read the relevant guides in
 https://github.com/GoogleChrome/modern-web-guidance and follow them.
 
-Browser support: the site runs in current stable Chrome on a Steam Deck.
-Features Chrome supports need no fallbacks.
+Browser support: games run in current stable Chrome on a Steam Deck and in
+current Safari on an iPad. The hub only needs Chrome. Features the target
+browsers support need no fallbacks.
 
 
 ## Editing this file
