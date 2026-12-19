@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import playwright, { devices } from 'playwright';
-import { BUTTON, installGamepads, press } from './gamepad.js';
+import { BUTTON, hold, installGamepads } from './gamepad.js';
 import { GAME, startPreview } from './preview.js';
 
 // CI also runs this file in WebKit, the engine of every iPad browser.
 const engine = process.env.E2E_BROWSER ?? 'chromium';
-const { defaultBrowserType, ...IPAD } = devices['iPad Pro 11 landscape'];
+const { defaultBrowserType, ...ipad } = devices['iPad Pro 11 landscape'];
+// Software rendering at the iPad's real pixel density is too slow to catch a short press.
+const IPAD = { ...ipad, deviceScaleFactor: 1 };
 let stopPreview;
 let browser;
 
@@ -39,7 +41,10 @@ const text = (page, selector) => page.locator(selector).first().textContent();
 const tap = (page, selector) => page.locator(selector).filter({ visible: true }).first().tap();
 
 // Like a Steam Deck, whose trackpads hover.
-const touchScreenAndMouse = () => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 10 });
+const touchScreenAndMouse = () => {
+  const matchMedia = window.matchMedia;
+  window.matchMedia = (query) => (query === '(any-pointer: coarse)' ? { matches: true } : matchMedia(query));
+};
 
 // Puts a finger on `selector`, `dx` pixels right of its centre, and keeps it there.
 async function touch(page, selector, dx = 0) {
@@ -50,6 +55,13 @@ async function touch(page, selector, dx = 0) {
     node.dispatchEvent(new PointerEvent('pointerdown', { ...finger, clientX: box.x + box.width / 2 }));
     node.dispatchEvent(new PointerEvent('pointermove', finger));
   }, dx);
+}
+
+// Software rendering can be slower than a short press, so this holds `button` until `done`.
+async function pressUntil(page, index, button, done) {
+  await hold(page, index, [button]);
+  await done;
+  await hold(page, index, []);
 }
 
 const lift = (page, selector) =>
@@ -69,17 +81,17 @@ test('an iPad player joins, races and quits by touch', async () => {
   await inputIs(page, 'touch');
   assert.match(await text(page, '.slot button'), /Tap to join/);
   await tap(page, '.slot button');
-  assert.equal(await page.locator('.slot.joined').count(), 1);
+  await page.waitForSelector('.slot.joined');
   await tap(page, '.slot .help');
-  assert.match(await text(page, '.slot .help'), /ON/);
+  await page.locator('.slot .help', { hasText: 'ON' }).waitFor();
   await tap(page, '.slot .help');
   await tap(page, 'button[data-press=start]');
   await screenIs(page, 'select');
   await page.waitForTimeout(2000);
   await tap(page, '.laps button[data-press=down]');
-  assert.match(await text(page, '.laps'), /2 laps/);
+  await page.locator('.laps', { hasText: '2 laps' }).waitFor();
   await tap(page, '.arrows button[data-press=right]');
-  assert.equal(await page.locator('.title').getAttribute('data-level'), 'dunes');
+  await page.waitForSelector('.title[data-level=dunes]');
   await tap(page, 'button[data-press=a]');
   await screenIs(page, 'race');
 
@@ -98,7 +110,7 @@ test('an iPad player joins, races and quits by touch', async () => {
   await context.close();
 });
 
-test('a finger left on GO lets go when the race ends', async () => {
+test('a finger left on GO lets go when the screen changes', async () => {
   const { page, errors, context } = await open();
   await startRace(page);
   await touch(page, '.touch-controls .go');
@@ -116,23 +128,22 @@ test('a finger left on GO lets go when the race ends', async () => {
 test('the labels follow the last thing touched or pressed', async () => {
   const { page, context } = await open();
   await inputIs(page, 'touch');
-  await press(page, 0, BUTTON.a);
-  await inputIs(page, 'pad');
+  await pressUntil(page, 0, BUTTON.a, inputIs(page, 'pad'));
   assert.ok(await page.locator('.footer .pad-only').first().isVisible(), 'the pad labels show');
   await tap(page, '.slot:not(.joined) button');
   await inputIs(page, 'touch');
-  assert.equal(await page.locator('.slot.joined').count(), 2);
+  await page.waitForFunction(() => document.querySelectorAll('.slot.joined').length === 2);
   await context.close();
 });
 
 test('a touch screen with a pointer that hovers starts with pad labels', async () => {
   const { page, context } = await open({ viewport: { width: 1280, height: 800 } }, touchScreenAndMouse);
-  assert.equal(await page.evaluate(() => navigator.maxTouchPoints), 10);
+  assert.ok(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches));
   await inputIs(page, 'pad');
   await context.close();
 });
 
-test('the game installs to the Home Screen and plays offline', async () => {
+test('the game installs to the Home Screen', async () => {
   const { page, errors, context } = await open();
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector('link[rel=manifest]');
@@ -143,10 +154,17 @@ test('the game installs to the Home Screen and plays offline', async () => {
   assert.equal(manifest.display, 'fullscreen');
   assert.ok(manifest.iconsLoad, 'the icons load');
   assert.ok(await page.evaluate(() => fetch(document.querySelector('link[rel=apple-touch-icon]').href).then((r) => r.ok)));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 
+// Playwright drives service workers only in Chromium.
+test('the game plays offline, without keeping old builds', { skip: engine !== 'chromium' }, async () => {
+  const { page, errors, context } = await open();
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.evaluate(async () => (await caches.open('zoomies')).put('assets/old-build.js', new Response('')));
   await page.reload();
-  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.waitForFunction(async () => !(await (await caches.open('zoomies')).match('assets/old-build.js')));
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector('body[data-screen=join]');
@@ -161,8 +179,47 @@ test('the installed game has no way back to the hub', async () => {
   };
   const { page, context } = await open(IPAD, installed);
   assert.doesNotMatch(await page.locator('.footer').textContent(), /hub/);
-  await press(page, 0, BUTTON.y);
-  await page.waitForTimeout(500);
+  await pressUntil(page, 0, BUTTON.y, page.waitForTimeout(1000));
   assert.equal(page.url(), GAME);
+  await context.close();
+});
+
+test('a gamepad player does not take the touch controls away from a touch player', async () => {
+  const { page, errors, context } = await open();
+  await tap(page, '.slot button');
+  await pressUntil(page, 0, BUTTON.a, page.waitForFunction(() => document.querySelectorAll('.slot.joined').length === 2));
+  await tap(page, 'button[data-press=start]');
+  await screenIs(page, 'select');
+  await page.waitForTimeout(2000);
+  await tap(page, 'button[data-press=a]');
+  await screenIs(page, 'race');
+  await touch(page, '.touch-controls .stick', 100);
+  await pressUntil(page, 0, BUTTON.a, inputIs(page, 'pad'));
+  assert.ok(await page.locator('.touch-controls .go').isVisible(), 'the touch controls stay');
+  await lift(page, '.touch-controls .stick');
+  await page.waitForTimeout(500);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('only a touch player who paused gets buttons to resume or quit', async () => {
+  const { page, context } = await open();
+  await tap(page, '.slot button');
+  await pressUntil(page, 0, BUTTON.a, page.waitForFunction(() => document.querySelectorAll('.slot.joined').length === 2));
+  await tap(page, 'button[data-press=start]');
+  await screenIs(page, 'select');
+  await page.waitForTimeout(2000);
+  await pressUntil(page, 0, BUTTON.a, screenIs(page, 'race'));
+  await pressUntil(page, 0, BUTTON.start, screenIs(page, 'pause'));
+  assert.equal(await page.locator('.footer button').count(), 0);
+  await context.close();
+});
+
+test('a mouse click does not switch to touch or join a player', async () => {
+  const { page, context } = await open({ viewport: { width: 1280, height: 800 } });
+  await page.locator('.slot button').first().click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.body.dataset.input), 'pad');
+  assert.equal(await page.locator('.slot.joined').count(), 0);
   await context.close();
 });

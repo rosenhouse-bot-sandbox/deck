@@ -88,13 +88,15 @@ export function showSelect(root, levels, index, laps) {
   hint(footer, '', 'b', 'B: back', 'Back');
 }
 
-export function showPause(root, pauser) {
+// Only the pauser can resume, so a touch pauser gets buttons and a pad pauser gets labels.
+export function showPause(root, pauser, touch) {
   const page = screen(root, 'pause');
   element(page, 'title', `${pauser} paused`);
   const footer = element(page, 'footer');
-  element(footer, '', `${pauser}:`, 'span');
-  hint(footer, '', 'a', 'A: keep racing', 'Keep racing');
-  hint(footer, '', 'b', 'B: quit race', 'Quit race');
+  if (touch) {
+    hint(footer, '', 'a', 'Keep racing');
+    hint(footer, '', 'b', 'Quit race');
+  } else element(footer, '', `${pauser}:   A: keep racing   B: quit race`, 'span');
 }
 
 export function showResults(root, race) {

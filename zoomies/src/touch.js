@@ -3,10 +3,10 @@ export const TOUCH = 'touch';
 
 const BUTTONS = ['a', 'b', 'x', 'y', 'start', 'left', 'right', 'up', 'down'];
 
-export const steerFrom = (dx, range) => Math.max(-1, Math.min(1, dx / range));
+export const steerFrom = (dx, range) => (range > 0 ? Math.max(-1, Math.min(1, dx / range)) : 0);
 
 // A Steam Deck has a touch screen too, but it also has trackpads, which hover.
-export const firstMode = ({ touchPoints, hover }) => (touchPoints > 0 && !hover ? 'touch' : 'pad');
+export const firstMode = ({ touchScreen, hover }) => (touchScreen && !hover ? 'touch' : 'pad');
 
 export function createTouchPad() {
   let held = {};
@@ -38,7 +38,7 @@ export function createTouchPad() {
   };
 }
 
-function control(parent, className, label) {
+function part(parent, className, label = '') {
   const node = document.createElement('div');
   node.className = className;
   node.textContent = label;
@@ -47,18 +47,19 @@ function control(parent, className, label) {
   return node;
 }
 
-// Calls `down` when a finger lands on `node`, then `move` and `up` for that finger only.
+// Calls `down` when a finger lands on a free `node`, then `move` and `up` for that finger only.
 function track(node, { down, move = () => {}, up = () => {} }) {
-  const fingers = new Set();
+  let finger = null;
   node.addEventListener('pointerdown', (event) => {
-    // A touch is captured without asking.
-    if (event.pointerType === 'mouse') node.setPointerCapture(event.pointerId);
-    fingers.add(event.pointerId);
+    if (finger !== null) return;
+    finger = event.pointerId;
     down(event);
   });
-  node.addEventListener('pointermove', (event) => fingers.has(event.pointerId) && move(event));
+  node.addEventListener('pointermove', (event) => event.pointerId === finger && move(event));
   const lift = (event) => {
-    if (fingers.delete(event.pointerId) && fingers.size === 0) up(event);
+    if (event.pointerId !== finger) return;
+    finger = null;
+    up(event);
   };
   node.addEventListener('pointerup', lift);
   node.addEventListener('pointercancel', lift);
@@ -68,9 +69,9 @@ function track(node, { down, move = () => {}, up = () => {} }) {
 // never lifts from it, so this starts with every button up.
 export function showTouchControls(root, pad) {
   pad.releaseAll();
-  const layer = control(root, 'touch-controls', '');
-  const stick = control(layer, 'stick', '');
-  const knob = control(stick, 'knob', '');
+  const layer = part(root, 'touch-controls');
+  const stick = part(layer, 'stick');
+  const knob = part(stick, 'knob');
   let origin = 0;
   const steerTo = (dx) => {
     const range = stick.clientHeight * 0.25;
@@ -88,14 +89,14 @@ export function showTouchControls(root, pad) {
   });
 
   const holdButton = (className, label, button) =>
-    track(control(layer, `pedal ${className}`, label), {
+    track(part(layer, className, label), {
       down: () => pad.hold(button, true),
       up: () => pad.hold(button, false),
     });
   holdButton('go', 'GO', 'a');
   holdButton('brake', 'BRAKE', 'b');
 
-  const tapButton = (className, label, button) => track(control(layer, `tap ${className}`, label), { down: () => pad.tap(button) });
+  const tapButton = (className, label, button) => track(part(layer, className, label), { down: () => pad.tap(button) });
   tapButton('use', '★', 'x');
   tapButton('reset', '↺', 'y');
   tapButton('pause', '❚❚', 'start');

@@ -27,8 +27,9 @@ const hub = !matchMedia('(display-mode: fullscreen), (display-mode: standalone)'
 
 // `body[data-input]` says whether to show touch controls or pad labels: whichever was used last.
 const setMode = (mode) => (document.body.dataset.input = mode);
-setMode(firstMode({ touchPoints: navigator.maxTouchPoints, hover: matchMedia('(any-hover: hover)').matches }));
-addEventListener('pointerdown', () => setMode('touch'), { capture: true });
+const touchScreen = matchMedia('(any-pointer: coarse)').matches;
+setMode(firstMode({ touchScreen, hover: matchMedia('(any-hover: hover)').matches }));
+addEventListener('pointerdown', (event) => event.pointerType === 'touch' && setMode('touch'), { capture: true });
 for (const type of ['touchend', 'click']) addEventListener(type, () => audio.unlock(), { capture: true });
 root.addEventListener('click', (event) => {
   const button = event.target.closest('[data-press]');
@@ -130,7 +131,7 @@ function resumeRace() {
 // Only the player who paused can resume or quit, so a brake press elsewhere does not end the race.
 function enterPause(pauser) {
   session.engines.mute();
-  showPause(root, pauser.name);
+  showPause(root, pauser.name, pauser.pad === TOUCH);
   update = (input) => {
     const pad = input.get(pauser.pad);
     if (!pad || pad.pressed.a || pad.pressed.start) return resumeRace();
@@ -153,7 +154,7 @@ function frame(now) {
   last = now;
   const input = pads.poll();
   if ([...input.values()].some((pad) => Object.values(pad.pressed).some(Boolean))) setMode('pad');
-  input.set(TOUCH, touchPad.read());
+  if (touchScreen) input.set(TOUCH, touchPad.read());
   update(input, dt);
   if (session) {
     session.view.update(now / 1000, dt);

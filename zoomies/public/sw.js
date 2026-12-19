@@ -1,26 +1,31 @@
 // Serves from the network when it can, and from the cache when offline.
+// The cache holds the page and what it uses, and nothing from older builds.
 const CACHE = 'zoomies';
 
-// The page loads before this worker runs, so the install caches what the page uses.
-async function precache() {
+async function refresh(page) {
   const cache = await caches.open(CACHE);
-  const page = await fetch('./');
   const html = await page.clone().text();
-  const assets = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((match) => `./${match[1]}`);
-  await cache.put('./', page);
-  await cache.addAll(assets);
+  const assets = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((match) => new URL(match[1], registration.scope).href);
+  for (const url of assets) if (!(await cache.match(url))) await cache.add(url);
+  await cache.put(registration.scope, page);
+  const keep = new Set([registration.scope, ...assets]);
+  for (const request of await cache.keys()) if (!keep.has(request.url)) await cache.delete(request);
 }
 
-self.addEventListener('install', (event) => event.waitUntil(precache().then(() => self.skipWaiting())));
+// The page loads before this worker runs, so the install caches what it uses.
+self.addEventListener('install', (event) => event.waitUntil(fetch(registration.scope).then(refresh).then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-async function respond(request) {
+async function respond(event) {
+  const { request } = event;
+  const navigation = request.mode === 'navigate';
   try {
     const response = await fetch(request);
-    if (response.ok) await (await caches.open(CACHE)).put(request, response.clone());
+    if (navigation && response.ok) event.waitUntil(refresh(response.clone()));
     return response;
   } catch (error) {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    // The page asks for its scripts with an Origin header, which a Vary header would make miss.
+    const cached = await caches.match(navigation ? registration.scope : request, { ignoreVary: true });
     if (cached) return cached;
     throw error;
   }
@@ -28,5 +33,5 @@ async function respond(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method === 'GET' && new URL(request.url).origin === location.origin) event.respondWith(respond(request));
+  if (request.method === 'GET' && new URL(request.url).origin === location.origin) event.respondWith(respond(event));
 });

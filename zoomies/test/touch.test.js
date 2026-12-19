@@ -42,12 +42,16 @@ describe('steerFrom', () => {
     expect(steerFrom(-300, 100)).toBe(-1);
     expect(steerFrom(300, 100)).toBe(1);
   });
+
+  it('does not steer when the stick has no size', () => {
+    expect(steerFrom(0, 0)).toBe(0);
+  });
 });
 
 describe('firstMode', () => {
   it('starts in touch mode only on a touch screen with no hovering pointer', () => {
-    expect(firstMode({ touchPoints: 5, hover: false })).toBe('touch');
-    expect(firstMode({ touchPoints: 5, hover: true })).toBe('pad');
-    expect(firstMode({ touchPoints: 0, hover: false })).toBe('pad');
+    expect(firstMode({ touchScreen: true, hover: false })).toBe('touch');
+    expect(firstMode({ touchScreen: true, hover: true })).toBe('pad');
+    expect(firstMode({ touchScreen: false, hover: false })).toBe('pad');
   });
 });
