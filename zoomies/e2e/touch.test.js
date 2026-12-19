@@ -57,11 +57,25 @@ async function touch(page, selector, dx = 0) {
   }, dx);
 }
 
-// Software rendering can be slower than a short press, so this holds `button` until `done`.
+// The level select ignores input for its first moments of game time, and software rendering
+// makes game time run slower than the clock, so this taps until `done` shows.
+async function tapUntil(page, selector, done) {
+  for (let i = 0; i < 50 && !(await page.locator(done).count()); i++) {
+    await tap(page, selector);
+    await page.waitForTimeout(300);
+  }
+  await page.waitForSelector(done);
+}
+
+// Like `tapUntil`, for a gamepad button.
 async function pressUntil(page, index, button, done) {
-  await hold(page, index, [button]);
-  await done;
-  await hold(page, index, []);
+  for (let i = 0; i < 50 && !(await page.locator(done).count()); i++) {
+    await hold(page, index, [button]);
+    await page.waitForTimeout(300);
+    await hold(page, index, []);
+    await page.waitForTimeout(300);
+  }
+  await page.waitForSelector(done);
 }
 
 const lift = (page, selector) =>
@@ -71,9 +85,7 @@ async function startRace(page) {
   await tap(page, '.slot button');
   await tap(page, 'button[data-press=start]');
   await screenIs(page, 'select');
-  await page.waitForTimeout(2000);
-  await tap(page, 'button[data-press=a]');
-  await screenIs(page, 'race');
+  await tapUntil(page, 'button[data-press=a]', 'body[data-screen=race]');
 }
 
 test('an iPad player joins, races and quits by touch', async () => {
@@ -87,9 +99,7 @@ test('an iPad player joins, races and quits by touch', async () => {
   await tap(page, '.slot .help');
   await tap(page, 'button[data-press=start]');
   await screenIs(page, 'select');
-  await page.waitForTimeout(2000);
-  await tap(page, '.laps button[data-press=down]');
-  await page.locator('.laps', { hasText: '2 laps' }).waitFor();
+  await tapUntil(page, '.laps button[data-press=down]', '.laps:has-text("2 laps")');
   await tap(page, '.arrows button[data-press=right]');
   await page.waitForSelector('.title[data-level=dunes]');
   await tap(page, 'button[data-press=a]');
@@ -128,7 +138,7 @@ test('a finger left on GO lets go when the screen changes', async () => {
 test('the labels follow the last thing touched or pressed', async () => {
   const { page, context } = await open();
   await inputIs(page, 'touch');
-  await pressUntil(page, 0, BUTTON.a, inputIs(page, 'pad'));
+  await pressUntil(page, 0, BUTTON.a, 'body[data-input=pad]');
   assert.ok(await page.locator('.footer .pad-only').first().isVisible(), 'the pad labels show');
   await tap(page, '.slot:not(.joined) button');
   await inputIs(page, 'touch');
@@ -179,7 +189,8 @@ test('the installed game has no way back to the hub', async () => {
   };
   const { page, context } = await open(IPAD, installed);
   assert.doesNotMatch(await page.locator('.footer').textContent(), /hub/);
-  await pressUntil(page, 0, BUTTON.y, page.waitForTimeout(1000));
+  await hold(page, 0, [BUTTON.y]);
+  await page.waitForTimeout(1000);
   assert.equal(page.url(), GAME);
   await context.close();
 });
@@ -187,14 +198,12 @@ test('the installed game has no way back to the hub', async () => {
 test('a gamepad player does not take the touch controls away from a touch player', async () => {
   const { page, errors, context } = await open();
   await tap(page, '.slot button');
-  await pressUntil(page, 0, BUTTON.a, page.waitForFunction(() => document.querySelectorAll('.slot.joined').length === 2));
+  await pressUntil(page, 0, BUTTON.a, '.slot.joined + .slot.joined');
   await tap(page, 'button[data-press=start]');
   await screenIs(page, 'select');
-  await page.waitForTimeout(2000);
-  await tap(page, 'button[data-press=a]');
-  await screenIs(page, 'race');
+  await tapUntil(page, 'button[data-press=a]', 'body[data-screen=race]');
   await touch(page, '.touch-controls .stick', 100);
-  await pressUntil(page, 0, BUTTON.a, inputIs(page, 'pad'));
+  await pressUntil(page, 0, BUTTON.a, 'body[data-input=pad]');
   assert.ok(await page.locator('.touch-controls .go').isVisible(), 'the touch controls stay');
   await lift(page, '.touch-controls .stick');
   await page.waitForTimeout(500);
@@ -205,12 +214,11 @@ test('a gamepad player does not take the touch controls away from a touch player
 test('only a touch player who paused gets buttons to resume or quit', async () => {
   const { page, context } = await open();
   await tap(page, '.slot button');
-  await pressUntil(page, 0, BUTTON.a, page.waitForFunction(() => document.querySelectorAll('.slot.joined').length === 2));
+  await pressUntil(page, 0, BUTTON.a, '.slot.joined + .slot.joined');
   await tap(page, 'button[data-press=start]');
   await screenIs(page, 'select');
-  await page.waitForTimeout(2000);
-  await pressUntil(page, 0, BUTTON.a, screenIs(page, 'race'));
-  await pressUntil(page, 0, BUTTON.start, screenIs(page, 'pause'));
+  await pressUntil(page, 0, BUTTON.a, 'body[data-screen=race]');
+  await pressUntil(page, 0, BUTTON.start, 'body[data-screen=pause]');
   assert.equal(await page.locator('.footer button').count(), 0);
   await context.close();
 });
