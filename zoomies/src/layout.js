@@ -12,3 +12,6 @@ export function viewports(players) {
   if (players === 3) quarters[3].overview = true;
   return quarters;
 }
+
+// Places a spot in the world on a map seen from above, where y points down.
+export const mapPoint = ({ x, z }) => ({ x: -x, y: -z });
