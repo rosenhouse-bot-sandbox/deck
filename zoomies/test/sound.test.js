@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { ITEMS } from '../src/items.js';
 import { LEVELS } from '../src/levels.js';
 import { ENGINES, SOUNDS, engineLevel, engineSound, hears, panFor, soundOf } from '../src/sound.js';
 
-const racer = (fields = {}) => ({ speed: 0, throttle: 0, boost: 0, heading: 0, slide: 0, offroad: false, wall: false, ...fields });
+const racer = (fields = {}) => ({ giant: 0, tiny: 0, flying: false, speed: 0, throttle: 0, boost: 0, heading: 0, slide: 0, offroad: false, wall: false, ...fields });
 const TOP = 40;
 
 describe('engines', () => {
@@ -47,6 +48,17 @@ describe('engines', () => {
     expect(boosted.frequency).toBeGreaterThan(plain.frequency);
   });
 
+  it('makes a giant rumble and a tiny racer squeak', () => {
+    const engine = ENGINES.car;
+    const pitch = (fields) => engineSound(engine, racer({ speed: TOP / 2, ...fields }), TOP).frequency;
+    expect(pitch({ giant: 1 })).toBeLessThan(pitch({}) * 0.8);
+    expect(pitch({ tiny: 1 })).toBeGreaterThan(pitch({}) * 1.3);
+  });
+
+  it('leaves the road noise behind in the air', () => {
+    expect(engineSound(ENGINES.car, racer({ speed: TOP, slide: 0.5, flying: true }), TOP).noise).toBe(0);
+  });
+
   it('adds road noise with speed, more off the road, sliding or scraping the wall', () => {
     const engine = ENGINES.car;
     const noise = (fields) => engineSound(engine, racer({ speed: TOP / 2, ...fields }), TOP).noise;
@@ -82,11 +94,19 @@ describe('sound effects', () => {
       { type: 'pad', racer: human },
       { type: 'bump', racer: human },
       { type: 'finish', racer: human },
-      { type: 'expire', racer: human, item: 'shield' },
+      { type: 'jump', racer: human },
+      { type: 'land', racer: human },
+      { type: 'coin', racer: human },
+      { type: 'jackpot', racer: human },
+      ...['shield', 'giant'].map((item) => ({ type: 'expire', racer: human, item })),
+      ...LEVELS.map(({ critter }) => ({ type: 'knock', racer: human, kind: critter.kind })),
+      ...LEVELS.map(({ vehicle }) => ({ type: 'honk', racer: human, kind: vehicle })),
       { type: 'lap', racer: human, lap: 2 },
       { type: 'lap', racer: human, lap: 3 },
-      ...['turbo', 'shield', 'goo', 'ball'].map((item) => ({ type: 'use', racer: human, item })),
-      ...['goo', 'ball'].flatMap((item) => ['hit', 'block'].map((type) => ({ type, racer: human, item, by: bot }))),
+      ...Object.keys(ITEMS).map((item) => ({ type: 'use', racer: human, item })),
+      ...Object.keys(ITEMS)
+        .filter((item) => ITEMS[item].hits)
+        .flatMap((item) => ['hit', 'block'].map((type) => ({ type, racer: human, item, by: bot }))),
     ];
     const names = events.map((event) => soundOf(event, 3));
     for (const name of names) expect(SOUNDS[name], name).toBeDefined();
