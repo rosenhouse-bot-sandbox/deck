@@ -76,6 +76,7 @@ function track(node, { down, move = () => {}, up = () => {} }) {
 
 // Lays the race controls over `root`. A finger that was on a button when the screen changed
 // never lifts from it, so this starts with every button up.
+// Returns a function that shows the racer's item, or the horn, on its button.
 export function showTouchControls(root, pad) {
   pad.releaseAll();
   const layer = part(root, 'touch-controls');
@@ -105,7 +106,11 @@ export function showTouchControls(root, pad) {
   holdButton('brake', 'BRAKE', 'b');
 
   const tapButton = (className, label, button) => track(part(layer, className, label), { down: () => pad.tap(button) });
-  tapButton('use', '★', 'x');
+  tapButton('use', '', 'x');
   tapButton('reset', '↺', 'y');
   tapButton('pause', '❚❚', 'start');
+
+  const use = layer.querySelector('.use');
+  part(use, 'icon');
+  return (item) => (use.dataset.item = item ?? 'horn');
 }

@@ -1,3 +1,61 @@
+/* Each power-up's icon and colour. Set `data-item` on anything that shows one. */
+[data-item='turbo'] {
+  --icon: url('./icons/turbo.svg');
+  --tint: #ff9a1f;
+}
+
+[data-item='shield'] {
+  --icon: url('./icons/shield.svg');
+  --tint: #35c8f5;
+}
+
+[data-item='spring'] {
+  --icon: url('./icons/spring.svg');
+  --tint: #ffe14d;
+}
+
+[data-item='goo'] {
+  --icon: url('./icons/goo.svg');
+  --tint: #7be03a;
+}
+
+[data-item='ball'] {
+  --icon: url('./icons/ball.svg');
+  --tint: #ff4fa3;
+}
+
+[data-item='giant'] {
+  --icon: url('./icons/giant.svg');
+  --tint: #b98bff;
+}
+
+[data-item='splat'] {
+  --icon: url('./icons/splat.svg');
+  --tint: #ff7a6b;
+}
+
+[data-item='bees'] {
+  --icon: url('./icons/bees.svg');
+  --tint: #ffc400;
+}
+
+[data-item='zap'] {
+  --icon: url('./icons/zap.svg');
+  --tint: #9be8ff;
+}
+
+[data-item='horn'] {
+  --icon: url('./icons/horn.svg');
+  --tint: #ffffff;
+}
+
+.icon {
+  width: 1.6em;
+  height: 1.6em;
+  background: var(--tint);
+  mask: var(--icon) center / contain no-repeat;
+}
+
 html,
 body {
   margin: 0;
@@ -111,9 +169,12 @@ canvas,
   font-size: 0.9em;
 }
 
+.select {
+  box-sizing: border-box;
+  padding-block-end: 12vh;
+}
+
 .controls {
-  position: absolute;
-  bottom: 10vh;
   max-inline-size: 90vw;
   text-align: center;
   white-space: pre-wrap;
@@ -132,15 +193,46 @@ canvas,
   font-size: 1.6em;
 }
 
+.guide {
+  display: grid;
+  grid-template-columns: repeat(9, 9.5vw);
+  gap: 0.6vw;
+  margin-block-start: 2vh;
+}
+
+.guide-item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.3em;
+  padding: 1.2vh 0.3vw;
+  border-radius: 1.2vh;
+  background: #0b1030aa;
+  border-block-start: 0.5vh solid var(--tint);
+  text-align: center;
+
+  & .icon {
+    font-size: 1.5em;
+  }
+}
+
+.guide-name {
+  color: var(--tint);
+}
+
+.guide-help {
+  font-size: 0.75em;
+}
+
 .places {
   display: grid;
   gap: 0.8vh;
-  font-size: 1.5em;
+  font-size: min(1.5em, 3vw);
 }
 
 .place {
   display: grid;
-  grid-template-columns: 4em 8em 5em;
+  grid-template-columns: 4em 7em 5em 13em;
   padding: 0.6vh 2vw;
   border-radius: 1vh;
   background: #fff2;
@@ -155,6 +247,22 @@ canvas,
   text-align: right;
 }
 
+.award {
+  margin-inline-start: 1.5em;
+  color: #ffe14d;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.4em;
+    vertical-align: -0.1em;
+    background: currentColor;
+    mask: url('./icons/trophy.svg') center / contain no-repeat;
+  }
+}
+
 .banner {
   inset: 0;
   display: grid;
@@ -165,6 +273,8 @@ canvas,
 
 .hud {
   position: absolute;
+  overflow: hidden;
+  container-type: size;
   box-sizing: border-box;
   border: 0.4vh solid var(--player);
 }
@@ -195,30 +305,201 @@ canvas,
 .item {
   left: 2vh;
   bottom: 1.5vh;
-  font-size: 1.5em;
-  padding: 0.2em 0.6em;
-  border-radius: 0.5em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.8em 0.3em 0.5em;
+  border-radius: 1em;
   background: #000a;
+  border: 0.35vh solid var(--tint);
+  color: var(--tint);
+  font-size: 1.5em;
 }
 
-.item:empty {
+.item[data-item=''] {
   display: none;
 }
 
-.item[data-item='turbo'] {
-  color: #ffb020;
+.coins {
+  left: 2.4vh;
+  top: 3.5em;
+  font-size: 1.3em;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-inline-end: 0.35em;
+    vertical-align: -0.12em;
+    border-radius: 50%;
+    border: 0.18em solid #ffb800;
+    background: #ffe14d;
+  }
 }
 
-.item[data-item='shield'] {
-  color: #66e0ff;
+.map {
+  right: 1.6vh;
+  top: 3.4em;
+  width: min(27cqh, 18vmin);
+  height: min(27cqh, 18vmin);
+  border-radius: 1em;
+  background: #0b103059;
 }
 
-.item[data-item='goo'] {
-  color: #7be03a;
+.map-road {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 15;
 }
 
-.item[data-item='ball'] {
-  color: #ff4fa3;
+.map-racer,
+.map-me {
+  stroke: #0b1030;
+  stroke-width: 5;
+}
+
+.map-me {
+  stroke: #fff;
+  stroke-width: 9;
+}
+
+.toast {
+  inset-inline: 0;
+  top: 13%;
+  text-align: center;
+}
+
+/* A tall panel is too narrow for a message between its columns. */
+@container (max-aspect-ratio: 1) {
+  .toast {
+    top: 14em;
+  }
+}
+
+.toast-text {
+  display: inline-block;
+  /* Fits between the left and right columns of the HUD. */
+  max-inline-size: 40cqw;
+  text-wrap: balance;
+  padding: 0.15em 0.7em;
+  border-radius: 1em;
+  background: #0b1030b0;
+  font-size: min(1.9em, 4cqw);
+  color: #fff;
+  animation: come-and-go 2s forwards;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      come-and-go 2s forwards,
+      jump-in 0.3s ease-out;
+  }
+}
+
+@keyframes come-and-go {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  8%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes jump-in {
+  0% {
+    scale: 0.4;
+  }
+
+  70% {
+    scale: 1.15;
+  }
+}
+
+.speed-lines {
+  inset: -20%;
+  opacity: 0;
+  background: repeating-conic-gradient(#fff0 0deg 5deg, #fff9 5.6deg 6deg, #fff0 6.6deg 11deg, #fff7 11.5deg 11.8deg, #fff0 12.4deg 17deg);
+  mask: radial-gradient(closest-side, #0000 62%, #000);
+  transition: opacity 0.3s;
+
+  [data-boost] > & {
+    opacity: 0.7;
+  }
+}
+
+/* Paint lands with a splat, then fades while the racer's eyes clear. */
+.paint {
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.2s ease-in;
+
+  [data-splat] > & {
+    opacity: 1;
+    transition-duration: 0s;
+  }
+}
+
+.blob {
+  position: absolute;
+  width: 48cqh;
+  aspect-ratio: 1;
+  background: #ff3da5;
+  mask: url('./icons/splat.svg') center / contain no-repeat;
+  opacity: 0.93;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 4s ease-in;
+
+    [data-splat] & {
+      translate: 0 9cqh;
+    }
+  }
+
+  &:nth-child(1) {
+    left: 6%;
+    top: 4%;
+  }
+
+  &:nth-child(2) {
+    left: 34%;
+    top: 30%;
+    width: 38cqh;
+    rotate: 40deg;
+    background: #ffd23d;
+  }
+
+  &:nth-child(3) {
+    right: 10%;
+    top: 0;
+    rotate: 100deg;
+    background: #35d6ff;
+  }
+
+  &:nth-child(4) {
+    right: 27%;
+    top: 34%;
+    width: 30cqh;
+    rotate: 200deg;
+    background: #7be03a;
+  }
+
+  &:nth-child(5) {
+    left: 17%;
+    top: 55%;
+    width: 34cqh;
+    rotate: 160deg;
+    background: #35d6ff;
+  }
+
+  &:nth-child(6) {
+    right: 5%;
+    top: 58%;
+    width: 36cqh;
+    rotate: 260deg;
+  }
 }
 
 .notice {
@@ -230,19 +511,23 @@ canvas,
   color: #ffe14d;
 }
 
-body[data-input='touch'] .controls {
-  bottom: 13vh;
-}
-
 /* The HUD leaves room for the race controls in the bottom corners. */
 body:has(.touch-controls) .item {
   bottom: auto;
-  top: 9vmin;
+  top: 4.4em;
+}
+
+body:has(.touch-controls) .item-name {
+  display: none;
 }
 
 body:has(.touch-controls) .speed {
   bottom: auto;
   top: calc(1.5vh + 4.5vmin);
+}
+
+body:has(.touch-controls) .map {
+  top: 6em;
 }
 
 .touch-controls {
@@ -305,6 +590,8 @@ body:has(.touch-controls) .speed {
 }
 
 .use {
+  border-color: var(--tint);
+  background: #0b103099;
   right: calc(var(--edge-right) + 5vmin);
   bottom: calc(var(--edge-bottom) + 25vmin);
   width: 12vmin;
@@ -320,7 +607,7 @@ body:has(.touch-controls) .speed {
   font-size: 1.8em;
 }
 
-.pause {
+.touch-controls .pause {
   top: max(1.5vmin, env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;

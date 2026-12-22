@@ -4,21 +4,26 @@ import { after, createPads } from './input.js';
 import { viewports } from './layout.js';
 import { LEVELS, trackFor } from './levels.js';
 import { createSlots, dropMissing, entrantsFor, updateLobby } from './lobby.js';
+import { messagesFor } from './messages.js';
+import { createQuality } from './quality.js';
 import { createRace } from './race.js';
 import { ENGINES, engineSound, hears, panFor, soundOf } from './sound.js';
 import { TOUCH, createTouchPad, firstMode, showTouchControls } from './touch.js';
 import { createHud, showJoin, showPause, showResults, showSelect } from './ui.js';
-import { createBackdrop, createRaceView, createRenderer } from './view.js';
+import { createBackdrop, createRaceView, createRenderer, setSharpness } from './view.js';
 
 const HUB_URL = '../';
 const MAX_LAPS = 5;
 // A is also the throttle, so these screens ignore input at first.
 const RESULTS_HOLD = 3;
 const SELECT_HOLD = 1.5;
+// Strength from 0 to 1, and milliseconds.
+const RUMBLES = { hit: [0.7, 250], bump: [0.3, 120], land: [0.4, 120], jackpot: [0.3, 200], knock: [0.2, 80] };
 
 const renderer = createRenderer(document.querySelector('canvas'));
 const root = document.querySelector('#ui');
 const pads = createPads();
+const quality = createQuality();
 const audio = createAudio();
 const slots = createSlots();
 const touchPad = createTouchPad();
@@ -107,24 +112,30 @@ function enterRace() {
 }
 
 function resumeRace() {
-  const { race, humans, rects, pans, advance, engines } = session;
+  const { race, humans, rects, pans, view, advance, engines } = session;
   const hud = createHud(root, race, rects);
-  if (humans.some((racer) => racer.pad === TOUCH)) showTouchControls(root, touchPad);
+  const toucher = humans.find((racer) => racer.pad === TOUCH);
+  const showItem = toucher ? showTouchControls(root, touchPad) : () => {};
   const { maxSpeed } = race.level.handling;
   const engine = ENGINES[race.level.vehicle];
   update = (input, dt) => {
     const pauser = race.racers.find((racer) => input.get(racer.pad)?.pressed.start);
     if (pauser) return enterPause(pauser);
-    for (const event of advance(input, dt)) {
-      if (!hears(event)) continue;
-      audio.play(soundOf(event, race.laps), pans.get(event.racer) ?? pans.get(event.by) ?? 0);
-      if (!event.racer?.human || event.racer.finished) continue;
-      if (event.type === 'hit') pads.rumble(event.racer.pad);
-      if (event.type === 'bump') pads.rumble(event.racer.pad, 0.3, 120);
+    const events = advance(input, dt);
+    view.show(events);
+    hud.tell(events.flatMap((event) => messagesFor(event, race.laps)));
+    // A zap can hit everyone at once, and sounds like one hit.
+    const heard = new Set();
+    for (const event of events.filter(hears)) {
+      const sound = soundOf(event, race.laps);
+      if (!heard.has(sound)) audio.play(sound, pans.get(event.racer) ?? pans.get(event.by) ?? 0);
+      heard.add(sound);
+      if (event.racer?.human && !event.racer.finished && RUMBLES[event.type]) pads.rumble(event.racer.pad, ...RUMBLES[event.type]);
     }
     if (race.phase === 'finished') return enterResults();
     engines.update(humans.map((racer) => engineSound(engine, racer, maxSpeed)));
     hud.update(input);
+    showItem(toucher?.item);
   };
 }
 
@@ -152,6 +163,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (quality.frame(dt)) setSharpness(renderer, quality.scale);
   const input = pads.poll();
   if ([...input.values()].some((pad) => Object.values(pad.pressed).some(Boolean))) setMode('pad');
   if (touchScreen) input.set(TOUCH, touchPad.read());
