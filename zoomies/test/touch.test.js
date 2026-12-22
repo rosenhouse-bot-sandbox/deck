@@ -37,10 +37,24 @@ describe('createTouchPad', () => {
 });
 
 describe('steerFrom', () => {
-  it('scales a drag to the range and caps it', () => {
-    expect(steerFrom(50, 100)).toBe(0.5);
-    expect(steerFrom(-300, 100)).toBe(-1);
-    expect(steerFrom(300, 100)).toBe(1);
+  it('ignores a finger that only wobbles', () => {
+    expect(steerFrom(8, 200)).toBe(0);
+    expect(steerFrom(-8, 200)).toBe(0);
+  });
+
+  it('steers gently for a small drag and fully at the end of the range', () => {
+    expect(steerFrom(60, 200)).toBeGreaterThan(0);
+    expect(steerFrom(60, 200)).toBeLessThan(0.1);
+    expect(steerFrom(100, 200)).toBeLessThan(0.25);
+    expect(steerFrom(200, 200)).toBe(1);
+    expect(steerFrom(-400, 200)).toBe(-1);
+  });
+
+  it('steers left and right alike, more for a longer drag', () => {
+    const drags = [20, 60, 100, 140, 180];
+    const steers = drags.map((dx) => steerFrom(dx, 200));
+    expect(steers).toEqual([...steers].sort((a, b) => a - b));
+    expect(drags.map((dx) => -steerFrom(-dx, 200))).toEqual(steers);
   });
 
   it('does not steer when the stick has no size', () => {

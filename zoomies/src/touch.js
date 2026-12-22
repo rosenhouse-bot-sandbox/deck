@@ -3,7 +3,16 @@ export const TOUCH = 'touch';
 
 const BUTTONS = ['a', 'b', 'x', 'y', 'start', 'left', 'right', 'up', 'down'];
 
-export const steerFrom = (dx, range) => (range > 0 ? Math.max(-1, Math.min(1, dx / range)) : 0);
+const STEER_DEADZONE = 0.08;
+// A drag this far, as a fraction of the screen's shorter side, steers fully.
+const STEER_REACH = 0.25;
+
+// Steering grows with the square of the drag, so small drags make small corrections.
+export function steerFrom(dx, range) {
+  const reach = range > 0 ? Math.min(1, Math.abs(dx) / range) : 0;
+  const past = Math.max(0, (reach - STEER_DEADZONE) / (1 - STEER_DEADZONE));
+  return past && Math.sign(dx) * past ** 2;
+}
 
 // A Steam Deck has a touch screen too, but it also has trackpads, which hover.
 export const firstMode = ({ touchScreen, hover }) => (touchScreen && !hover ? 'touch' : 'pad');
@@ -74,10 +83,9 @@ export function showTouchControls(root, pad) {
   const knob = part(stick, 'knob');
   let origin = 0;
   const steerTo = (dx) => {
-    const range = stick.clientHeight * 0.25;
-    const steer = steerFrom(dx, range);
-    pad.steer(steer);
-    knob.style.translate = `${steer * range}px 0`;
+    const range = Math.min(innerWidth, innerHeight) * STEER_REACH;
+    pad.steer(steerFrom(dx, range));
+    knob.style.translate = `${Math.max(-range, Math.min(range, dx))}px 0`;
   };
   track(stick, {
     down: (event) => {
