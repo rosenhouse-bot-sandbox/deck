@@ -68,7 +68,6 @@ export function createEffects(parent, race, heightAt) {
   const particles = createParticles(parent);
   const surface = SURFACES[race.level.vehicle];
   const trails = createTrails(parent, surface.trail);
-  let lastTime = race.time;
 
   // Throws `count` particles out from a spot that may be moving. `out` and `up` are speeds.
   function burst({ x, y, z, vx = 0, vz = 0 }, count, { tint, out = 5, up = 6, life = 0.7, size = 0.6, ...more }) {
@@ -185,11 +184,11 @@ export function createEffects(parent, race, heightAt) {
       for (const event of events) SHOWS[event.type]?.(event);
     },
     // Particles keep flying after the race, but racers throw up nothing while it is paused.
-    update(dt) {
+    // `raced` is how much race time passed.
+    update(dt, raced) {
       particles.advance(dt);
       trails.advance(dt);
-      if (race.time !== lastTime) for (const racer of race.racers) throwUp(racer, dt);
-      lastTime = race.time;
+      if (raced > 0) for (const racer of race.racers) throwUp(racer, raced);
     },
     aim: particles.aim,
   };

@@ -15,7 +15,7 @@ const VERTEX = `
     vec3 drift = wind * time + vec3(sin(time + position.x), 0.0, cos(time * 0.8 + position.z));
     vec3 near = mod(position * box + drift - middle, box) - box / 2.0;
     vec4 seen = viewMatrix * vec4(middle + near, 1.0);
-    fade = smoothstep(box.x / 2.0, box.x / 4.0, length(near)) * smoothstep(4.0, 12.0, -seen.z);
+    fade = (1.0 - smoothstep(box.x / 4.0, box.x / 2.0, length(near))) * smoothstep(4.0, 12.0, -seen.z);
     gl_Position = projectionMatrix * seen;
     gl_PointSize = size * pixels / -seen.z;
   }`;

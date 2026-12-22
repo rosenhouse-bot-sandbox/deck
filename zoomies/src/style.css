@@ -169,9 +169,12 @@ canvas,
   font-size: 0.9em;
 }
 
+.select {
+  box-sizing: border-box;
+  padding-block-end: 12vh;
+}
+
 .controls {
-  position: absolute;
-  bottom: 10vh;
   max-inline-size: 90vw;
   text-align: center;
   white-space: pre-wrap;
@@ -224,7 +227,7 @@ canvas,
 .places {
   display: grid;
   gap: 0.8vh;
-  font-size: 1.5em;
+  font-size: min(1.5em, 3vw);
 }
 
 .place {
@@ -367,12 +370,22 @@ canvas,
   text-align: center;
 }
 
+/* A tall panel is too narrow for a message between its columns. */
+@container (max-aspect-ratio: 1) {
+  .toast {
+    top: 14em;
+  }
+}
+
 .toast-text {
   display: inline-block;
+  /* Fits between the left and right columns of the HUD. */
+  max-inline-size: 45cqw;
+  text-wrap: balance;
   padding: 0.15em 0.7em;
   border-radius: 1em;
   background: #0b1030b0;
-  font-size: 1.9em;
+  font-size: min(1.9em, 4cqw);
   color: #fff;
   animation: come-and-go 2s forwards;
 
@@ -498,23 +511,16 @@ canvas,
   color: #ffe14d;
 }
 
-body[data-input='touch'] .controls {
-  bottom: 13vh;
-}
-
 /* The HUD leaves room for the race controls in the bottom corners. */
 body:has(.touch-controls) .item {
   bottom: auto;
-  top: 9vmin;
+  top: 6em;
+  font-size: 1.1em;
 }
 
 body:has(.touch-controls) .speed {
   bottom: auto;
   top: calc(1.5vh + 4.5vmin);
-}
-
-body:has(.touch-controls) .coins {
-  top: 6.6em;
 }
 
 body:has(.touch-controls) .map {
@@ -598,7 +604,7 @@ body:has(.touch-controls) .map {
   font-size: 1.8em;
 }
 
-.pause {
+.touch-controls .pause {
   top: max(1.5vmin, env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;

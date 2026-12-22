@@ -22,7 +22,7 @@ export async function openStage(browser, viewport) {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await page.goto('http://localhost:4174/stage.html');
   await page.evaluate(async () => {
-    const names = ['levels', 'race', 'view', 'ui', 'layout', 'track', 'ai'];
+    const names = ['levels', 'race', 'view', 'ui', 'layout', 'track', 'ai', 'touch'];
     const modules = await Promise.all([...names.map((name) => import(`/src/${name}.js`)), import('/src/style.css')]);
     window.game = Object.assign({}, ...modules);
     window.renderer = game.createRenderer(document.querySelector('canvas'));

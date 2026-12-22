@@ -45,7 +45,7 @@ function flock(scene, color, count, y) {
 const beside = (track, fraction, out) => pointAt(track, fraction * track.n, out);
 
 const MOVING = {
-  circuit(scene, track, level) {
+  circuit(scene, track) {
     const balloons = [
       [0xe63946, 0xffffff],
       [0x3d8bff, 0xffd23d],
@@ -107,7 +107,7 @@ const MOVING = {
     };
   },
 
-  peaks(scene, track, level) {
+  peaks(scene) {
     const [from, to] = [new THREE.Vector3(-420, 0, -90), new THREE.Vector3(420, 0, 130)];
     const span = to.clone().sub(from);
     const heading = Math.atan2(span.x, span.z);

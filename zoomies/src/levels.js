@@ -49,6 +49,7 @@ export const LEVELS = [
     blurb: 'Speed boats that love to drift',
     points: loop([210, 230, 205, 175, 195, 225, 190, 170, 200, 235, 215, 185]),
     terrain: flat,
+    water: true,
     halfWidth: 13,
     shoulder: 9,
     offroad: 0.7,

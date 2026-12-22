@@ -11,12 +11,13 @@ const RED = 0xff3b30;
 const HEADLIGHT = 0xfff3b0;
 
 const mix = (color, other, amount) => new THREE.Color(color).lerp(new THREE.Color(other), amount).getHex();
+const FIFTH = (2 * Math.PI) / 5;
 const both = (make) => [-1, 1].flatMap(make);
 
 // What each racer wears on their helmet, so that players can tell racers apart from behind.
 const HATS = [
   // Bunny ears.
-  (paint) =>
+  () =>
     both((side) => [
       piece(ball(0.17), LIGHT, [side * 0.22, 0.85, 0], { turn: [0, 0, side * -0.18], stretch: [1, 3.2, 0.7] }),
       piece(ball(0.1), PINK, [side * 0.22, 0.85, 0.08], { turn: [0, 0, side * -0.18], stretch: [1, 3.6, 0.7] }),
@@ -34,7 +35,7 @@ const HATS = [
   // A crown.
   () => [
     piece(cylinder(0.36, 0.32, 0.2, 10), GOLD, [0, 0.5, 0]),
-    ...[0, 1, 2, 3, 4].map((i) => piece(cone(0.1, 0.3, 4), GOLD, [Math.sin(i * 1.257) * 0.3, 0.72, Math.cos(i * 1.257) * 0.3])),
+    ...[0, 1, 2, 3, 4].map((i) => piece(cone(0.1, 0.3, 4), GOLD, [Math.sin(i * FIFTH) * 0.3, 0.72, Math.cos(i * FIFTH) * 0.3])),
   ],
   // Antlers.
   () =>
@@ -244,7 +245,7 @@ export function createVehicle(type, color, hat) {
 
   const dizzy = addMesh(
     group,
-    fuse([0, 1, 2, 3, 4].map((i) => piece(new THREE.OctahedronGeometry(0.28), GOLD, [Math.sin(i * 1.257) * 1.3, 0, Math.cos(i * 1.257) * 1.3]))),
+    fuse([0, 1, 2, 3, 4].map((i) => piece(new THREE.OctahedronGeometry(0.28), GOLD, [Math.sin(i * FIFTH) * 1.3, 0, Math.cos(i * FIFTH) * 1.3]))),
     GLOWING,
     4,
   );

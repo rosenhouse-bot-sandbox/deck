@@ -49,15 +49,15 @@ const FRAGMENT = `
     float alpha;
     float glow = 0.0;
     if (shape < 0.5) {
-      alpha = 0.55 * smoothstep(1.0, 0.2, reach) * (1.0 - age);
+      alpha = 0.55 * (1.0 - smoothstep(0.2, 1.0, reach)) * (1.0 - age);
     } else if (shape < 1.5) {
       vec2 spun = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * at;
-      alpha = step(abs(spun.x), 0.36) * step(abs(spun.y), 0.12 + 0.2 * abs(sin(turn * 0.7))) * smoothstep(1.0, 0.8, age);
+      alpha = step(abs(spun.x), 0.36) * step(abs(spun.y), 0.12 + 0.2 * abs(sin(turn * 0.7))) * (1.0 - smoothstep(0.8, 1.0, age));
     } else if (shape < 2.5) {
-      alpha = smoothstep(1.0, 0.0, reach) * (1.0 - age * age);
+      alpha = (1.0 - smoothstep(0.0, 1.0, reach)) * (1.0 - age * age);
       glow = 0.8;
     } else {
-      alpha = 0.8 * smoothstep(0.16, 0.0, abs(reach - 0.82)) * (1.0 - age);
+      alpha = 0.8 * (1.0 - smoothstep(0.0, 0.16, abs(reach - 0.82))) * (1.0 - age);
       glow = 0.4;
     }
     if (alpha < 0.01) discard;

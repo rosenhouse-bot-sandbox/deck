@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { createEffects } from './effects.js';
+import { GOO_TIME } from './items.js';
 import { trackFor } from './levels.js';
 import { BALL, BEE, COIN, GOO, copies, fused, mysteryBox } from './pieces.js';
 import { CRITTERS, TUMBLEWEED_RADIUS } from './props.js';
-import { CRITTER_SWAY_RATE } from './race.js';
+import { COUNTDOWN, CRITTER_SWAY_RATE } from './race.js';
 import { HIGH_UP } from './sky.js';
 import { angleDiff, pointAt } from './track.js';
 import { createVehicle } from './vehicles.js';
@@ -116,7 +117,9 @@ export function createRaceView(race) {
   overview.lookAt(0, 0, 0);
   overview.layers.enable(1);
 
-  function placeVehicle(vehicle, racer, time, dt) {
+  let lastTime = race.time;
+
+  function placeVehicle(vehicle, racer, time, dt, raced) {
     const reach = 2.5;
     const dx = Math.sin(racer.heading) * reach;
     const dz = Math.cos(racer.heading) * reach;
@@ -145,7 +148,7 @@ export function createRaceView(race) {
 
     if (dt > 0) vehicle.steer = approach(vehicle.steer, Math.max(-0.5, Math.min(0.5, (angleDiff(racer.heading, vehicle.heading) / dt) * 0.3)), 10, dt);
     vehicle.heading = racer.heading;
-    vehicle.rolled += racer.speed * dt;
+    vehicle.rolled += racer.speed * raced;
     for (const { mesh, radius, steers } of wheels) mesh.rotation.set(vehicle.rolled / radius, steers ? vehicle.steer : 0, 0);
 
     flame.visible = racer.boost > 0;
@@ -219,7 +222,7 @@ export function createRaceView(race) {
   }
 
   function placeHazards(time) {
-    showGoo(race.goo.map((goo) => ({ ...onGround(goo, 0.4), scale: Math.min(1, 0.2 + (25 - goo.ttl) * 4, goo.ttl), turn: goo.s })));
+    showGoo(race.goo.map((goo) => ({ ...onGround(goo, 0.4), scale: Math.min(1, 0.2 + (GOO_TIME - goo.ttl) * 4, goo.ttl), turn: goo.s })));
     showBalls(
       race.balls.map((ball) => ({ ...onGround(ball, 1.6 + Math.abs(Math.sin(time * 9)) * 1.2), turn: headingAt(ball.s), tilt: time * 14 })),
     );
@@ -258,12 +261,14 @@ export function createRaceView(race) {
     // Shows what a list of race events looks like.
     show,
     update(time, dt) {
+      const raced = race.time - lastTime;
+      lastTime = race.time;
       world.update(time);
-      world.setLamps(race.phase === 'countdown' ? 4 - Math.ceil(race.countdown) : 0, race.phase !== 'countdown');
-      race.racers.forEach((racer, i) => placeVehicle(vehicles[i], racer, time, dt));
+      world.setLamps(race.phase === 'countdown' ? COUNTDOWN + 1 - Math.ceil(race.countdown) : 0, race.phase !== 'countdown');
+      race.racers.forEach((racer, i) => placeVehicle(vehicles[i], racer, time, dt, raced));
       placeCourse(time);
       placeHazards(time);
-      effects.update(dt);
+      effects.update(dt, raced);
       for (const chase of chases) placeCamera(chase, dt);
     },
     // `rects[i]` is the screen area of human i, or of the overview.

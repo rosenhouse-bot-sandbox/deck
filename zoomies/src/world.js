@@ -3,7 +3,7 @@ import { PAD_HALF_WIDTH, RAMP_HALF_WIDTH, RAMP_HEIGHT, RAMP_LENGTH, courseFor } 
 import { gridSpot } from './race.js';
 import { ARCHES, PROPS } from './props.js';
 import { addMovers } from './movers.js';
-import { GLOWING, SOLID, ball, box, cone, cylinder, fuse, piece, softSpot } from './shapes.js';
+import { GLOWING, SOLID, ball, box, cylinder, fuse, piece, softSpot } from './shapes.js';
 import { addSky } from './sky.js';
 import { THEMES } from './themes.js';
 import { angleDiff, locate, pointAt } from './track.js';
@@ -86,7 +86,7 @@ function fence(track, offset, yAt, colors) {
 
 // Adds a copy of a model at each of `spots`, which are { x, y, z, scale, turn, color }.
 // `solid` replaces the usual material of its lit parts.
-export function scatter(scene, model, spots, { solid = SOLID } = {}) {
+function scatter(scene, model, spots, { solid = SOLID } = {}) {
   if (spots.length === 0) return;
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
@@ -339,7 +339,7 @@ function addArches(scene, track, level, yAt) {
   scatter(scene, ARCHES[level.id](reach), spots);
 }
 
-const CHEVRON_TEXTURE = () => {
+const chevrons = () => {
   const texture = drawn(64, 64, (context) => {
     context.fillStyle = '#ff7a1a';
     context.fillRect(0, 0, 64, 64);
@@ -355,7 +355,7 @@ const CHEVRON_TEXTURE = () => {
 };
 
 function addPads(scene, track, pads, yAt) {
-  const map = CHEVRON_TEXTURE();
+  const map = chevrons();
   const material = new THREE.MeshBasicMaterial({ map });
   for (const pad of pads) {
     const from = Math.round(pad.s) - 3;
@@ -407,8 +407,7 @@ function addRamp(scene, track, { s, offset }, yAt) {
 }
 
 function addRoad(scene, track, level, theme, yAt, random) {
-  const { halfWidth, floating } = level;
-  const water = level.id === 'lagoon';
+  const { halfWidth, floating, water } = level;
   const edge = floating ? halfWidth + level.shoulder : halfWidth;
   const inner = edge - KERB;
   const { base, worn, line } = theme.road;
@@ -532,7 +531,7 @@ function addScenery(scene, track, level, theme, yAt, random) {
 export function buildWorld(level, track) {
   const theme = THEMES[level.id];
   const random = seededRandom(level.id);
-  const water = level.id === 'lagoon';
+  const { water } = level;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(theme.sky[0]);
   if (theme.fog) scene.fog = new THREE.Fog(theme.sky[0], theme.fog * 0.35, theme.fog);
