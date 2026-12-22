@@ -18,6 +18,10 @@ export const ENGINES = {
 const OFFROAD_RUMBLE = 250;
 const WALL_SCREECH = 4500;
 
+// These multiply the engine's pitch.
+const GIANT_PITCH = 0.7;
+const TINY_PITCH = 1.6;
+
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // How far up its range the engine is, from 0 at idle to 1 flat out in top gear.
@@ -41,13 +45,14 @@ export function engineSound(engine, racer, maxSpeed) {
 
   const slip = Math.min(1, Math.abs(angleDiff(racer.heading, racer.slide)) * 2);
   const ground = Math.min(fraction, 1);
-  const noise = ground * (0.3 + (racer.offroad ? 0.4 : 0) + 0.5 * slip + (racer.wall ? 0.6 : 0));
+  const size = (racer.giant > 0 ? GIANT_PITCH : 1) * (racer.tiny > 0 ? TINY_PITCH : 1);
+  const noise = racer.flying ? 0 : ground * (0.3 + (racer.offroad ? 0.4 : 0) + 0.5 * slip + (racer.wall ? 0.6 : 0));
   let noiseFrequency = engine.surface;
   if (racer.offroad) noiseFrequency = OFFROAD_RUMBLE;
   if (racer.wall) noiseFrequency = WALL_SCREECH;
 
   return {
-    frequency: engine.idle * (engine.top / engine.idle) ** rpm,
+    frequency: size * engine.idle * (engine.top / engine.idle) ** rpm,
     gain: 0.4 + 0.6 * Math.max(racer.throttle, racer.boost > 0 ? 1 : 0),
     cutoff: low * (high / low) ** open,
     noise: Math.min(1, noise),
@@ -64,6 +69,7 @@ const tone = (wave, from, to, duration, at = 0, gain = 0.25) => ({ wave, from, t
 const noise = (from, to, duration, at = 0, gain = 0.3) => ({ wave: 'noise', from, to, duration, at, gain });
 const notes = (wave, frequencies, duration, gain = 0.22) =>
   frequencies.map((f, i) => tone(wave, f, f, duration, i * duration, gain));
+const chime = (f) => [tone('sine', f, f, 0.4, 0, 0.2), tone('sine', f * 1.5, f * 1.5, 0.3, 0, 0.12)];
 
 export const SOUNDS = {
   menu: [tone('triangle', 700, 700, 0.05)],
@@ -75,20 +81,49 @@ export const SOUNDS = {
   lap: notes('triangle', [784, 1047], 0.12),
   'final-lap': notes('square', [784, 988, 1175, 1568], 0.09, 0.15),
   finish: notes('triangle', [523, 659, 784], 0.12).concat(tone('triangle', 1047, 1047, 0.3, 0.36)),
+  coin: notes('triangle', [1319, 1760], 0.06, 0.13),
+  jackpot: notes('square', [784, 988, 1175, 1568, 1976], 0.06, 0.13).concat(noise(600, 5000, 0.5, 0.2, 0.2)),
+  jump: [tone('sine', 260, 780, 0.35, 0, 0.22)],
+  land: [tone('sine', 150, 55, 0.18, 0, 0.32), noise(700, 200, 0.15, 0, 0.25)],
+  'honk-car': [349, 440].map((f) => tone('square', f, f, 0.35, 0, 0.12)),
+  'honk-atv': [0, 0.16].flatMap((at) => [tone('square', 587, 587, 0.12, at, 0.12), tone('square', 740, 740, 0.12, at, 0.1)]),
+  'honk-boat': [tone('sawtooth', 116, 110, 0.6, 0, 0.25), tone('sawtooth', 146, 139, 0.6, 0, 0.18)],
+  'honk-sled': [2093, 2637, 2093, 2637].map((f, i) => tone('sine', f, f, 0.12, i * 0.1, 0.15)),
+  'honk-ship': [tone('sine', 500, 1500, 0.18, 0, 0.18), tone('sine', 1500, 400, 0.25, 0.18, 0.18)],
+  'knock-cone': [tone('triangle', 520, 260, 0.14, 0, 0.3), tone('triangle', 390, 200, 0.12, 0.12, 0.2)],
+  'knock-tumbleweed': [noise(2500, 900, 0.12, 0, 0.35), noise(1800, 700, 0.12, 0.1, 0.25)],
+  'knock-duck': [tone('sawtooth', 700, 420, 0.1, 0, 0.18), tone('sawtooth', 760, 440, 0.14, 0.12, 0.18)],
+  'knock-penguin': [tone('square', 380, 620, 0.1, 0, 0.14), tone('square', 620, 330, 0.2, 0.1, 0.14)],
+  'knock-alien': [tone('sine', 900, 1800, 0.1, 0, 0.2), tone('sine', 1800, 700, 0.12, 0.1, 0.2), tone('sine', 700, 2200, 0.15, 0.22, 0.2)],
   'use-turbo': [noise(300, 5000, 0.7, 0, 0.4), tone('sawtooth', 150, 900, 0.6, 0, 0.2)],
   'use-shield': [523, 659, 784].map((f, i) => tone('sine', f, f * 1.06, 0.4, i * 0.05, 0.18)),
   'use-goo': [tone('sine', 220, 55, 0.3, 0, 0.35), noise(900, 150, 0.25, 0.04, 0.25)],
   'use-ball': [tone('square', 200, 700, 0.12, 0, 0.15), tone('triangle', 700, 350, 0.18, 0.12, 0.2)],
+  'use-spring': [tone('triangle', 130, 1040, 0.4, 0, 0.3), tone('sine', 1040, 520, 0.2, 0.4, 0.12)],
+  'use-giant': notes('sawtooth', [131, 165, 196, 262], 0.09, 0.2),
+  'use-splat': [noise(500, 2500, 0.18, 0, 0.35), tone('sine', 300, 90, 0.25, 0.12, 0.3)],
+  'use-bees': [0, 0.2, 0.4].map((at, i) => tone('sawtooth', 200 + 25 * i, 260 + 25 * i, 0.22, at, 0.16)),
+  'use-zap': [tone('sawtooth', 2400, 120, 0.4, 0, 0.18), noise(6000, 900, 0.4, 0, 0.35)],
   'hit-goo': [noise(1500, 200, 0.35, 0, 0.35), tone('sine', 160, 45, 0.4, 0, 0.3)],
   'hit-ball': [tone('triangle', 420, 110, 0.3, 0, 0.3), noise(3000, 800, 0.08, 0, 0.3)],
+  'hit-bees': [tone('sawtooth', 320, 240, 0.35, 0, 0.18), tone('triangle', 900, 300, 0.2, 0, 0.2)],
+  'hit-giant': [tone('sine', 120, 35, 0.4, 0, 0.4), noise(300, 100, 0.25, 0, 0.3)],
+  'hit-splat': [noise(1800, 300, 0.25, 0, 0.35), tone('sine', 420, 120, 0.2, 0.05, 0.2)],
+  'hit-zap': [tone('square', 1400, 200, 0.35, 0, 0.14), tone('sine', 1800, 300, 0.4, 0, 0.15)],
   'block-goo': [tone('sine', 1500, 1500, 0.4, 0, 0.2), noise(1200, 300, 0.15, 0, 0.15)],
-  'block-ball': [tone('sine', 1500, 1500, 0.4, 0, 0.2), tone('sine', 2250, 2250, 0.3, 0, 0.12)],
+  'block-ball': chime(1500),
+  'block-bees': chime(1700),
+  'block-giant': chime(1100),
+  'block-splat': chime(1300),
+  'block-zap': chime(2000),
+  'expire-giant': notes('sawtooth', [262, 196, 131], 0.09, 0.15),
   'expire-shield': [tone('sine', 784, 330, 0.45, 0, 0.18)],
 };
 
 export function soundOf(event, laps) {
   if (event.type === 'lap') return event.lap === laps ? 'final-lap' : 'lap';
-  return event.item ? `${event.type}-${event.item}` : event.type;
+  const variant = event.item ?? event.kind;
+  return variant ? `${event.type}-${variant}` : event.type;
 }
 
 // Players share one speaker, so they hear events that concern any of them, but not bots among

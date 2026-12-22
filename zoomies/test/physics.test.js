@@ -28,6 +28,12 @@ describe('stepVehicle', () => {
     expect(run(car(), { throttle: 1 }, 0.5, { thrust: 2 }).speed).toBeCloseTo(20);
   });
 
+  it('never passes the raised top speed, however hard the thrust', () => {
+    const v = run(car({ speed: 30 }), { throttle: 1 }, 3, { topSpeed: 1.5, thrust: 3 });
+    expect(v.speed).toBeCloseTo(45);
+    expect(run(v, { throttle: 1 }, 0.5, { topSpeed: 1.2, thrust: 3 }).speed).toBeCloseTo(36);
+  });
+
   it('coasts to a stop', () => {
     expect(run(car({ speed: 20 }), {}, 3).speed).toBe(0);
   });

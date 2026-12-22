@@ -1,32 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { assisted, botInput } from '../src/ai.js';
 import { LEVELS, trackFor } from '../src/levels.js';
+import { RAMP_LENGTH } from '../src/course.js';
+import { ITEMS } from '../src/items.js';
 import { COUNTDOWN, createRace, lapOf, stepRace } from '../src/race.js';
 import { angleDiff, pointAt } from '../src/track.js';
-
-const DT = 1 / 60;
-const level = LEVELS[0];
-const track = trackFor(level);
-const seeded = (seed = 1) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const GO = { steer: 0, throttle: 1, brake: 0 };
-
-function start(entrants = [{ human: true }], options = {}) {
-  const race = createRace({ track, level, entrants, rng: seeded(), ...options });
-  for (let i = 0; i <= COUNTDOWN * 60; i++) stepRace(race, {}, DT);
-  expect(race.phase).toBe('racing');
-  return race;
-}
-
-const place = (racer, s, offset = 0) => Object.assign(racer, pointAt(track, s, offset), { index: Math.round(s), s });
-const bots = (race) => Object.fromEntries(race.racers.map((r) => [r.id, botInput(r, track)]));
-const steps = (race, seconds, inputs = () => ({})) => {
-  const events = [];
-  for (let i = 0; i < seconds * 60; i++) {
-    stepRace(race, inputs(race), DT);
-    events.push(...race.events);
-  }
-  return events;
-};
+import { DT, GO, USE, bots, level, place, seeded, start, steps, track } from './driving.js';
 
 describe('countdown', () => {
   it('holds racers on the grid and ticks once a second', () => {
@@ -273,7 +252,7 @@ describe('power-ups', () => {
     onBox(race, first);
     stepRace(race, {}, DT);
     expect(race.events).toEqual([{ type: 'pickup', racer: first }]);
-    expect(['turbo', 'shield', 'goo', 'ball']).toContain(first.item);
+    expect(Object.keys(ITEMS)).toContain(first.item);
     const held = first.item;
     place(first, 300);
     onBox(race, second);
@@ -288,6 +267,34 @@ describe('power-ups', () => {
     stepRace(race, {}, DT);
     expect(second.item).not.toBeNull();
     expect(first.item).toBe(held);
+  });
+
+  it('leaves boxes alone while carrying an item', () => {
+    const race = start();
+    const [racer] = race.racers;
+    const box = onBox(race, racer);
+    racer.item = 'shield';
+    stepRace(race, {}, DT);
+    expect(box.respawn).toBeLessThanOrEqual(0);
+    expect(racer).toMatchObject({ item: 'shield', stats: { pickups: 0 } });
+  });
+
+  it('starts a new count of how long an item has been held', () => {
+    const race = start();
+    const [racer] = race.racers;
+    racer.itemHeld = 9;
+    onBox(race, racer);
+    stepRace(race, {}, DT);
+    expect(racer.itemHeld).toBeLessThan(0.1);
+    expect(racer.stats.pickups).toBe(1);
+  });
+
+  it('hands out items only to racers who reach a box', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, race.boxes[0].s + 1.6, race.boxes[0].offset);
+    stepRace(race, {}, DT);
+    expect(racer.item).toBeNull();
   });
 
   it('boosts on turbo', () => {
@@ -310,15 +317,32 @@ describe('power-ups', () => {
     expect(race.events).toEqual([{ type: 'pad', racer }]);
     stepRace(race, {}, DT);
     expect(race.events).toEqual([]);
+    racer.boost = 2;
+    stepRace(race, {}, DT);
+    expect(racer.boost).toBeCloseTo(2 - DT);
+  });
+
+  it('misses a boost pad beside or below a racer', () => {
+    for (const [across, air] of [
+      [4, 0],
+      [0, 3],
+    ]) {
+      const race = start();
+      const [racer] = race.racers;
+      place(racer, race.pads[0].s, race.pads[0].offset + across);
+      Object.assign(racer, { air, flying: air > 0 });
+      stepRace(race, {}, DT);
+      expect(racer.boost).toBe(0);
+    }
   });
 
   it('cannot use an item while spinning out', () => {
     const race = start();
     const racer = race.racers[0];
     Object.assign(racer, { item: 'turbo', spin: 1 });
-    steps(race, 0.5, () => ({ 0: { ...GO, use: true } }));
+    steps(race, 0.5, () => ({ 0: USE }));
     expect(racer.item).toBe('turbo');
-    steps(race, 1, () => ({ 0: { ...GO, use: true } }));
+    steps(race, 1, () => ({ 0: USE }));
     expect(racer.item).toBeNull();
   });
 
@@ -326,7 +350,7 @@ describe('power-ups', () => {
     const race = start();
     const racer = race.racers[0];
     racer.item = 'shield';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     expect(race.events).toEqual([{ type: 'use', racer, item: 'shield' }]);
     expect(steps(race, 5.5)).toEqual([]);
     expect(racer.shield).toBeGreaterThan(0);
@@ -339,7 +363,7 @@ describe('power-ups', () => {
     const racer = race.racers[0];
     place(racer, 100);
     racer.item = 'goo';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     place(racer, 300);
     steps(race, 24);
     expect(race.goo).toHaveLength(1);
@@ -352,7 +376,7 @@ describe('power-ups', () => {
     const racer = race.racers[0];
     place(racer, 100);
     racer.item = 'ball';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     const launched = race.balls[0].s;
     steps(race, 5);
     expect(race.balls[0].s - launched).toBeCloseTo((level.handling.maxSpeed * 1.8 * 5) / track.spacing, 0);
@@ -366,7 +390,7 @@ describe('power-ups', () => {
     const [dropper, victim, shielded] = race.racers;
     place(dropper, 100);
     dropper.item = 'goo';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     expect(race.goo).toHaveLength(1);
     expect(dropper.spin).toBe(0);
 
@@ -381,9 +405,9 @@ describe('power-ups', () => {
 
     place(dropper, 200);
     dropper.item = 'goo';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     shielded.item = 'shield';
-    stepRace(race, { 2: { ...GO, use: true } }, DT);
+    stepRace(race, { 2: USE }, DT);
     Object.assign(shielded, { x: race.goo[0].x, z: race.goo[0].z, index: 200 });
     stepRace(race, {}, DT);
     expect(race.events).toEqual([{ type: 'block', racer: shielded, item: 'goo', by: dropper }]);
@@ -397,7 +421,7 @@ describe('power-ups', () => {
     place(thrower, 100, -5);
     place(target, 130, 6);
     thrower.item = 'ball';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     expect(race.balls).toHaveLength(1);
     const events = steps(race, 3);
     expect(events.find((e) => e.type === 'hit')).toEqual({ type: 'hit', racer: target, item: 'ball', by: thrower });
@@ -411,7 +435,7 @@ describe('power-ups', () => {
     place(thrower, 100, 0);
     place(behind, 90, 8);
     thrower.item = 'ball';
-    stepRace(race, { 0: { ...GO, use: true } }, DT);
+    stepRace(race, { 0: USE }, DT);
     stepRace(race, {}, DT);
     expect(race.balls[0].offset).toBeCloseTo(0, 1);
   });
@@ -437,7 +461,361 @@ describe('power-ups', () => {
   });
 });
 
+describe('ramps and jumps', () => {
+  const approach = (race, speed = level.handling.maxSpeed) => {
+    const racer = race.racers[0];
+    place(racer, race.ramps[0].s - 4, race.ramps[0].offset);
+    return Object.assign(racer, { slide: racer.heading, speed });
+  };
+
+  it('throws a racer into the air, who lands with a boost', () => {
+    const race = start();
+    const racer = approach(race);
+    const events = [];
+    let peak = 0;
+    let boostInFlight = 0;
+    for (let i = 0; i < 120 && !events.some((e) => e.type === 'land'); i++) {
+      events.push(...steps(race, DT, () => ({ 0: GO })));
+      peak = Math.max(peak, racer.air);
+      if (racer.flying) boostInFlight = Math.max(boostInFlight, racer.boost);
+    }
+    expect(events.filter((e) => ['jump', 'land'].includes(e.type))).toEqual([
+      { type: 'jump', racer },
+      { type: 'land', racer },
+    ]);
+    expect(peak).toBeGreaterThan(3);
+    expect(boostInFlight).toBe(0);
+    expect(racer.boost).toBeCloseTo(0.6);
+    expect(racer.stats.airtime).toBeGreaterThan(0.7);
+    expect(racer).toMatchObject({ air: 0, flying: false });
+  });
+
+  it('jumps higher at higher speed', () => {
+    const peak = (speed) => {
+      const race = start();
+      const racer = approach(race, speed);
+      let highest = 0;
+      steps(race, 1.5, () => {
+        highest = Math.max(highest, racer.air);
+        return {};
+      });
+      return highest;
+    };
+    expect(peak(40)).toBeGreaterThan(peak(20) + 1);
+  });
+
+  it('holds up a racer who stops on a ramp', () => {
+    const race = start();
+    const racer = race.racers[0];
+    place(racer, race.ramps[0].s + 1.5, race.ramps[0].offset);
+    steps(race, 1);
+    expect(racer.air).toBeGreaterThan(0.5);
+    expect(racer.flying).toBe(false);
+  });
+
+  it('lifts a racer smoothly, from whichever side they come', () => {
+    for (const [along, across, turn] of [
+      [-2, 0, 0],
+      [RAMP_LENGTH + 2, 0, Math.PI],
+      [2, 5.5, -Math.PI / 2],
+    ]) {
+      const race = start();
+      const [racer] = race.racers;
+      const [ramp] = race.ramps;
+      place(racer, ramp.s + along, ramp.offset + across);
+      racer.heading += turn;
+      Object.assign(racer, { slide: racer.heading, speed: 30 });
+      let before = 0;
+      let peak = 0;
+      steps(race, 0.5, () => {
+        expect(Math.abs(racer.air - before)).toBeLessThan(0.5);
+        before = racer.air;
+        peak = Math.max(peak, racer.air);
+        return {};
+      });
+      expect(peak).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('launches nobody who drives down a ramp', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, race.ramps[0].s + RAMP_LENGTH + 2, race.ramps[0].offset);
+    racer.heading += Math.PI;
+    Object.assign(racer, { slide: racer.heading, speed: 30 });
+    expect(steps(race, 1).map((e) => e.type)).not.toContain('jump');
+  });
+
+  it('drops a racer who creeps off the high end', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, race.ramps[0].s + RAMP_LENGTH - 0.2, race.ramps[0].offset);
+    steps(race, 0.5);
+    Object.assign(racer, { slide: racer.heading, speed: 3 });
+    const events = steps(race, 1, () => ({ 0: GO }));
+    expect(events.map((e) => e.type)).toEqual(['jump', 'land']);
+  });
+
+  it('puts a racer who resets on a ramp on the ground', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, race.ramps[0].s + 2, race.ramps[0].offset);
+    Object.assign(racer, { slide: racer.heading, speed: 30, air: 1, rise: 8 });
+    stepRace(race, { 0: { ...GO, reset: true } }, DT);
+    expect(racer).toMatchObject({ air: 0, rise: 0, flying: false });
+  });
+
+  it('lands a racer who comes down on a ramp', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, race.ramps[0].s + 2, race.ramps[0].offset);
+    Object.assign(racer, { air: 1, rise: 0, flying: true });
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([{ type: 'land', racer }]);
+    expect(racer.air).toBeGreaterThan(1);
+  });
+
+  it('keeps a longer boost through a landing', () => {
+    const race = start();
+    const [racer] = race.racers;
+    place(racer, 200);
+    Object.assign(racer, { air: 0.1, rise: -7, flying: true, boost: 2 });
+    stepRace(race, {}, DT);
+    expect(racer.flying).toBe(false);
+    expect(racer.boost).toBeCloseTo(2 - DT);
+  });
+
+  it('leaves racers beside a ramp on the ground', () => {
+    const race = start();
+    const racer = approach(race);
+    place(racer, racer.s, -race.ramps[0].offset);
+    expect(steps(race, 0.5, () => ({ 0: GO })).map((e) => e.type)).not.toContain('jump');
+  });
+
+  it('steers less in the air, and does not feel the rough ground', () => {
+    const turned = (air) => {
+      const race = start();
+      const racer = race.racers[0];
+      place(racer, 200, level.halfWidth + 3);
+      Object.assign(racer, { slide: racer.heading, speed: 20, air, flying: air > 0 });
+      const { heading } = racer;
+      steps(race, 0.1, () => ({ 0: { ...GO, steer: 1 } }));
+      expect(racer.offroad).toBe(air === 0);
+      return Math.abs(racer.heading - heading);
+    };
+    expect(turned(5)).toBeGreaterThan(0);
+    expect(turned(5)).toBeLessThan(turned(0) * 0.6);
+  });
+});
+
+describe('coins', () => {
+  const onCoin = (race, racer, coin) => {
+    place(racer, coin.s, coin.offset);
+    Object.assign(racer, { air: coin.height, flying: coin.height > 0 });
+  };
+  const low = (race) => race.coins.filter((coin) => coin.height === 0);
+
+  it('collects a coin, which comes back later', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const [coin] = low(race);
+    onCoin(race, racer, coin);
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([{ type: 'coin', racer, coin }]);
+    expect(racer.coins).toBe(1);
+    expect(steps(race, 5)).toEqual([]);
+    expect(steps(race, 2)).toEqual([{ type: 'coin', racer, coin }]);
+  });
+
+  it('boosts on every tenth coin', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const events = [];
+    for (const coin of low(race).slice(0, 11)) {
+      onCoin(race, racer, coin);
+      racer.boost = 0;
+      stepRace(race, {}, DT);
+      events.push(...race.events);
+      expect(racer.boost).toBe(events.length === 10 ? 1.8 : 0);
+    }
+    expect(events.map((e) => e.type)).toEqual([...Array(9).fill('coin'), 'jackpot', 'coin']);
+    expect(racer.coins).toBe(1);
+    expect(racer.stats.coins).toBe(11);
+  });
+
+  it('leaves coins that are out of reach', () => {
+    const race = start();
+    const [racer] = race.racers;
+    onCoin(race, racer, low(race)[0]);
+    Object.assign(racer, { air: 2.6, flying: true });
+    stepRace(race, {}, DT);
+    expect(racer.coins).toBe(0);
+  });
+
+  it('keeps a longer boost through a coin boost', () => {
+    const race = start();
+    const [racer] = race.racers;
+    onCoin(race, racer, low(race)[0]);
+    Object.assign(racer, { coins: 9, boost: 2.4 });
+    stepRace(race, {}, DT);
+    expect(racer.boost).toBeCloseTo(2.4 - DT);
+  });
+
+  it('hangs coins where a jump at full speed flies through them', () => {
+    const race = start();
+    const [racer] = race.racers;
+    const [ramp] = race.ramps;
+    place(racer, ramp.s - 4, ramp.offset);
+    Object.assign(racer, { slide: racer.heading, speed: level.handling.maxSpeed, lane: ramp.offset });
+    const caught = steps(race, 1.5, bots).filter((e) => e.type === 'coin' && e.coin.height > 0);
+    expect(caught).toHaveLength(3);
+  });
+
+  it('hangs coins over ramps out of reach of racers on the ground', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const coin = race.coins.find((c) => c.height > 0);
+    place(racer, coin.s, coin.offset);
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([]);
+    onCoin(race, racer, coin);
+    stepRace(race, {}, DT);
+    expect(racer.coins).toBe(1);
+  });
+});
+
+describe('critters', () => {
+  it('fly away when a racer bumps them, then come back', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const [critter] = race.critters;
+    place(racer, critter.s - 1, critter.offset);
+    Object.assign(racer, { slide: racer.heading, speed: 30 });
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([{ type: 'knock', racer, kind: level.critter.kind }]);
+    expect(racer.spin).toBe(0);
+    expect(racer.speed).toBeGreaterThan(25);
+    expect(racer.speed).toBeLessThan(29);
+    const { x, z } = critter;
+    const { slide } = racer;
+    place(racer, 300);
+    steps(race, 0.4);
+    expect(critter.height).toBeGreaterThan(1);
+    expect(Math.hypot(critter.x - x, critter.z - z)).toBeGreaterThan(5);
+    expect(angleDiff(Math.atan2(critter.x - x, critter.z - z), slide)).toBeCloseTo(0);
+    steps(race, 0.8);
+    expect(critter.height).toBeLessThan(0);
+    steps(race, 7);
+    expect(critter).toMatchObject({ away: 0, height: 0 });
+    expect(Math.hypot(critter.x - x, critter.z - z)).toBeLessThan(1);
+  });
+
+  it('mind only racers who touch them', () => {
+    const race = start();
+    const [critter] = race.critters;
+    place(race.racers[0], critter.s + 1.4, critter.offset);
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([]);
+  });
+
+  it('are safe from a racer who jumps over them', () => {
+    const race = start();
+    const [critter] = race.critters;
+    place(race.racers[0], critter.s, critter.offset);
+    Object.assign(race.racers[0], { air: 4, flying: true });
+    stepRace(race, {}, DT);
+    expect(race.events).toEqual([]);
+  });
+
+  it('wander across the road where the level says so', () => {
+    const level = LEVELS.find((l) => l.critter.sway > 0);
+    const race = createRace({ track: trackFor(level), level, entrants: [{ human: true }], rng: seeded() });
+    const [critter] = race.critters;
+    steps(race, COUNTDOWN + 0.1);
+    expect(new Set(race.critters.map((c) => (c.offset - c.home).toFixed(2))).size).toBeGreaterThan(5);
+    const before = critter.offset;
+    steps(race, 1);
+    expect(Math.abs(critter.offset - before)).toBeGreaterThan(0.2);
+    expect(critter.x).toBeCloseTo(pointAt(trackFor(level), critter.s, critter.offset).x);
+  });
+});
+
+describe('the horn', () => {
+  it('honks when a racer without an item presses the button, but not too often', () => {
+    const race = start();
+    const racer = race.racers[0];
+    const honks = steps(race, 0.4, () => ({ 0: USE }));
+    expect(honks).toEqual([{ type: 'honk', racer, kind: level.vehicle }]);
+    expect(steps(race, 0.4, () => ({ 0: USE }))).toHaveLength(1);
+    expect(steps(race, 1)).toEqual([]);
+  });
+
+  it('stays quiet when the press uses an item', () => {
+    const race = start();
+    race.racers[0].item = 'turbo';
+    stepRace(race, { 0: USE }, DT);
+    expect(race.events.map((e) => e.type)).toEqual(['use']);
+  });
+});
+
+describe('statistics', () => {
+  it('count what racers do, until they finish', () => {
+    const race = start([{ human: true }, { human: true }]);
+    const [one, two] = race.racers;
+    const everything = () => {
+      place(two, 200);
+      two.safe = 0;
+      race.balls.push({ owner: one.id, s: 199.5, offset: 0, ttl: 1 });
+      onCritter(one);
+      stepRace(race, { 0: USE }, DT);
+      two.safe = 0;
+      race.goo.push({ owner: two.id, x: two.x, z: two.z, s: two.s, ttl: 1 });
+      steps(race, 6);
+    };
+    const onCritter = (racer) => place(racer, race.critters[0].s, race.critters[0].offset);
+    everything();
+    expect(one.stats).toMatchObject({ hits: 1, knocks: 1, honks: 1, spins: 0 });
+    // Driving into your own goo is no achievement.
+    expect(two.stats).toMatchObject({ hits: 0, spins: 2 });
+    one.finished = two.finished = true;
+    everything();
+    expect(one.stats).toMatchObject({ hits: 1, knocks: 1, honks: 1 });
+    expect(two.stats).toMatchObject({ spins: 2 });
+  });
+});
+
 describe('bots', () => {
+  it('wobble while they have paint in their eyes', () => {
+    const race = start([{ human: false }]);
+    const [racer] = race.racers;
+    const clear = botInput(racer, track).steer;
+    const steers = [3, 2.7, 2.4, 2.1].map((splat) => botInput({ ...racer, splat }, track).steer);
+    expect(Math.max(...steers) - Math.min(...steers)).toBeGreaterThan(0.4);
+    expect(botInput({ ...racer, splat: 0 }, track).steer).toBe(clear);
+  });
+
+  it('can still steer with paint in their eyes', () => {
+    const [racer] = start([{ human: false }]).racers;
+    const clear = botInput(racer, track).steer;
+    for (let splat = 4; splat > 0; splat -= 0.1) expect(Math.abs(botInput({ ...racer, splat }, track).steer - clear)).toBeLessThan(0.6);
+  });
+
+  it('ease off when they face the wrong way', () => {
+    const [racer] = start([{ human: false }]).racers;
+    expect(botInput(racer, track).throttle).toBe(1);
+    expect(botInput({ ...racer, slide: racer.slide + 1 }, track).throttle).toBeLessThan(0.5);
+  });
+
+  it('leave items and the horn alone once a racer has finished', () => {
+    const race = start();
+    const [racer] = race.racers;
+    Object.assign(racer, { finished: true, finishTime: 1, item: 'zap' });
+    expect(steps(race, 0.2, () => ({ 0: USE }))).toEqual([]);
+    expect(racer.item).toBe('zap');
+    racer.item = null;
+    expect(steps(race, 0.2, () => ({ 0: USE }))).toEqual([]);
+  });
+
   it('use an item after holding it a while', () => {
     const race = start([{ human: false }]);
     const racer = race.racers[0];
