@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/items.js';
 import { messagesFor } from '../src/messages.js';
+import { COINS_PER_BOOST } from '../src/race.js';
 
 const P1 = { name: 'P1', human: true };
 const P2 = { name: 'P2', human: true };
@@ -37,6 +38,13 @@ describe('messages', () => {
     ]);
   });
 
+  it('praise a block of your own item, or of one that hits everyone, just once', () => {
+    expect(messagesFor({ type: 'block', item: 'goo', racer: P1, by: P1 }, 3)).toEqual([{ racer: P1, text: 'Blocked!' }]);
+    for (const item of ['zap', 'splat']) {
+      expect(messagesFor({ type: 'block', item, racer: P1, by: P2 }, 3)).toEqual([{ racer: P1, text: 'Blocked!' }]);
+    }
+  });
+
   it('warn whoever the bees are after', () => {
     expect(messagesFor({ type: 'use', item: 'bees', racer: BOT, target: P1 }, 3)).toEqual([{ racer: P1, text: 'Bees are after you!' }]);
     expect(messagesFor({ type: 'use', item: 'bees', racer: P1, target: undefined }, 3)).toEqual([]);
@@ -45,7 +53,7 @@ describe('messages', () => {
   it('announce the last lap and a coin boost', () => {
     expect(messagesFor({ type: 'lap', racer: P1, lap: 2 }, 3)).toEqual([]);
     expect(messagesFor({ type: 'lap', racer: P1, lap: 3 }, 3)).toEqual([{ racer: P1, text: 'Final lap!' }]);
-    expect(messagesFor({ type: 'jackpot', racer: P1 }, 3)).toEqual([{ racer: P1, text: '10 coins: boost!' }]);
+    expect(messagesFor({ type: 'jackpot', racer: P1 }, 3)).toEqual([{ racer: P1, text: `${COINS_PER_BOOST} coins: boost!` }]);
   });
 
   it('say nothing about other events', () => {

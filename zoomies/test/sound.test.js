@@ -48,6 +48,11 @@ describe('engines', () => {
     expect(boosted.frequency).toBeGreaterThan(plain.frequency);
   });
 
+  it('roars on turbo, whatever the throttle', () => {
+    const gain = (boost) => engineSound(ENGINES.car, racer({ boost }), TOP).gain;
+    expect(gain(1)).toBeGreaterThan(gain(0));
+  });
+
   it('makes a giant rumble and a tiny racer squeak', () => {
     const engine = ENGINES.car;
     const pitch = (fields) => engineSound(engine, racer({ speed: TOP / 2, ...fields }), TOP).frequency;

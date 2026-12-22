@@ -9,6 +9,7 @@ const SPIN_TIME = 1.2;
 // Nothing can hit a racer again until this long after a spin or a block.
 const SAFE_TIME = 1;
 const SPRING_LAUNCH = 13;
+const SPRING_BOOST = 1;
 const HIT_RADIUS = 2.6;
 // A racer this high, in metres, passes over whatever is on the road.
 export const CLEARANCE = 1;
@@ -16,6 +17,12 @@ export const CLEARANCE = 1;
 const BALL_SPEED = 1.8;
 const BEE_SPEED = 2.2;
 const HOMING = 20;
+// Along the track, in samples.
+const BALL_SIGHT = 60;
+// How long things stay on the road, in seconds.
+export const GOO_TIME = 25;
+const BALL_TIME = 6;
+const BEE_TIME = 10;
 
 // `weight(behind)` is an item's share of the rolls, where `behind` runs from 0 for the leader
 // to 1 for the racer in last place. `hits` marks items that can hit somebody.
@@ -87,7 +94,7 @@ const USES = {
     Object.assign(racer, { giant: GIANT_TIME, tiny: 0 });
   },
   spring: (race, racer) => {
-    Object.assign(racer, { rise: SPRING_LAUNCH, flying: true, boost: Math.max(racer.boost, 1) });
+    Object.assign(racer, { rise: SPRING_LAUNCH, flying: true, boost: Math.max(racer.boost, SPRING_BOOST) });
   },
   goo: (race, racer) => {
     race.goo.push({
@@ -95,14 +102,14 @@ const USES = {
       x: racer.x - Math.sin(racer.heading) * 4,
       z: racer.z - Math.cos(racer.heading) * 4,
       s: racer.s,
-      ttl: 25,
+      ttl: GOO_TIME,
     });
   },
   ball: (race, racer) => {
-    race.balls.push({ owner: racer.id, s: racer.s + 2, offset: racer.offset, ttl: 6 });
+    race.balls.push({ owner: racer.id, s: racer.s + 2, offset: racer.offset, ttl: BALL_TIME });
   },
   bees: (race, racer) => {
-    race.bees.push({ owner: racer.id, x: racer.x, z: racer.z, s: racer.s, offset: racer.offset, ttl: 10 });
+    race.bees.push({ owner: racer.id, x: racer.x, z: racer.z, s: racer.s, offset: racer.offset, ttl: BEE_TIME });
     return { target: beesTarget(race, racer) };
   },
   splat: (race, racer) => {
@@ -142,7 +149,7 @@ export function moveHazards(race, dt) {
     ball.s += BALL_SPEED * topSpeed * dt;
     const others = race.racers.filter((racer) => racer.id !== ball.owner);
     const ahead = (racer) => wrapDelta(racer.s - ball.s, track.n);
-    const target = others.filter((r) => ahead(r) > 0 && ahead(r) < 60).sort((a, b) => ahead(a) - ahead(b))[0];
+    const target = others.filter((r) => ahead(r) > 0 && ahead(r) < BALL_SIGHT).sort((a, b) => ahead(a) - ahead(b))[0];
     if (target) steerTo(ball, target.offset, dt);
     Object.assign(ball, pointAt(track, ball.s, ball.offset));
     return onRoad.find((racer) => racer.id !== ball.owner && exposed(racer) && near(racer, ball, HIT_RADIUS));

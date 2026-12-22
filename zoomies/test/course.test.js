@@ -32,6 +32,20 @@ describe.each(LEVELS)('course of $name', (level) => {
     for (const { kind, s } of things) expect(Math.abs(wrapDelta(s, track.n)), kind).toBeGreaterThan(20);
   });
 
+  it('lays each row of boxes across the road', () => {
+    const rows = Map.groupBy(course.boxes, ({ s }) => s);
+    expect(rows.size).toBe(4);
+    for (const row of rows.values()) {
+      const offsets = row.map(({ offset }) => offset);
+      expect(new Set(offsets).size).toBe(4);
+      expect(Math.max(...offsets) - Math.min(...offsets)).toBeGreaterThan(level.halfWidth);
+    }
+  });
+
+  it('puts pads and ramps on both sides of the road', () => {
+    for (const list of [course.pads, course.ramps]) expect(new Set(list.map(({ offset }) => Math.sign(offset))).size).toBe(2);
+  });
+
   it('puts ramps where the road runs straight enough to land on', () => {
     for (const ramp of course.ramps) {
       const takeOff = pointAt(track, ramp.s + RAMP_LENGTH, ramp.offset);

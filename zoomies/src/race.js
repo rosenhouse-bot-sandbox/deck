@@ -20,6 +20,10 @@ const GRAVITY = 18;
 const RAMP_LAUNCH = 9;
 const AIR_STEERING = 0.4;
 const LANDING_BOOST = 0.6;
+// A racer rises onto a ramp no faster than this, even from the side.
+const RAMP_CLIMB = 20;
+// Stepping off a ramp from higher than this, in metres, is a jump.
+const STEP_DOWN = 0.3;
 
 export const COINS_PER_BOOST = 10;
 const COIN_BOOST = 1.8;
@@ -29,7 +33,13 @@ const COIN_REACH = 2;
 const CRITTER_RADIUS = 2.4;
 const CRITTER_RESPAWN = 7;
 const CRITTER_LAUNCH = 9;
+// Relative to the speed of the racer who knocks it.
+const CRITTER_SPEED = 1.3;
+const KNOCK_SLOWDOWN = 0.93;
 export const CRITTER_SWAY_RATE = 0.8;
+
+const PAD_REACH = 3;
+const PAD_BOOST = 1.2;
 
 const HONK_GAP = 0.5;
 const GIANT_TOP_SPEED = 1.1;
@@ -139,17 +149,16 @@ function moveUpAndDown(race, racer, dt) {
     racer.rise -= GRAVITY * dt;
     racer.air += racer.rise * dt;
     if (racer.air > floor) return;
-    racer.flying = false;
+    Object.assign(racer, { flying: false, air: floor });
     racer.boost = Math.max(racer.boost, LANDING_BOOST);
     race.events.push({ type: 'land', racer });
   }
-  const leftRamp = floor === 0 && racer.rise > 0;
-  if (leftRamp) {
+  if (floor === 0 && racer.air > STEP_DOWN) {
     racer.flying = true;
     race.events.push({ type: 'jump', racer });
     return;
   }
-  racer.air = floor;
+  racer.air = Math.min(floor, racer.air + RAMP_CLIMB * dt);
   racer.rise = floor > 0 ? RAMP_LAUNCH * Math.max(0, racer.speed / race.level.handling.maxSpeed) : 0;
 }
 
@@ -159,7 +168,8 @@ function moveRacer(race, racer, input, dt) {
 
   if (input.reset && !racer.finished) {
     const centre = pointAt(track, racer.s);
-    Object.assign(racer, { x: centre.x, z: centre.z, heading: centre.heading, slide: centre.heading, speed: 0 });
+    const { x, z, heading } = centre;
+    Object.assign(racer, { x, z, heading, slide: heading, speed: 0, air: 0, rise: 0, flying: false });
   }
 
   const boosting = racer.boost > 0;
@@ -201,9 +211,9 @@ function moveRacer(race, racer, input, dt) {
 function collect(race, racer) {
   const { track } = race;
   for (const pad of race.pads) {
-    if (Math.abs(wrapDelta(racer.s - pad.s, track.n)) < 3 && Math.abs(racer.offset - pad.offset) < PAD_HALF_WIDTH && !racer.flying) {
-      if (racer.boost < 0.5) race.events.push({ type: 'pad', racer });
-      racer.boost = Math.max(racer.boost, 1.2);
+    if (Math.abs(wrapDelta(racer.s - pad.s, track.n)) < PAD_REACH && Math.abs(racer.offset - pad.offset) < PAD_HALF_WIDTH && !racer.flying) {
+      if (racer.boost < PAD_BOOST / 2) race.events.push({ type: 'pad', racer });
+      racer.boost = Math.max(racer.boost, PAD_BOOST);
     }
   }
   for (const box of race.boxes) {
@@ -228,7 +238,7 @@ function collect(race, racer) {
 
 function pressButton(race, racer, input, dt) {
   if (racer.item !== null) racer.itemHeld += dt;
-  if (!input.use || racer.spin > 0) return;
+  if (!input.use || racer.spin > 0 || racer.finished) return;
   if (racer.item !== null) useItem(race, racer);
   else if (racer.honk <= 0) {
     racer.honk = HONK_GAP;
@@ -255,10 +265,10 @@ function moveCritters(race, dt) {
     Object.assign(critter, {
       away: CRITTER_RESPAWN,
       rise: CRITTER_LAUNCH,
-      vx: Math.sin(racer.slide) * racer.speed * 1.3,
-      vz: Math.cos(racer.slide) * racer.speed * 1.3,
+      vx: Math.sin(racer.slide) * racer.speed * CRITTER_SPEED,
+      vz: Math.cos(racer.slide) * racer.speed * CRITTER_SPEED,
     });
-    racer.speed *= 0.93;
+    racer.speed *= KNOCK_SLOWDOWN;
     tally(racer, 'knocks');
     race.events.push({ type: 'knock', racer, kind: race.level.critter.kind });
   }

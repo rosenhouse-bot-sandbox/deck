@@ -21,7 +21,8 @@ describe('picture quality', () => {
     expect(first).toBeLessThan(1);
     run(quality, 60, 15);
     expect(quality.scale).toBeLessThan(first);
-    expect(quality.scale).toBeGreaterThanOrEqual(0.5);
+    expect(quality.scale).toBe(0.5);
+    expect(run(quality, 10, 15)).toBe(0);
   });
 
   it('forgives a single long frame', () => {

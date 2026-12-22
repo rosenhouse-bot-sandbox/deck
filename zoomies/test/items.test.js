@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, rollItem } from '../src/items.js';
 import { stepRace } from '../src/race.js';
-import { DT, GO, USE, level, place, seeded, start, steps, track } from './driving.js';
+import { DT, USE, bots, level, place, seeded, start, steps, track } from './driving.js';
 
 const PLAYERS = (count) => Array(count).fill({ human: true });
 const ofType = (events, type) => events.filter((event) => event.type === type);
@@ -39,7 +39,89 @@ describe('rolling for an item', () => {
   });
 });
 
+describe('using an item', () => {
+  it.each([
+    ['turbo', 'boost', 2.5],
+    ['shield', 'shield', 6],
+    ['giant', 'giant', 6],
+    ['spring', 'boost', 1],
+  ])('%s sets %s for %s seconds', (item, timer, seconds) => {
+    const race = start();
+    use(race, race.racers[0], item);
+    expect(race.racers[0][timer]).toBe(seconds);
+    expect(race.racers[0].item).toBeNull();
+  });
+
+  it.each([
+    ['zap', 'tiny', 4],
+    ['splat', 'splat', 4],
+  ])('%s sets %s on others for %s seconds', (item, timer, seconds) => {
+    const race = spread(2);
+    use(race, race.racers[0], item);
+    expect(race.racers[1][timer]).toBeCloseTo(seconds, 1);
+  });
+
+  it('spares a racer who is still safe from the last hit', () => {
+    for (const item of ['zap', 'splat']) {
+      const race = spread(2);
+      race.racers[1].safe = 1;
+      use(race, race.racers[0], item);
+      expect(race.racers[1]).toMatchObject({ tiny: 0, splat: 0 });
+    }
+  });
+});
+
+describe('ball', () => {
+  const onRoad = (...places) => {
+    const race = start(PLAYERS(places.length));
+    race.racers.forEach((racer, i) => place(racer, ...places[i]));
+    return race;
+  };
+
+  it('starts ahead of its owner, and never hits them', () => {
+    const race = onRoad([200]);
+    const [racer] = race.racers;
+    use(race, racer, 'ball');
+    expect(race.balls[0].s - racer.s).toBeGreaterThan(2);
+    place(racer, race.balls[0].s + 1);
+    expect(ofType(steps(race, 0.5), 'hit')).toEqual([]);
+  });
+
+  it('chases the nearest racer ahead', () => {
+    const race = onRoad([200], [240, -8], [215, 8]);
+    use(race, race.racers[0], 'ball');
+    expect(ofType(steps(race, 2), 'hit').map((e) => e.racer)).toEqual([race.racers[2]]);
+  });
+
+  it('does not see racers half a lap away', () => {
+    const race = onRoad([200], [300, 8]);
+    use(race, race.racers[0], 'ball');
+    steps(race, 0.2);
+    expect(race.balls[0].offset).toBeCloseTo(0, 1);
+  });
+});
+
 describe('spring', () => {
+  it('keeps a longer boost', () => {
+    const race = start();
+    race.racers[0].boost = 2;
+    use(race, race.racers[0], 'spring');
+    expect(race.racers[0].boost).toBeCloseTo(2 - DT);
+  });
+
+  it('clears about five metres', () => {
+    const race = start();
+    const [racer] = race.racers;
+    use(race, racer, 'spring');
+    let peak = 0;
+    steps(race, 2, () => {
+      peak = Math.max(peak, racer.air);
+      return {};
+    });
+    expect(peak).toBeGreaterThan(4);
+    expect(peak).toBeLessThan(6);
+  });
+
   it('leaps over goo and other racers', () => {
     const race = start(PLAYERS(2));
     const [jumper, other] = race.racers;
@@ -63,8 +145,30 @@ describe('giant', () => {
     place(other, 200, 4);
     const events = [...use(race, giant, 'giant'), ...steps(race, 1.5)];
     expect(ofType(events, 'hit')).toEqual([{ type: 'hit', racer: other, item: 'giant', by: giant }]);
-    expect(other.speed).toBe(0);
     expect(giant.spin).toBe(0);
+  });
+
+  it('squashes racers who line up ahead of it on the grid too', () => {
+    const race = start(PLAYERS(2));
+    const [other, giant] = race.racers;
+    place(giant, 200);
+    place(other, 200, 4);
+    expect(ofType(use(race, giant, 'giant'), 'hit')).toEqual([{ type: 'hit', racer: other, item: 'giant', by: giant }]);
+  });
+
+  it('grows back from tiny', () => {
+    const race = start();
+    race.racers[0].tiny = 3;
+    use(race, race.racers[0], 'giant');
+    expect(race.racers[0].tiny).toBe(0);
+  });
+
+  it('is faster than others', () => {
+    const race = start();
+    const [racer] = race.racers;
+    racer.giant = 10;
+    steps(race, 5, bots);
+    expect(racer.speed).toBeCloseTo(level.handling.maxSpeed * 1.1, 0);
   });
 
   it('ignores hazards and rough ground, then shrinks back', () => {
@@ -102,9 +206,9 @@ describe('zap', () => {
     expect(ofType(events, 'block')).toEqual([{ type: 'block', racer: shielded, item: 'zap', by: user }]);
     expect([user.tiny, shielded.tiny]).toEqual([0, 0]);
     expect(victim).toMatchObject({ spin: 0 });
-    victim.speed = level.handling.maxSpeed;
-    steps(race, 1.5, () => ({ 1: GO }));
-    expect(victim.speed).toBeLessThan(level.handling.maxSpeed * 0.8);
+    steps(race, 1.5, bots);
+    expect(victim.offroad).toBe(false);
+    expect(victim.speed).toBeLessThan(level.handling.maxSpeed * 0.75);
     steps(race, 3);
     expect(victim.tiny).toBe(0);
   });
@@ -150,6 +254,17 @@ describe('bees', () => {
     expect(ofType(steps(race, 4), 'hit').map((e) => e.racer)).toEqual([middle]);
   });
 
+  it('catch a leader on turbo', () => {
+    const race = spread(2);
+    const [user, leader] = race.racers;
+    use(race, user, 'bees');
+    const events = steps(race, 6, (r) => {
+      leader.boost = 1;
+      return { 1: bots(r)[1] };
+    });
+    expect(ofType(events, 'hit').map((e) => e.racer)).toEqual([leader]);
+  });
+
   it('switch to whoever takes the lead', () => {
     const race = spread(3);
     const [user, middle] = race.racers;
@@ -179,8 +294,51 @@ describe('bees', () => {
   });
 });
 
+describe('racers in the same spot', () => {
+  it('stay on the track', () => {
+    const race = start(PLAYERS(2));
+    for (const racer of race.racers) place(racer, 200);
+    stepRace(race, {}, DT);
+    for (const { x, z } of race.racers) expect(Number.isFinite(x + z)).toBe(true);
+  });
+});
+
+describe('a low hop', () => {
+  it('does not clear goo', () => {
+    const race = start(PLAYERS(2));
+    const [racer] = race.racers;
+    place(racer, 200);
+    Object.assign(racer, { air: 0.6, flying: true });
+    race.goo.push({ owner: 1, x: racer.x, z: racer.z, s: racer.s, ttl: 25 });
+    expect(ofType((stepRace(race, {}, DT), race.events), 'hit')).toHaveLength(1);
+  });
+});
+
 describe('after a hit', () => {
+  it('loses most of the speed', () => {
+    const race = start(PLAYERS(2));
+    const [racer] = race.racers;
+    place(racer, 200);
+    racer.speed = 40;
+    dropGooOn(race, racer);
+    stepRace(race, {}, DT);
+    expect(racer.speed).toBeLessThan(17);
+    expect(racer.speed).toBeGreaterThan(14);
+  });
+
   const dropGooOn = (race, racer) => race.goo.push({ owner: 1, x: racer.x, z: racer.z, s: racer.s, ttl: 25 });
+
+  it('spares a racer from a second hit at the same moment', () => {
+    const race = start(PLAYERS(2));
+    const [racer, other] = race.racers;
+    place(racer, 200);
+    for (let i = 0; i < 2; i++) {
+      dropGooOn(race, racer);
+      race.balls.push({ owner: other.id, s: racer.s, offset: 0, ttl: 1 });
+    }
+    stepRace(race, {}, DT);
+    expect(ofType(race.events, 'hit')).toHaveLength(1);
+  });
 
   it('keeps a racer safe until a second after the spin', () => {
     const race = start(PLAYERS(2));

@@ -11,8 +11,22 @@ describe('awards', () => {
   });
 
   it('compares players with bots too', () => {
-    const racers = [racer(0, true, { coins: 30, honks: 2 }), racer(1, false, { coins: 60 })];
-    expect(awardsFor(racers).get(racers[0])).toBe('Loudest horn');
+    const racers = [racer(0, true, { coins: 30, hits: 2 }), racer(1, false, { coins: 60 })];
+    expect(awardsFor(racers).get(racers[0])).toBe('Sharpest shooter');
+  });
+
+  it('wants more than a toot for the loudest horn, as bots never honk', () => {
+    const award = (honks) => {
+      const racers = [racer(0, true, { coins: 30, honks }), racer(1, false, { coins: 60 })];
+      return awardsFor(racers).get(racers[0]);
+    };
+    expect(award(3)).toBe('Coin collector');
+    expect(award(12)).toBe('Loudest horn');
+  });
+
+  it('names nobody for what they did not do', () => {
+    const racers = [racer(0, true, { coins: 5 }), racer(1, true, {})];
+    expect(awardsFor(racers).get(racers[1])).toBe('Super racer');
   });
 
   it('never gives the same award twice', () => {
@@ -25,7 +39,7 @@ describe('awards', () => {
 
   it('names an award for every statistic', () => {
     const titles = Object.keys(NOTHING).map((stat) => {
-      const only = racer(0, true, { [stat]: 1 });
+      const only = racer(0, true, { [stat]: 20 });
       return awardsFor([only]).get(only);
     });
     expect(new Set(titles).size).toBe(titles.length);
