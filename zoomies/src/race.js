@@ -1,28 +1,48 @@
+import { RAMP_HALF_WIDTH, RAMP_HEIGHT, RAMP_LENGTH, PAD_HALF_WIDTH, courseFor } from './course.js';
+import { CLEARANCE, moveHazards, near, rollItem, separate, tally, useItem } from './items.js';
 import { IDLE, stepVehicle } from './physics.js';
 import { angleDiff, locate, pointAt, wrap, wrapDelta } from './track.js';
 
 export const COUNTDOWN = 3;
-const RACER_RADIUS = 1.6;
 const PICKUP_RADIUS = 2.8;
-const HIT_RADIUS = 2.6;
 const BOOST_TOP_SPEED = 1.5;
 const BOOST_THRUST = 2;
 const CATCH_UP = 0.1;
 const BOX_RESPAWN = 4;
-const SPIN_TIME = 1.2;
 const STRAGGLER_GRACE = 30;
 // A racer against the wall turns to face along the track at this rate, per second.
 const WALL_TURN = 3;
 // Hitting the wall faster than this, in metres per second, makes a bump sound.
 const BUMP_SPEED = 8;
 
-const BOX_ROWS = [0.12, 0.37, 0.62, 0.87];
-const PAD_SPOTS = [0.25, 0.5, 0.75];
+// Jumps are floaty. Speeds are metres per second, and gravity is metres per second squared.
+const GRAVITY = 18;
+const RAMP_LAUNCH = 9;
+const AIR_STEERING = 0.4;
+const LANDING_BOOST = 0.6;
+
+export const COINS_PER_BOOST = 10;
+const COIN_BOOST = 1.8;
+const COIN_RESPAWN = 6;
+const COIN_REACH = 2;
+
+const CRITTER_RADIUS = 2.4;
+const CRITTER_RESPAWN = 7;
+const CRITTER_LAUNCH = 9;
+export const CRITTER_SWAY_RATE = 0.8;
+
+const HONK_GAP = 0.5;
+const GIANT_TOP_SPEED = 1.1;
+const TINY_TOP_SPEED = 0.7;
+
+// Returns where racer `id` lines up on the grid. `s` counts from the lap that ends at the start line.
+export function gridSpot(track, level, id) {
+  return { s: track.n - 6 - Math.floor(id / 2) * 5, lane: (id % 2 ? -1 : 1) * level.halfWidth * 0.45 };
+}
 
 export function createRace({ track, level, entrants, laps = 3, rng = Math.random }) {
   const racers = entrants.map((entrant, id) => {
-    const s = track.n - 6 - Math.floor(id / 2) * 5;
-    const lane = (id % 2 ? -1 : 1) * level.halfWidth * 0.45;
+    const { s, lane } = gridSpot(track, level, id);
     const start = pointAt(track, s, lane);
     return {
       id,
@@ -48,28 +68,40 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
       item: null,
       itemHeld: 0,
       useDelay: 1 + rng() * 3,
+      // These count down, in seconds.
       boost: 0,
       shield: 0,
+      giant: 0,
+      tiny: 0,
+      splat: 0,
       spin: 0,
+      safe: 0,
+      honk: 0,
+      // `air` is the height above the ground, and `rise` the speed upwards.
+      air: 0,
+      rise: 0,
+      flying: false,
+      coins: 0,
+      stats: { coins: 0, hits: 0, airtime: 0, knocks: 0, honks: 0, pickups: 0, spins: 0 },
     };
   });
 
-  const boxes = BOX_ROWS.flatMap((fraction) =>
-    [-0.6, -0.2, 0.2, 0.6].map((across) => {
-      const p = pointAt(track, fraction * track.n, across * level.halfWidth);
-      return { x: p.x, z: p.z, s: fraction * track.n, respawn: 0 };
-    }),
-  );
+  const course = courseFor(track, level);
   return {
     track,
     level,
     laps,
     rng,
     racers,
-    boxes,
-    pads: padsFor(track, level),
+    pads: course.pads,
+    ramps: course.ramps,
+    boxes: course.boxes.map((box) => ({ ...box, respawn: 0 })),
+    coins: course.coins.map((coin) => ({ ...coin, respawn: 0 })),
+    // `away` counts down while a critter that was knocked flying is gone.
+    critters: course.critters.map((critter) => ({ ...critter, home: critter.offset, height: 0, away: 0 })),
     goo: [],
     balls: [],
+    bees: [],
     phase: 'countdown',
     countdown: COUNTDOWN,
     time: 0,
@@ -78,70 +110,69 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
   };
 }
 
-export const padsFor = (track, level) =>
-  PAD_SPOTS.map((fraction, i) => ({ s: fraction * track.n, offset: (i % 2 ? -1 : 1) * level.halfWidth * 0.4 }));
-
 export const lapOf = (race, racer) => Math.min(race.laps, Math.max(1, Math.floor(racer.dist / race.track.n) + 1));
 
-const near = (a, b, radius) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < radius ** 2;
+const behindness = (race, racer) => (race.racers.length > 1 ? (racer.place - 1) / (race.racers.length - 1) : 0);
 
-function rollItem(race, racer) {
-  const behind = race.racers.length > 1 ? (racer.place - 1) / (race.racers.length - 1) : 0;
-  const weights = { turbo: 1 + 2 * behind, ball: 0.5 + 1.5 * behind, shield: 1, goo: 1.5 - behind };
-  let roll = race.rng() * Object.values(weights).reduce((a, b) => a + b);
-  for (const [item, weight] of Object.entries(weights)) {
-    roll -= weight;
-    if (roll <= 0) return item;
-  }
-  return 'turbo';
+const TIMERS = ['boost', 'shield', 'giant', 'tiny', 'splat', 'spin', 'safe', 'honk'];
+const ANNOUNCED = ['shield', 'giant'];
+
+function runTimers(race, racer, dt) {
+  const running = ANNOUNCED.filter((timer) => racer[timer] > 0);
+  for (const timer of TIMERS) racer[timer] = Math.max(0, racer[timer] - dt);
+  for (const item of running) if (racer[item] === 0) race.events.push({ type: 'expire', racer, item });
 }
 
-// `hazard` is the goo or ball that hit `racer`.
-function hit(race, racer, item, hazard) {
-  const by = race.racers[hazard.owner];
-  if (racer.shield > 0) {
-    racer.shield = 0;
-    race.events.push({ type: 'block', racer, item, by });
+// The height of the ramp under a racer, or 0.
+function rampHeight(race, racer) {
+  for (const ramp of race.ramps) {
+    const along = wrapDelta(racer.s - ramp.s, race.track.n) / RAMP_LENGTH;
+    if (along >= 0 && along <= 1 && Math.abs(racer.offset - ramp.offset) < RAMP_HALF_WIDTH) return along * RAMP_HEIGHT;
+  }
+  return 0;
+}
+
+function moveUpAndDown(race, racer, dt) {
+  const floor = rampHeight(race, racer);
+  if (racer.flying) {
+    tally(racer, 'airtime', dt);
+    racer.rise -= GRAVITY * dt;
+    racer.air += racer.rise * dt;
+    if (racer.air > floor) return;
+    racer.flying = false;
+    racer.boost = Math.max(racer.boost, LANDING_BOOST);
+    race.events.push({ type: 'land', racer });
+  }
+  const leftRamp = floor === 0 && racer.rise > 0;
+  if (leftRamp) {
+    racer.flying = true;
+    race.events.push({ type: 'jump', racer });
     return;
   }
-  racer.spin = SPIN_TIME;
-  racer.speed *= 0.4;
-  race.events.push({ type: 'hit', racer, item, by });
-}
-
-function useItem(race, racer) {
-  const item = racer.item;
-  racer.item = null;
-  if (item === 'turbo') racer.boost = 2.5;
-  if (item === 'shield') racer.shield = 6;
-  if (item === 'goo') {
-    race.goo.push({
-      owner: racer.id,
-      x: racer.x - Math.sin(racer.heading) * 4,
-      z: racer.z - Math.cos(racer.heading) * 4,
-      s: racer.s,
-      ttl: 25,
-    });
-  }
-  if (item === 'ball') race.balls.push({ owner: racer.id, s: racer.s + 2, offset: racer.offset, ttl: 6 });
-  race.events.push({ type: 'use', racer, item });
+  racer.air = floor;
+  racer.rise = floor > 0 ? RAMP_LAUNCH * Math.max(0, racer.speed / race.level.handling.maxSpeed) : 0;
 }
 
 function moveRacer(race, racer, input, dt) {
   const { track, level } = race;
-  const shielded = racer.shield > 0;
-  for (const timer of ['boost', 'shield', 'spin']) racer[timer] = Math.max(0, racer[timer] - dt);
-  if (shielded && racer.shield === 0) race.events.push({ type: 'expire', racer, item: 'shield' });
+  runTimers(race, racer, dt);
 
   if (input.reset && !racer.finished) {
     const centre = pointAt(track, racer.s);
     Object.assign(racer, { x: centre.x, z: centre.z, heading: centre.heading, slide: centre.heading, speed: 0 });
   }
 
-  const catchUp = race.racers.length > 1 ? (CATCH_UP * (racer.place - 1)) / (race.racers.length - 1) : 0;
   const boosting = racer.boost > 0;
-  const topSpeed = racer.skill * (1 + catchUp) * (boosting ? BOOST_TOP_SPEED : 1) * (racer.offroad ? level.offroad : 1);
-  stepVehicle(racer, racer.spin > 0 ? IDLE : input, level.handling, dt, { topSpeed, thrust: boosting ? BOOST_THRUST : 1 });
+  const topSpeed =
+    racer.skill *
+    (1 + CATCH_UP * behindness(race, racer)) *
+    (boosting ? BOOST_TOP_SPEED : 1) *
+    (racer.giant > 0 ? GIANT_TOP_SPEED : 1) *
+    (racer.tiny > 0 ? TINY_TOP_SPEED : 1) *
+    (racer.offroad ? level.offroad : 1);
+  const steer = input.steer * (racer.flying ? AIR_STEERING : 1);
+  const controls = racer.spin > 0 ? IDLE : { ...input, steer };
+  stepVehicle(racer, controls, level.handling, dt, { topSpeed, thrust: boosting ? BOOST_THRUST : 1 });
 
   let spot = locate(track, racer.x, racer.z, racer.index);
   const limit = level.halfWidth + level.shoulder;
@@ -163,13 +194,14 @@ function moveRacer(race, racer, input, dt) {
   racer.index = spot.index;
   racer.s = spot.s;
   racer.offset = spot.offset;
-  racer.offroad = Math.abs(spot.offset) > level.halfWidth;
+  moveUpAndDown(race, racer, dt);
+  racer.offroad = Math.abs(spot.offset) > level.halfWidth && !racer.flying && racer.giant <= 0;
 }
 
-function collect(race, racer, input, dt) {
+function collect(race, racer) {
   const { track } = race;
   for (const pad of race.pads) {
-    if (Math.abs(wrapDelta(racer.s - pad.s, track.n)) < 3 && Math.abs(racer.offset - pad.offset) < 3) {
+    if (Math.abs(wrapDelta(racer.s - pad.s, track.n)) < 3 && Math.abs(racer.offset - pad.offset) < PAD_HALF_WIDTH && !racer.flying) {
       if (racer.boost < 0.5) race.events.push({ type: 'pad', racer });
       racer.boost = Math.max(racer.boost, 1.2);
     }
@@ -177,59 +209,63 @@ function collect(race, racer, input, dt) {
   for (const box of race.boxes) {
     if (box.respawn <= 0 && racer.item === null && near(racer, box, PICKUP_RADIUS)) {
       box.respawn = BOX_RESPAWN;
-      racer.item = rollItem(race, racer);
+      racer.item = rollItem(race.rng, behindness(race, racer));
       racer.itemHeld = 0;
+      tally(racer, 'pickups');
       race.events.push({ type: 'pickup', racer });
     }
   }
-  if (racer.item !== null) {
-    racer.itemHeld += dt;
-    if (input.use && racer.spin <= 0) useItem(race, racer);
+  for (const coin of race.coins) {
+    if (coin.respawn > 0 || Math.abs(racer.air - coin.height) > COIN_REACH || !near(racer, coin, PICKUP_RADIUS)) continue;
+    coin.respawn = COIN_RESPAWN;
+    racer.coins = (racer.coins + 1) % COINS_PER_BOOST;
+    tally(racer, 'coins');
+    const jackpot = racer.coins === 0;
+    if (jackpot) racer.boost = Math.max(racer.boost, COIN_BOOST);
+    race.events.push({ type: jackpot ? 'jackpot' : 'coin', racer, coin });
   }
 }
 
-function separate(racers) {
-  for (let i = 0; i < racers.length; i++) {
-    for (let j = i + 1; j < racers.length; j++) {
-      const a = racers[i];
-      const b = racers[j];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const d = Math.hypot(dx, dz);
-      if (d >= RACER_RADIUS * 2 || d === 0) continue;
-      const push = (RACER_RADIUS * 2 - d) / 2 / d;
-      a.x -= dx * push;
-      a.z -= dz * push;
-      b.x += dx * push;
-      b.z += dz * push;
+function pressButton(race, racer, input, dt) {
+  if (racer.item !== null) racer.itemHeld += dt;
+  if (!input.use || racer.spin > 0) return;
+  if (racer.item !== null) useItem(race, racer);
+  else if (racer.honk <= 0) {
+    racer.honk = HONK_GAP;
+    tally(racer, 'honks');
+    race.events.push({ type: 'honk', racer, kind: race.level.vehicle });
+  }
+}
+
+function moveCritters(race, dt) {
+  for (const critter of race.critters) {
+    if (critter.away > 0) {
+      critter.away = Math.max(0, critter.away - dt);
+      critter.rise -= GRAVITY * dt;
+      critter.x += critter.vx * dt;
+      critter.z += critter.vz * dt;
+      critter.height = critter.away > 0 ? critter.height + critter.rise * dt : 0;
+      if (critter.away > 0) continue;
     }
+    critter.offset = critter.home + critter.sway * Math.sin(race.time * CRITTER_SWAY_RATE + critter.phase);
+    const { x, z } = pointAt(race.track, critter.s, critter.offset);
+    Object.assign(critter, { x, z });
+    const racer = race.racers.find((r) => r.air < CLEARANCE && near(r, critter, CRITTER_RADIUS));
+    if (!racer) continue;
+    Object.assign(critter, {
+      away: CRITTER_RESPAWN,
+      rise: CRITTER_LAUNCH,
+      vx: Math.sin(racer.slide) * racer.speed * 1.3,
+      vz: Math.cos(racer.slide) * racer.speed * 1.3,
+    });
+    racer.speed *= 0.93;
+    tally(racer, 'knocks');
+    race.events.push({ type: 'knock', racer, kind: race.level.critter.kind });
   }
-}
-
-function moveHazards(race, dt) {
-  const { track, level } = race;
-  race.goo = race.goo.filter((goo) => {
-    goo.ttl -= dt;
-    const victim = race.racers.find((r) => r.spin <= 0 && near(r, goo, HIT_RADIUS));
-    if (victim) hit(race, victim, 'goo', goo);
-    return !victim && goo.ttl > 0;
-  });
-  race.balls = race.balls.filter((ball) => {
-    ball.ttl -= dt;
-    ball.s += (level.handling.maxSpeed * 1.8 * dt) / track.spacing;
-    const others = race.racers.filter((r) => r.id !== ball.owner);
-    const ahead = (r) => wrapDelta(r.s - ball.s, track.n);
-    const target = others.filter((r) => ahead(r) > 0 && ahead(r) < 60).sort((a, b) => ahead(a) - ahead(b))[0];
-    if (target) ball.offset += Math.max(-20 * dt, Math.min(20 * dt, target.offset - ball.offset));
-    Object.assign(ball, pointAt(track, ball.s, ball.offset));
-    const victim = others.find((r) => near(r, ball, HIT_RADIUS));
-    if (victim) hit(race, victim, 'ball', ball);
-    return !victim && ball.ttl > 0;
-  });
 }
 
 function rank(race) {
-  const order = [...race.racers].sort((a, b) => {
+  const order = race.racers.toSorted((a, b) => {
     if (a.finished !== b.finished) return a.finished ? -1 : 1;
     return a.finished ? a.finishTime - b.finishTime : b.dist - a.dist;
   });
@@ -253,16 +289,18 @@ export function stepRace(race, inputs, dt) {
   }
 
   race.time += dt;
-  for (const box of race.boxes) box.respawn -= dt;
+  for (const thing of [...race.boxes, ...race.coins]) thing.respawn -= dt;
   for (const racer of race.racers) {
     const input = inputs[racer.id] ?? IDLE;
     const lap = lapOf(race, racer);
     moveRacer(race, racer, input, dt);
     const next = lapOf(race, racer);
     if (next > lap) race.events.push({ type: 'lap', racer, lap: next });
-    collect(race, racer, input, dt);
+    collect(race, racer);
+    pressButton(race, racer, input, dt);
   }
-  separate(race.racers);
+  separate(race);
+  moveCritters(race, dt);
   moveHazards(race, dt);
 
   for (const racer of race.racers) {
