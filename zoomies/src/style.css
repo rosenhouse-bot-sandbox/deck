@@ -380,7 +380,7 @@ canvas,
 .toast-text {
   display: inline-block;
   /* Fits between the left and right columns of the HUD. */
-  max-inline-size: 45cqw;
+  max-inline-size: 40cqw;
   text-wrap: balance;
   padding: 0.15em 0.7em;
   border-radius: 1em;
@@ -514,8 +514,11 @@ canvas,
 /* The HUD leaves room for the race controls in the bottom corners. */
 body:has(.touch-controls) .item {
   bottom: auto;
-  top: 6em;
-  font-size: 1.1em;
+  top: 4.4em;
+}
+
+body:has(.touch-controls) .item-name {
+  display: none;
 }
 
 body:has(.touch-controls) .speed {

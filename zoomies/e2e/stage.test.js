@@ -285,6 +285,8 @@ const SCREENS = [
 
 test('menus and the HUD fit every screen', async () => {
   const { page, errors } = await openStage(browser, SMALL);
+  // This font is wider than those of a Steam Deck or an iPad.
+  await page.addStyleTag({ content: "#ui { font-family: 'DejaVu Sans' !important }" });
   const problems = [];
   const check = async (what, selectors) => problems.push(...(await clashes(page, selectors)).map((clash) => `${what}: ${clash}`));
   for (const { input, width, height } of SCREENS) {
