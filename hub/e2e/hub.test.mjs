@@ -98,13 +98,19 @@ async function open({ held = [], reducedMotion = 'no-preference', viewport = { w
 }
 
 const hold = (page, buttons, axes) => page.evaluate(([b, a]) => window.fakePad(b, a), [buttons, axes]);
-// Headless Chromium can draw as few as 25 frames a second, so a press lasts several frames.
+// Waits for the hub to read the pad, however slowly the browser draws.
+// The hub asked for this frame first, and a second frame could repeat a held direction.
+// The hub may have left the page by then.
+const read = (page) => page.evaluate(() => new Promise(requestAnimationFrame)).catch(() => {});
 async function press(page, button, times = 1) {
   for (let i = 1; i < times; i++) await press(page, button);
+  // The hub ignores a button that was already down when it first looked.
+  await read(page);
   await hold(page, [button]);
-  await page.waitForTimeout(150);
-  await hold(page, []);
-  await page.waitForTimeout(150);
+  await read(page);
+  // Leaving the page can interrupt the first try.
+  await hold(page, []).catch(() => hold(page, []));
+  await read(page);
 }
 const selected = (page) =>
   page.evaluate(() => {
