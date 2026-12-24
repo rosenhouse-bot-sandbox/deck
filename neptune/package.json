@@ -1,0 +1,17 @@
+{
+  "name": "neptune",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test 'test/*.test.mjs'",
+    "e2e": "node --test --test-concurrency=1 --test-timeout=600000 e2e/game.test.mjs",
+    "e2e:webkit": "E2E_BROWSER=webkit node --test --test-timeout=600000 e2e/game.test.mjs"
+  },
+  "dependencies": {
+    "emulators": "8.5.3"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

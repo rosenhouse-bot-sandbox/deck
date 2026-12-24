@@ -38,11 +38,10 @@ jobs:
             fi
             [ -f "_site/$dir/game.json" ] || { echo "::error::$dir has no game.json"; exit 1; }
           done
-      - name: Test Zoomies touch controls in WebKit, as on an iPad
-        working-directory: zoomies
+      - name: Test games in WebKit, as on an iPad
         run: |
-          npx playwright install --with-deps webkit
-          npm run e2e:webkit
+          (cd zoomies && npx playwright install --with-deps webkit && npm run e2e:webkit)
+          (cd neptune && npx playwright install webkit && npm run e2e:webkit)
       - name: Add the hub and its catalog
         run: |
           cp -r hub/site/. _site/
