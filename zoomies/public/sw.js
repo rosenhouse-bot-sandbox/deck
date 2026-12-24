@@ -14,7 +14,6 @@ async function refresh(page) {
 
 // The page loads before this worker runs, so the install caches what it uses.
 self.addEventListener('install', (event) => event.waitUntil(fetch(registration.scope).then(refresh).then(() => self.skipWaiting())));
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 async function respond(event) {
   const { request } = event;

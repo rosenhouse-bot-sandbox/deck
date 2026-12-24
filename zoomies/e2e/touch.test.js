@@ -302,6 +302,21 @@ test('the game installs to the Home Screen', async () => {
   await context.close();
 });
 
+// WebKit leaves pictures blank when a worker takes over a page while they load.
+test('the worker leaves the first visit alone', async () => {
+  const { page, context } = await open();
+  await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    await new Promise((done) => {
+      const check = () => active.state === 'activated' && done();
+      active.addEventListener('statechange', check);
+      check();
+    });
+  });
+  assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null);
+  await context.close();
+});
+
 // Playwright drives service workers only in Chromium.
 test('the game plays offline, without keeping old builds', { skip: engine !== 'chromium' }, async () => {
   const { page, errors, context } = await open();
