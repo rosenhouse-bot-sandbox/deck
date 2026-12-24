@@ -96,7 +96,7 @@ function shadeUndersides(geometry, tint) {
   }
 }
 
-function addClouds(scene, count, tint, random) {
+function addClouds(scene, { clouds: count, sky: [, tint], light = 1 }, random) {
   const geometry = fuse(
     [
       [0, 0, 0, 14],
@@ -107,7 +107,7 @@ function addClouds(scene, count, tint, random) {
     ].map(([x, y, z, size]) => piece(blob(size), 0xffffff, [x, y, z], { stretch: [1.3, 0.62, 1] })),
   );
   shadeUndersides(geometry, tint);
-  const clouds = new THREE.InstancedMesh(geometry, unlit({ vertexColors: true }), count);
+  const clouds = new THREE.InstancedMesh(geometry, unlit({ vertexColors: true, color: new THREE.Color().setScalar(light) }), count);
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   for (let i = 0; i < count; i++) {
@@ -126,7 +126,25 @@ function addClouds(scene, count, tint, random) {
   return clouds;
 }
 
-function addSpace(scene, random) {
+// The moon hangs low, where racers can see it.
+const MOONRISE = new THREE.Vector3(0.8, 0.32, 0.5);
+
+function addMoon(scene, color) {
+  const spots = [[-0.4, 0.3, 0.2], [0.3, 0.45, 0.14], [0.15, -0.35, 0.24], [-0.35, -0.3, 0.1], [0.55, -0.05, 0.12]];
+  const moon = new THREE.Mesh(
+    fuse([
+      piece(new THREE.CircleGeometry(1, 40), color),
+      ...spots.map(([x, y, size], i) => piece(new THREE.CircleGeometry(size, 20), new THREE.Color(color).multiplyScalar(0.86).getHex(), [x, y, 0.001 * (i + 1)])),
+    ]),
+    unlit({ vertexColors: true }),
+  );
+  moon.scale.setScalar(120);
+  moon.position.copy(MOONRISE).setLength(DOME * 0.88);
+  moon.lookAt(0, 0, 0);
+  scene.add(Object.assign(moon, { name: 'moon' }));
+}
+
+function addStars(scene, random) {
   const stars = { small: [], large: [] };
   for (let i = 0; i < 3000; i++) {
     const v = new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).setLength(DOME * 0.9);
@@ -138,9 +156,12 @@ function addSpace(scene, random) {
   ]) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({ color, size, sizeAttenuation: false })));
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, fog: false }));
+    scene.add(Object.assign(points, { name: 'stars' }));
   }
+}
 
+function addSpace(scene, random) {
   // Nebulae: soft clouds of light, strung along a band.
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2 + random() * 0.3;
@@ -184,8 +205,10 @@ export function addSky(scene, theme, sunDirection, random) {
   addDome(scene, theme.sky);
   if (theme.sun) addSun(scene, theme.sun, sunDirection);
   theme.ridges.forEach((ridge, i) => addRidge(scene, ridge, 640 + i * 90, theme.sky[0], random));
-  const clouds = theme.clouds ? addClouds(scene, theme.clouds, theme.sky[1], random) : null;
-  const planets = theme.ground ? [] : addSpace(scene, random);
+  const clouds = theme.clouds ? addClouds(scene, theme, random) : null;
+  if (theme.moon) addMoon(scene, theme.moon);
+  if (theme.moon || theme.space) addStars(scene, random);
+  const planets = theme.space ? addSpace(scene, random) : [];
   return (time) => {
     if (clouds) clouds.rotation.y = time * CLOUD_DRIFT;
     for (const planet of planets) planet.rotation.y = time * 0.03;

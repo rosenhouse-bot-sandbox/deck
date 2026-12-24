@@ -1,4 +1,4 @@
-export const BUTTON = { a: 0, b: 1, x: 2, y: 3, rt: 7, start: 9, down: 13, right: 15 };
+export const BUTTON = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, rt: 7, start: 9, up: 12, down: 13, left: 14, right: 15 };
 
 // Replaces the browser's gamepads with ones the test drives through `window.fakePad`.
 export async function installGamepads(page) {

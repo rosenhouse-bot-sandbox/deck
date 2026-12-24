@@ -58,6 +58,41 @@ const SURFACES = {
     height: 1.9,
     trail: { lines: [{ across: -2.5, width: 0.3 }, { across: 2.5, width: 0.3 }], opacity: 0.4, glow: 0.8, height: 1.6 },
   },
+  cupcake: {
+    puff: { tint: PARTY, life: 0.9, size: 0.38, grow: 0, lift: 6, gravity: -12, spread: 2, shape: SHAPE.confetti },
+    rate: { always: 26, sliding: 40, offroad: 30 },
+    trail: { lines: TWO_WHEELS, opacity: 0.6, tint: 0xffc9e6 },
+  },
+  truck: {
+    puff: { tint: [0x7a5230, 0x5f3f24, 0x946a42], life: 0.9, size: 0.6, grow: 1.6, lift: 6, gravity: -14, spread: 3 },
+    rate: { always: 26, sliding: 40, offroad: 40 },
+    trail: {
+      lines: [
+        { across: -1.7, width: 0.9 },
+        { across: 1.7, width: 0.9 },
+      ],
+      opacity: 0.45,
+      tint: 0x3f2a18,
+    },
+  },
+  sub: {
+    puff: { tint: [0xe8fbff, 0xbff0ff], life: 1.3, size: 0.45, grow: 0.5, lift: 3, gravity: 3, spread: 1.5, shape: SHAPE.ring },
+    rate: { always: 40, sliding: 30, offroad: 15 },
+    height: 1.8,
+    trail: { lines: [{ across: 0, width: 1.6 }], opacity: 0.3, tint: 0xffffff },
+  },
+  broom: {
+    puff: { tint: [0xc6ff7a, 0xffd23d, 0xd9a6ff], life: 0.8, size: 0.7, grow: 0.1, lift: 1.5, spread: 1.4, shape: SHAPE.spark },
+    rate: { always: 42, sliding: 20, offroad: 10 },
+    height: 2,
+    trail: { lines: [{ across: 0, width: 0.5 }], opacity: 0.5, glow: 0.8, height: 2, tint: 0xb06bff },
+  },
+  plane: {
+    puff: { tint: [0xffffff, 0xeaf6ff], life: 1, size: 0.6, grow: 2.2, lift: 0.5 },
+    rate: { always: 30, sliding: 20, offroad: 0 },
+    height: 1.9,
+    trail: { lines: [{ across: -3, width: 0.35 }, { across: 3, width: 0.35 }], opacity: 0.7, height: 1.9, tint: 0xffffff },
+  },
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];

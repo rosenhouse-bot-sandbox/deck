@@ -15,6 +15,8 @@ import { createBackdrop, createRaceView, createRenderer, setSharpness } from './
 
 const HUB_URL = '../';
 const MAX_LAPS = 5;
+// In the menu for gamepads.
+const TRACKS_PER_ROW = 5;
 // A is also the throttle, so these screens ignore input at first.
 const RESULTS_HOLD = 3;
 const SELECT_HOLD = 1.5;
@@ -121,8 +123,9 @@ function enterSelect() {
   show();
   update = after(SELECT_HOLD, (input) => {
     if (dropMissing(slots, input) && !slots.some((slot) => slot.joined)) return enterJoin();
-    const turn = (anyPressed(input, 'right') ? 1 : 0) - (anyPressed(input, 'left') ? 1 : 0);
-    const more = (anyPressed(input, 'up') ? 1 : 0) - (anyPressed(input, 'down') ? 1 : 0);
+    const step = (forward, back) => (anyPressed(input, forward) ? 1 : 0) - (anyPressed(input, back) ? 1 : 0);
+    const turn = step('right', 'left') + step('down', 'up') * TRACKS_PER_ROW;
+    const more = step('rb', 'lb');
     if (anyPressed(input, 'a')) return enterRace();
     if (anyPressed(input, 'b')) return enterJoin();
     if (turn || more) {

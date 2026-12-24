@@ -13,6 +13,8 @@ function held(gamepad) {
     b: down('b'),
     x: down('x') || down('lb') || down('rb'),
     y: down('y'),
+    lb: down('lb'),
+    rb: down('rb'),
     start: down('start'),
     left: down('left') || stickX < -STICK_AS_DPAD,
     right: down('right') || stickX > STICK_AS_DPAD,

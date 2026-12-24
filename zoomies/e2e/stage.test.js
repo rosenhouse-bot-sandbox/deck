@@ -192,6 +192,107 @@ test('ramps and boost pads show', async () => {
   await page.close();
 });
 
+test('each level has the scenery of its theme, clear of the landmark in the middle', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  for (const { id } of LEVELS) {
+    const { sparse, inTheMiddle } = await page.evaluate((id) => {
+      const { scene, view } = setStage(id);
+      const { scenery, details, middle = 0 } = game.THEMES[id];
+      const sparse = [];
+      const inTheMiddle = [];
+      for (const [name, count] of Object.entries({ ...scenery, ...details })) {
+        const [mesh] = scene.getObjectsByProperty('name', name);
+        if (!(mesh?.count >= count * 0.6)) sparse.push(`${name}: ${mesh?.count}`);
+        const { array } = mesh.instanceMatrix;
+        for (let i = 0; i < array.length; i += 16) if (Math.hypot(array[i + 12], array[i + 14]) < middle) inTheMiddle.push(name);
+      }
+      view.dispose();
+      return { sparse, inTheMiddle };
+    }, id);
+    assert.deepEqual(sparse, [], id);
+    assert.deepEqual(inTheMiddle, [], id);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the road has the colours of its theme', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  for (const { id } of LEVELS) {
+    const missing = await page.evaluate((id) => {
+      const { scene, view } = setStage(id);
+      const [road] = scene.getObjectsByProperty('name', 'road');
+      const { array } = road.geometry.attributes.color;
+      const shown = new Set();
+      const color = scene.background.clone();
+      for (let i = 0; i < array.length; i += 3) shown.add(color.fromArray(array, i).getHex());
+      view.dispose();
+      const { base, worn, bars, stripes } = game.THEMES[id].road;
+      return (stripes ?? [base, worn, bars ?? base]).filter((hex) => !shown.has(hex));
+    }, id);
+    assert.deepEqual(missing, [], id);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the night has a moon and stars, and is darker than the day', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  const { moon, stars, light } = await page.evaluate(() => {
+    const night = setStage('spooky');
+    night.place(night.race.track.n * 0.72);
+    const all = night.look();
+    const day = setStage('circuit');
+    const light = [night, day].map(({ scene }) => scene.children.filter((child) => child.isLight).reduce((sum, { intensity }) => sum + intensity, 0));
+    return { moon: difference(all, night.look('moon')), stars: difference(all, night.look('stars')), light };
+  });
+  assertAllShow({ moon, stars }, 0.002);
+  assert.ok(light[0] < light[1] * 0.8);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('water, light under water and plants in it move', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  const moved = await page.evaluate(() => {
+    const change = (level, name) => {
+      const stage = setStage(level);
+      stage.place(240);
+      const before = stage.look(null, name);
+      stage.time += 1.5;
+      const share = difference(before, stage.look(null, name));
+      stage.view.dispose();
+      return share;
+    };
+    return { waves: change('lagoon', 'ground'), caustics: change('reef', 'ground'), kelp: change('reef', 'kelp'), seagrass: change('reef', 'seagrass') };
+  });
+  assertAllShow(moved, 0.0005);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('propellers turn during a race, and stop when it pauses', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  for (const id of ['reef', 'rainbow']) {
+    const { racing, paused } = await page.evaluate((id) => {
+      const stage = setStage(id);
+      stage.place(240);
+      const changeOver = (seconds) => {
+        const before = stage.look(null, 'propeller');
+        stage.race.time += seconds;
+        return difference(before, stage.look(null, 'propeller'));
+      };
+      const shares = { racing: changeOver(0.08), paused: changeOver(0) };
+      stage.view.dispose();
+      return shares;
+    }, id);
+    assert.ok(racing > 0.0005, `the propeller on ${id} changes ${racing} of the picture`);
+    assert.equal(paused, 0);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('a race leaves nothing on the graphics card', async () => {
   const { page, errors } = await openStage(browser, SMALL);
   const counts = await page.evaluate(() => {
@@ -283,6 +384,18 @@ const clashes = (page, selectors, unsafe) =>
     return outside.concat(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.selector} covers ${b.selector}`)));
   }, [selectors, unsafe]);
 
+const spilledNames = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.track-name')]
+      .filter((name) => {
+        const text = document.createRange();
+        text.selectNodeContents(name);
+        const [a, b] = [text.getBoundingClientRect(), name.closest('.track').getBoundingClientRect()];
+        return a.left < b.left || a.top < b.top || a.right > b.right || a.bottom > b.bottom;
+      })
+      .map((name) => `${name.textContent} leaves its tile`),
+  );
+
 const PAD_SCREEN = { width: 1280, height: 800 };
 const TOUCH_SCREENS = [
   { width: 1180, height: 820 },
@@ -320,7 +433,8 @@ async function layoutProblems(mode, screens, visit) {
   for (const { unsafe = {}, ...screen } of screens) {
     await page.setViewportSize(screen);
     await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0, ...unsafe } });
-    const check = async (what, selectors) => problems.push(...(await clashes(page, selectors, unsafe)).map((clash) => `${what} on ${screen.width}x${screen.height}: ${clash}`));
+    const check = async (what, selectors) =>
+      problems.push(...[...(await clashes(page, selectors, unsafe)), ...(await spilledNames(page))].map((problem) => `${what} on ${screen.width}x${screen.height}: ${problem}`));
     await visit(page, check);
     const { width, height } = await page.locator('.screen').boundingBox();
     assert.deepEqual({ width, height }, screen, 'the menu covers the screen');

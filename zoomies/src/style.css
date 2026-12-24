@@ -70,6 +70,26 @@
   --picture: url('./tracks/stars.webp');
 }
 
+[data-level='candy'] {
+  --picture: url('./tracks/candy.webp');
+}
+
+[data-level='jungle'] {
+  --picture: url('./tracks/jungle.webp');
+}
+
+[data-level='reef'] {
+  --picture: url('./tracks/reef.webp');
+}
+
+[data-level='spooky'] {
+  --picture: url('./tracks/spooky.webp');
+}
+
+[data-level='rainbow'] {
+  --picture: url('./tracks/rainbow.webp');
+}
+
 .icon {
   width: 1.6em;
   height: 1.6em;
@@ -246,13 +266,14 @@ canvas,
   padding-block-end: 10vh;
 
   & .tracks {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
     gap: 1.2vw;
   }
 
   & .track {
     box-sizing: border-box;
-    inline-size: 17vw;
+    inline-size: 15vw;
     aspect-ratio: 16 / 9;
     border-radius: 1vw;
     border: 0.3vw solid #fff5;
@@ -287,7 +308,7 @@ canvas,
   & .tracks {
     flex: 1;
     display: grid;
-    grid-template: repeat(2, minmax(0, 1fr)) / 2fr 1fr 1fr;
+    grid-template: repeat(3, minmax(0, 1fr)) / 2fr repeat(3, minmax(0, 1fr));
     gap: 0.8em;
     inline-size: 100%;
     max-inline-size: 75em;
@@ -295,18 +316,27 @@ canvas,
     min-block-size: 0;
   }
 
+  & .track {
+    container-type: inline-size;
+  }
+
+  & .track:not(.suggested) .track-name {
+    font-size: min(1.2em, 16cqi);
+    white-space: normal;
+  }
+
   & .suggested {
-    grid-row: span 2;
+    grid-row: span 3;
   }
 
   @media (orientation: portrait) {
     & .tracks {
       max-block-size: none;
-      grid-template: 2fr 1fr 1fr / repeat(2, minmax(0, 1fr));
+      grid-template: 2fr repeat(3, 1fr) / repeat(3, minmax(0, 1fr));
     }
 
     & .suggested {
-      grid-area: auto / span 2;
+      grid-area: auto / span 3;
     }
   }
 }

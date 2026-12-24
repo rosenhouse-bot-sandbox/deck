@@ -5,7 +5,8 @@ import { BUTTON, hold, installGamepads, press } from './gamepad.js';
 import { GAME, HUB, startPreview } from './preview.js';
 import { tapSpeakers } from './speakers.js';
 
-const LEVEL_IDS = ['circuit', 'dunes', 'lagoon', 'peaks', 'stars'];
+const LEVEL_IDS = ['circuit', 'dunes', 'lagoon', 'peaks', 'stars', 'candy', 'jungle', 'reef', 'spooky', 'rainbow'];
+const TRACKS_PER_ROW = 5;
 let stopPreview;
 let browser;
 
@@ -40,6 +41,8 @@ async function selectIsReady(page) {
 }
 const loudness = (page) => page.evaluate(() => window.loudness());
 const text = (page, selector) => page.locator(selector).first().textContent();
+
+const suggested = (page) => page.locator('.suggested').getAttribute('data-level');
 
 async function join(page, players) {
   for (let i = 0; i < players; i++) {
@@ -121,8 +124,9 @@ for (const [index, id] of LEVEL_IDS.entries()) {
   test(`two players race split-screen on ${id}`, async () => {
     const { page, errors } = await open();
     await join(page, 2);
-    for (let i = 0; i < index; i++) await press(page, 1, BUTTON.right);
-    assert.equal(await page.locator('.suggested').getAttribute('data-level'), id);
+    if (index >= TRACKS_PER_ROW) await press(page, 0, BUTTON.down);
+    for (let i = 0; i < index % TRACKS_PER_ROW; i++) await press(page, 1, BUTTON.right);
+    assert.equal(await suggested(page), id);
     await press(page, 0, BUTTON.a);
     await screenIs(page, 'race');
     assert.equal(await page.locator('.hud').count(), 2);
@@ -139,6 +143,32 @@ for (const [index, id] of LEVEL_IDS.entries()) {
   });
 }
 
+test('the D-pad moves between the tracks as they are laid out, and the bumpers change the laps', async () => {
+  const { page, errors } = await open();
+  await join(page, 1);
+  const place = () => page.locator('.suggested').evaluate((node) => [node.offsetLeft, node.offsetTop]);
+  const [left, top] = await place();
+  const go = async (button) => {
+    await press(page, 0, button);
+    const [x, y] = await place();
+    return [Math.sign(x - left), Math.sign(y - top)];
+  };
+  assert.deepEqual(await go(BUTTON.down), [0, 1]);
+  assert.equal(await suggested(page), LEVEL_IDS[TRACKS_PER_ROW]);
+  assert.deepEqual(await go(BUTTON.right), [1, 1]);
+  assert.deepEqual(await go(BUTTON.up), [1, 0]);
+  assert.deepEqual(await go(BUTTON.left), [0, 0]);
+  assert.equal(await suggested(page), LEVEL_IDS[0]);
+  await press(page, 0, BUTTON.left);
+  assert.equal(await suggested(page), LEVEL_IDS.at(-1));
+
+  assert.equal(await text(page, '.laps'), 'LB 3 laps RB');
+  await press(page, 0, BUTTON.rb);
+  assert.equal(await text(page, '.laps'), 'LB 4 laps RB');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('a one-lap race with steering help ends on the results, then returns to the menu', async () => {
   const { page, errors } = await open();
   await hold(page, 0, []);
@@ -146,8 +176,8 @@ test('a one-lap race with steering help ends on the results, then returns to the
   await press(page, 0, BUTTON.x);
   await press(page, 0, BUTTON.start);
   await selectIsReady(page);
-  await press(page, 0, BUTTON.down);
-  await press(page, 0, BUTTON.down);
+  await press(page, 0, BUTTON.lb);
+  await press(page, 0, BUTTON.lb);
   assert.match(await text(page, '.laps'), /1 lap /);
   await press(page, 0, BUTTON.a);
   await screenIs(page, 'race');

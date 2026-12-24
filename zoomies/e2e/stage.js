@@ -22,7 +22,7 @@ export async function openStage(browser, viewport) {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await page.goto('http://localhost:4174/stage.html');
   await page.evaluate(async () => {
-    const names = ['levels', 'race', 'view', 'ui', 'layout', 'track', 'ai', 'touch'];
+    const names = ['themes', 'levels', 'race', 'view', 'ui', 'layout', 'track', 'ai', 'touch'];
     const modules = await Promise.all([...names.map((name) => import(`/src/${name}.js`)), import('/src/style.css')]);
     window.game = Object.assign({}, ...modules);
     window.renderer = game.createRenderer(document.querySelector('canvas'));
@@ -62,16 +62,27 @@ export async function openStage(browser, viewport) {
           Object.assign(race.racers[0], spot, { slide: spot.heading, s, index: Math.round(s), offset, speed: 0 });
           stage.wait(1.5);
         },
-        // Leaves things with the name `without` out of the picture.
-        look(without) {
+        render(draw) {
           view.update(stage.time, 0);
-          const render = (scene, camera) => {
-            const left = without ? scene.getObjectsByProperty('name', without) : [];
+          view.render(Object.assign(Object.create(renderer), { render: draw }), game.viewports(players));
+        },
+        get scene() {
+          let seen;
+          stage.render((scene) => (seen = scene));
+          return seen;
+        },
+        // Leaves things with the name `without` out of the picture, or all but those with the name `only`.
+        look(without, only) {
+          stage.render((scene, camera) => {
+            const left = [];
+            scene.traverseVisible((object) => {
+              const drawn = object.isMesh || object.isPoints || object.isSprite;
+              if (only ? drawn && object.name !== only : without && object.name === without) left.push(object);
+            });
             for (const object of left) object.visible = false;
             renderer.render(scene, camera);
             for (const object of left) object.visible = true;
-          };
-          view.render(Object.assign(Object.create(renderer), { render }), game.viewports(players));
+          });
           const gl = renderer.getContext();
           const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
           const pixels = new Uint8Array(width * height * 4);

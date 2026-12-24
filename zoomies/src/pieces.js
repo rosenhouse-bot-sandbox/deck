@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLOWING, SOLID, ball, blob, box, cylinder, fuse, piece } from './shapes.js';
+import { GLOWING, SOLID, ball, blob, box, cylinder, fuse, piece, quarter, upright } from './shapes.js';
 
 // Shows a changing number of copies of a model. Call the result with a list of
 // { x, y, z, turn, tilt, scale, color }, one for each copy to show.
@@ -62,13 +62,10 @@ export function mysteryBox() {
   return (mystery = [{ geometry: box(2.3, 2.3, 2.3), material }]);
 }
 
-const quarter = Math.PI / 2;
-const facing = { turn: [quarter, 0, 0] };
-
 export const COIN = {
   solid: [
-    piece(cylinder(0.85, 0.85, 0.2, 14), 0xffb800, [0, 0, 0], facing),
-    piece(cylinder(0.62, 0.62, 0.26, 14), 0xffe14d, [0, 0, 0], facing),
+    piece(cylinder(0.85, 0.85, 0.2, 14), 0xffb800, [0, 0, 0], upright),
+    piece(cylinder(0.62, 0.62, 0.26, 14), 0xffe14d, [0, 0, 0], upright),
     piece(box(0.18, 0.7, 0.32), 0xffb800),
   ],
 };
@@ -95,7 +92,7 @@ export const BALL = {
 export const BEE = {
   solid: [
     piece(ball(0.5, 7), 0xffc400, [0, 0, 0], { stretch: [0.9, 0.85, 1.3] }),
-    ...[-0.25, 0.2].map((z) => piece(cylinder(0.46, 0.46, 0.18, 9), 0x2b2118, [0, 0, z], facing)),
+    ...[-0.25, 0.2].map((z) => piece(cylinder(0.46, 0.46, 0.18, 9), 0x2b2118, [0, 0, z], upright)),
     piece(ball(0.3, 6), 0x2b2118, [0, 0.05, 0.65]),
     piece(blob(0.12), 0x2b2118, [0, 0, -0.75]),
     ...[-1, 1].map((side) => piece(ball(0.35, 5), 0xe8fbff, [side * 0.45, 0.45, 0], { turn: [0, 0, side * 0.5], stretch: [1.2, 0.15, 0.7] })),

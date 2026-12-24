@@ -106,7 +106,7 @@ export function showSelect(root, levels, index, laps, { onRace, onBack } = {}) {
   const row = element(page, 'tracks');
   for (const level of levels) trackPicture(element(row, level === levels[index] ? 'suggested' : ''), level);
   element(page, 'blurb', levels[index].blurb);
-  say(element(page, 'laps'), key('▲'), ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, key('▼'));
+  say(element(page, 'laps'), key('LB'), ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, key('RB'));
   const guide = element(page, 'guide');
   for (const [item, name] of Object.entries(ITEM_LABELS)) {
     const card = element(guide, 'guide-item');

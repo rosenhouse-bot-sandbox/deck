@@ -6,10 +6,26 @@ export const cylinder = (top, bottom, height, sides = 7) => new THREE.CylinderGe
 export const cone = (radius, height, sides = 7) => new THREE.ConeGeometry(radius, height, sides);
 export const blob = (radius) => new THREE.IcosahedronGeometry(radius, 0);
 export const ball = (radius, detail = 8) => new THREE.SphereGeometry(radius, detail + 2, detail);
-export const ring = (radius, tube, sides = 14) => new THREE.TorusGeometry(radius, tube, 6, sides);
+export const ring = (radius, tube, sides = 14, turn = Math.PI * 2) => new THREE.TorusGeometry(radius, tube, 6, sides, turn);
+
+export const quarter = Math.PI / 2;
+export const FIFTH = (2 * Math.PI) / 5;
+// Stands a cylinder's axis along z.
+export const upright = { turn: [quarter, 0, 0] };
+
+export const WOOD = 0x7a4f2a;
+export const WHITE = 0xffffff;
 
 // One coloured piece of a model. `turn` is in radians about x, y and z.
 export const piece = (geometry, color, at = [0, 0, 0], { turn = [0, 0, 0], stretch = [1, 1, 1] } = {}) => ({ geometry, color, at, turn, stretch });
+
+// Places `count` pieces along half an ellipse in the xy-plane, from x = `reach` over the top to -`reach`.
+// `make({ x, y, lean, i })` returns pieces. A `lean` about z points y along the curve.
+export const arc = (count, reach, height, make) =>
+  Array.from({ length: count }, (_, i) => {
+    const a = ((i + 0.5) / count) * Math.PI;
+    return make({ x: Math.cos(a) * reach, y: Math.sin(a) * height, lean: Math.atan2(Math.sin(a) * reach, Math.cos(a) * height), i });
+  }).flat();
 
 // Merges pieces into one geometry with a colour at each corner, so a whole model takes one draw call.
 export function fuse(pieces) {

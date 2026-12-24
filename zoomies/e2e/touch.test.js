@@ -90,7 +90,7 @@ async function pressUntil(page, index, button, done) {
 test('one tap starts a race, which plays by touch', async () => {
   const { page, errors, context } = await open();
   await screenIs(page, 'home');
-  assert.equal(await page.locator('button.track').count(), 5);
+  assert.equal(await page.locator('button.track').count(), 10);
   await tap(page, 'button.suggested');
   await screenIs(page, 'race');
   await page.waitForFunction(() => parseInt(document.querySelector('.speed').textContent) > 40, null, { timeout: 30000 });
@@ -331,7 +331,7 @@ test('the game plays offline, without keeping old builds', { skip: engine !== 'c
     const urls = [...document.querySelectorAll('.track')].map((track) => getComputedStyle(track).backgroundImage.match(/url\("(.*)"\)/)[1]);
     return Promise.all(urls.map((url) => fetch(url).then((response) => response.ok)));
   });
-  assert.deepEqual(pictures, Array(5).fill(true));
+  assert.deepEqual(pictures, Array(10).fill(true));
   assert.deepEqual(errors, []);
   await context.close();
 });
