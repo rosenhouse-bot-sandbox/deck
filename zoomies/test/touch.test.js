@@ -1,64 +1,96 @@
 import { describe, expect, it } from 'vitest';
-import { createTouchPad, firstMode, steerFrom } from '../src/touch.js';
+import { createTouchPad, firstMode } from '../src/touch.js';
+
+const finger = (id, x, time = 0, y = 0) => ({ id, x, y, time });
 
 describe('createTouchPad', () => {
-  it('drives with held GO and BRAKE and the stick', () => {
+  it('slides with the finger, wherever it started', () => {
+    for (const start of [10, 500]) {
+      const pad = createTouchPad();
+      pad.down(finger(1, start));
+      pad.move(finger(1, start + 30));
+      pad.move(finger(1, start + 110));
+      expect(pad.read().slide).toBeCloseTo(0.5);
+      expect(pad.read().slide).toBe(0);
+      pad.move(finger(1, start));
+      expect(pad.read().slide).toBeCloseTo(-0.5);
+    }
+  });
+
+  it('keeps still between two drags', () => {
     const pad = createTouchPad();
-    expect(pad.read()).toMatchObject({ steer: 0, throttle: 0, brake: 0 });
-    pad.hold('a', true);
-    pad.hold('b', true);
-    pad.steer(-0.4);
-    expect(pad.read()).toMatchObject({ steer: -0.4, throttle: 1, brake: 1 });
+    pad.down(finger(1, 0));
+    pad.up(finger(1, 0, 900));
+    pad.down(finger(1, 400));
+    expect(pad.read().slide).toBe(0);
   });
 
-  it('reports a held button as pressed only on the first read', () => {
+  it('presses once for a tap', () => {
     const pad = createTouchPad();
-    pad.hold('a', true);
-    expect(pad.read().pressed.a).toBe(true);
-    expect(pad.read().pressed.a).toBe(false);
-    pad.hold('a', false);
-    expect(pad.read().held.a).toBe(false);
+    pad.down(finger(1, 100));
+    expect(pad.read().pressed.x).toBe(false);
+    pad.move(finger(1, 104, 50, 3));
+    pad.up(finger(1, 104, 100, 3));
+    expect(pad.read().pressed.x).toBe(true);
+    expect(pad.read().pressed.x).toBe(false);
   });
 
-  it('reports a tap as pressed once, even if it was released before the read', () => {
+  it('does not take a drag, a long touch or a lost finger for a tap', () => {
     const pad = createTouchPad();
-    pad.tap('start');
-    expect(pad.read()).toMatchObject({ pressed: { start: true }, held: { start: false } });
-    expect(pad.read().pressed.start).toBe(false);
+    pad.down(finger(1, 100));
+    pad.move(finger(1, 130));
+    pad.move(finger(1, 100));
+    pad.up(finger(1, 100, 100));
+    pad.down(finger(1, 100, 0));
+    pad.up(finger(1, 100, 400));
+    pad.down(finger(1, 100, 0));
+    pad.cancel(finger(1, 100, 100));
+    pad.up(finger(1, 100, 100));
+    expect(pad.read().pressed.x).toBe(false);
   });
 
-  it('lets go of everything', () => {
+  it('taps with a second finger while the first one steers', () => {
     const pad = createTouchPad();
-    pad.hold('a', true);
-    pad.steer(1);
-    pad.releaseAll();
-    expect(pad.read()).toMatchObject({ steer: 0, throttle: 0 });
-  });
-});
-
-describe('steerFrom', () => {
-  it('ignores a finger that only wobbles', () => {
-    expect(steerFrom(8, 200)).toBe(0);
-    expect(steerFrom(-8, 200)).toBe(0);
+    pad.down(finger(1, 0));
+    pad.move(finger(1, 110));
+    pad.down(finger(2, 700, 1000));
+    pad.move(finger(2, 706, 1010));
+    pad.up(finger(2, 706, 1100));
+    expect(pad.read()).toEqual({ slide: 0.5, pressed: { x: true } });
   });
 
-  it('steers gently for a small drag and fully at the end of the range', () => {
-    expect(steerFrom(60, 200)).toBeGreaterThan(0);
-    expect(steerFrom(60, 200)).toBeLessThan(0.1);
-    expect(steerFrom(100, 200)).toBeLessThan(0.25);
-    expect(steerFrom(200, 200)).toBe(1);
-    expect(steerFrom(-400, 200)).toBe(-1);
+  it('hands the steering to the finger that stays', () => {
+    const pad = createTouchPad();
+    pad.down(finger(1, 0));
+    pad.down(finger(2, 300));
+    pad.move(finger(2, 350));
+    pad.up(finger(1, 0, 900));
+    expect(pad.read().slide).toBe(0);
+    pad.move(finger(2, 460));
+    expect(pad.read().slide).toBeCloseTo(0.5);
   });
 
-  it('steers left and right alike, more for a longer drag', () => {
-    const drags = [20, 60, 100, 140, 180];
-    const steers = drags.map((dx) => steerFrom(dx, 200));
-    expect(steers).toEqual([...steers].sort((a, b) => a - b));
-    expect(drags.map((dx) => -steerFrom(-dx, 200))).toEqual(steers);
+  it('knows whether the player has learned to drag', () => {
+    const pad = createTouchPad();
+    pad.down(finger(1, 0));
+    pad.up(finger(1, 0));
+    expect(pad.hasDragged()).toBe(false);
+    pad.down(finger(1, 0));
+    pad.move(finger(1, 50));
+    expect(pad.hasDragged()).toBe(true);
+    pad.reset();
+    expect(pad.hasDragged()).toBe(true);
   });
 
-  it('does not steer when the stick has no size', () => {
-    expect(steerFrom(0, 0)).toBe(0);
+  it('forgets everything on reset', () => {
+    const pad = createTouchPad();
+    pad.down(finger(1, 0));
+    pad.move(finger(1, 50));
+    pad.down(finger(2, 0));
+    pad.up(finger(2, 0));
+    pad.reset();
+    pad.move(finger(1, 100));
+    expect(pad.read()).toEqual({ slide: 0, pressed: { x: false } });
   });
 });
 

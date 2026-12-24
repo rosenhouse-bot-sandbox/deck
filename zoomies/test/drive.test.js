@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, createDriver } from '../src/drive.js';
 import { LEVELS, trackFor } from '../src/levels.js';
+import { soloEntrants } from '../src/lobby.js';
 import { COUNTDOWN, createRace } from '../src/race.js';
+import { TOUCH } from '../src/touch.js';
 
 const level = LEVELS[0];
 const track = trackFor(level);
@@ -88,5 +90,55 @@ describe('createDriver', () => {
     const { racer, advance } = start();
     for (let i = 0; i < 60 * 20; i++) advance(new Map([[0, pad({ throttle: 1 })]]), STEP);
     expect(racer.offroad).toBe(true);
+  });
+});
+
+describe.each(LEVELS)('a guided racer on $name', (level) => {
+  const slide = (share) => new Map([[TOUCH, { slide: share, pressed: {} }]]);
+  const race = (entrants = soloEntrants().slice(0, 1), seed = 5) => {
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const race = createRace({ track: trackFor(level), level, entrants, rng });
+    const advance = createDriver(race);
+    const run = (seconds, share = 0) => {
+      advance(slide(share), STEP);
+      for (let i = 1; i < seconds * 60; i++) advance(slide(0), STEP);
+    };
+    run(COUNTDOWN);
+    return { race, racer: race.racers[0], run };
+  };
+
+  it('drives itself, and crosses the road within a second of a drag', () => {
+    const { race: { boxes, coins, critters, goo, pads, ramps }, racer, run } = race();
+    for (const list of [boxes, coins, critters, goo, pads, ramps]) list.length = 0;
+    run(4, 1);
+    expect(racer.offset).toBeLessThan(-level.halfWidth * 0.6);
+    for (const side of [1, -1, 1, -1]) {
+      run(1, -side);
+      expect(racer.offset * side).toBeGreaterThan(level.halfWidth * 0.5);
+      run(2);
+      expect(racer.offset * side).toBeGreaterThan(level.halfWidth * 0.6);
+      expect(racer.offroad).toBe(false);
+    }
+  });
+
+  it('stays on the road, however far the finger goes', () => {
+    const { racer, run } = race();
+    let offroad = 0;
+    for (let i = 0; i < 40; i++) {
+      racer.boost = 1;
+      run(0.7, i % 2 ? 5 : -5);
+      if (racer.offroad) offroad++;
+    }
+    expect(offroad).toBeLessThan(3);
+    expect(racer.speed).toBeGreaterThan(level.handling.maxSpeed);
+  });
+
+  it('does not win by doing nothing', () => {
+    const places = [1, 2, 3].map((seed) => {
+      const { racer, run } = race(soloEntrants(), seed);
+      for (let i = 0; i < 200 && !racer.finished; i++) run(1);
+      return racer.place;
+    });
+    expect(places.reduce((sum, place) => sum + place) / 3).toBeGreaterThan(2);
   });
 });

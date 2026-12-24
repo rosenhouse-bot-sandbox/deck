@@ -1,4 +1,4 @@
-import { assisted, botInput } from './ai.js';
+import { assisted, botInput, guidedInput, shiftLane } from './ai.js';
 import { stepRace } from './race.js';
 
 export const STEP = 1 / 60;
@@ -15,6 +15,7 @@ export function createDriver(race) {
     for (const racer of race.racers) {
       const pad = pads.get(racer.pad);
       if (!pad) continue;
+      if (racer.guided) shiftLane(racer, pad.slide, race.level.halfWidth);
       const waiting = pressed.get(racer.id) ?? {};
       pressed.set(racer.id, { use: waiting.use || pad.pressed.x, reset: waiting.reset || pad.pressed.y });
     }
@@ -29,7 +30,12 @@ export function createDriver(race) {
           inputs[racer.id] = botInput(racer, race.track);
           continue;
         }
-        const input = { steer: pad.steer, throttle: pad.throttle, brake: pad.brake, ...pressed.get(racer.id) };
+        const buttons = pressed.get(racer.id);
+        if (racer.guided) {
+          inputs[racer.id] = { ...guidedInput(racer, race.track), ...buttons };
+          continue;
+        }
+        const input = { steer: pad.steer, throttle: pad.throttle, brake: pad.brake, ...buttons };
         inputs[racer.id] = racer.assist ? assisted(input, botInput(racer, race.track)) : input;
       }
       pressed.clear();

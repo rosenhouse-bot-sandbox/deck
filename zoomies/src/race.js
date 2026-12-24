@@ -41,6 +41,10 @@ export const CRITTER_SWAY_RATE = 0.8;
 const PAD_REACH = 3;
 const PAD_BOOST = 1.2;
 
+// A guided racer grips and turns well enough to follow a finger.
+const GUIDED_GRIP = 12;
+const GUIDED_TURN = 1.5;
+
 const HONK_GAP = 0.5;
 const GIANT_TOP_SPEED = 1.1;
 const TINY_TOP_SPEED = 0.7;
@@ -182,7 +186,9 @@ function moveRacer(race, racer, input, dt) {
     (racer.offroad ? level.offroad : 1);
   const steer = input.steer * (racer.flying ? AIR_STEERING : 1);
   const controls = racer.spin > 0 ? IDLE : { ...input, steer };
-  stepVehicle(racer, controls, level.handling, dt, { topSpeed, thrust: boosting ? BOOST_THRUST : 1 });
+  const { grip, turnRate } = level.handling;
+  const handling = racer.guided ? { ...level.handling, grip: Math.max(grip, GUIDED_GRIP), turnRate: turnRate * GUIDED_TURN } : level.handling;
+  stepVehicle(racer, controls, handling, dt, { topSpeed, thrust: boosting ? BOOST_THRUST : 1 });
 
   let spot = locate(track, racer.x, racer.z, racer.index);
   const limit = level.halfWidth + level.shoulder;
