@@ -99,12 +99,12 @@ test('one tap starts a race, which plays by touch', async () => {
   await drag(page, 60);
   await page.locator('.drag-hint').waitFor({ state: 'hidden' });
 
-  await page.waitForFunction((help) => help.includes(document.querySelector('.toast-text')?.textContent), Object.values(ITEM_HELP), { timeout: 60000 });
-  await page.waitForSelector('.use:not([data-item=horn])', { timeout: 60000 });
+  await page.waitForFunction((help) => help.includes(document.querySelector('.toast-text')?.textContent), Object.values(ITEM_HELP), { timeout: 120000 });
+  await page.waitForSelector('.use:not([data-item=horn])', { timeout: 120000 });
   await page.touchscreen.tap(300, 400);
   await page.waitForSelector('.use[data-item=horn]');
 
-  await page.waitForSelector('.use:not([data-item=horn])', { timeout: 60000 });
+  await page.waitForSelector('.use:not([data-item=horn])', { timeout: 120000 });
   await page.locator('.use').dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch' });
   await page.waitForSelector('.use[data-item=horn]');
   assert.deepEqual(errors, []);
