@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Operation Neptune</title>
+    <!-- Inline, because Chrome sometimes misses this rule in a linked stylesheet. -->
+    <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="emu/emulators.js"></script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <button type="button" id="back">‹ Games</button>
+
+    <main id="menu" hidden>
+      <img src="cover.svg" alt="" width="240" height="150" />
+      <h1>Operation Neptune</h1>
+      <p id="message" role="status"></p>
+      <button type="button" id="primary"></button>
+      <p id="hint" class="muted"></p>
+      <button type="button" id="change">Change game file</button>
+      <input type="file" accept=".zip,application/zip" hidden />
+      <p class="muted license">Runs on <a href="https://github.com/js-dos/emulators">DOSBox through js-dos, GPL-2.0</a>.</p>
+      <p class="muted prompts" aria-hidden="true"><kbd>A</kbd> <span id="a-does">Choose</span> <kbd>B</kbd> Games</p>
+    </main>
+
+    <section id="player" hidden aria-label="Game">
+      <div class="screen"><canvas width="320" height="200"></canvas></div>
+      <div id="keyboard" hidden></div>
+      <ul id="legend" aria-label="Controller buttons">
+        <li><kbd>A</kbd> Fire</li>
+        <li><kbd>X</kbd> Enter</li>
+        <li><kbd>Y</kbd> Keys</li>
+        <li><kbd>☰</kbd> Hold: Games</li>
+      </ul>
+      <div id="touch">
+        <div class="arrows">
+          <button type="button" data-key="265" aria-label="Up">▲</button>
+          <button type="button" data-key="263" aria-label="Left">◀</button>
+          <button type="button" data-key="262" aria-label="Right">▶</button>
+          <button type="button" data-key="264" aria-label="Down">▼</button>
+        </div>
+        <div class="actions">
+          <button type="button" id="show-keyboard">Keys</button>
+          <button type="button" data-key="290">Menu</button>
+          <button type="button" data-key="256">Esc</button>
+          <button type="button" data-key="257">Enter</button>
+          <button type="button" data-key="32">Fire</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="leave" aria-labelledby="leave-title">
+      <form method="dialog">
+        <h2 id="leave-title">Leave without saving?</h2>
+        <p id="leave-text"></p>
+        <button id="stay" value="stay" autofocus>Keep playing</button>
+        <button value="leave">Leave</button>
+      </form>
+    </dialog>
+  </body>
+</html>

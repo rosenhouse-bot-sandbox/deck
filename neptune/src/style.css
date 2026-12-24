@@ -1,0 +1,194 @@
+:root {
+  --bg: #0d1117;
+  --card: #1c2230;
+  --line: #3a4252;
+  --text: #e8ecf3;
+  --muted: #9aa4b5;
+  --accent: #5fd0ff;
+  --go: #3fb34f;
+  --go-text: #06210c;
+  --radius: 14px;
+}
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 1.25rem/1.35 system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+[hidden] { display: none !important; }
+
+button {
+  min-height: 3rem;
+  padding: 0 1.2rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: 600 1.1rem system-ui, sans-serif;
+  &:focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
+}
+
+a { color: var(--accent); }
+
+#back {
+  position: fixed;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  z-index: 1;
+  padding-inline: 0.7rem;
+  font-size: 0.9rem;
+}
+
+#menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.8rem;
+  height: 100%;
+  overflow-y: auto;
+  text-align: center;
+
+  & img { border-radius: var(--radius); }
+  & h1 { margin: 0; font-size: 2.4rem; }
+  & p { max-width: 36rem; margin: 0; }
+}
+
+#primary {
+  min-height: 4.2rem;
+  padding-inline: 2.8rem;
+  border-color: var(--go);
+  background: var(--go);
+  color: var(--go-text);
+  font-size: 1.6rem;
+}
+
+.muted { color: var(--muted); font-size: 1rem; }
+.license { font-size: 0.8rem; }
+body[data-input='touch'] .prompts { display: none; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-inline: 0.8em 0.3em;
+  border-radius: 1em;
+  background: var(--line);
+  color: var(--text);
+  font: 700 0.9em/1.6 system-ui, sans-serif;
+}
+
+#player { display: flex; flex-direction: column; height: 100%; }
+
+.screen {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+canvas {
+  width: min(100cqw, 100cqh * 4 / 3);
+  aspect-ratio: 4 / 3;
+  image-rendering: pixelated;
+}
+
+#keyboard {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--card);
+
+  & div { display: flex; justify-content: center; gap: 6px; }
+  & button { flex: 1; max-width: 6rem; padding: 0; }
+}
+
+/* Touch controls sit beside the picture, not on it. */
+body[data-input='pad'] #touch { display: none; }
+body[data-input='touch'] .screen { margin-inline: 11rem; }
+
+/* Fits the margin beside a 4:3 picture on a 16:10 screen. */
+#legend {
+  position: fixed;
+  inset-block-end: 12px;
+  inset-inline-end: 8px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 2;
+  list-style: none;
+
+  & kbd { margin-inline: 0 0.3em; }
+}
+
+body[data-input='touch'] #legend { display: none; }
+
+/* Upright, the controls go under the picture. */
+@media (orientation: portrait) {
+  body[data-input='touch'] {
+    & .screen { margin-inline: 0; margin-block-end: 14rem; }
+    & #touch .actions {
+      grid-template-columns: 1fr 1fr;
+      width: 12rem;
+
+      & [data-key='32'] { grid-column: 1 / -1; }
+    }
+  }
+}
+
+/* The keyboard takes the whole width, and has its own Enter and Close. */
+body #player:has(#keyboard:not([hidden])) {
+  & .screen { margin: 0; }
+  & #touch,
+  & #legend { display: none; }
+}
+
+#touch {
+  & .arrows,
+  & .actions {
+    position: fixed;
+    inset-block-end: max(16px, env(safe-area-inset-bottom));
+    display: grid;
+    gap: 6px;
+    touch-action: none;
+  }
+
+  & button { -webkit-touch-callout: none; background: var(--card); }
+
+  & .arrows {
+    inset-inline-start: max(8px, env(safe-area-inset-left));
+    grid-template-areas: '. up .' 'left . right' '. down .';
+    grid-template-columns: repeat(3, 3.2rem);
+
+    & button { height: 3.2rem; padding: 0; }
+    & [aria-label='Up'] { grid-area: up; }
+    & [aria-label='Left'] { grid-area: left; }
+    & [aria-label='Right'] { grid-area: right; }
+    & [aria-label='Down'] { grid-area: down; }
+  }
+
+  & .actions {
+    inset-inline-end: max(8px, env(safe-area-inset-right));
+    width: 9.5rem;
+
+    & [data-key='32'] { min-height: 5rem; border-color: var(--go); }
+  }
+}
+
+dialog {
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: inherit;
+  text-align: center;
+
+  &::backdrop { background: rgb(0 0 0 / 0.7); }
+  & button { margin-inline: 0.4rem; }
+}
