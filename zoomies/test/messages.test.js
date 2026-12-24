@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/items.js';
-import { messagesFor } from '../src/messages.js';
+import { ITEM_HELP, createItemTips, messagesFor } from '../src/messages.js';
 import { COINS_PER_BOOST } from '../src/race.js';
 
 const P1 = { name: 'P1', human: true };
@@ -65,5 +65,26 @@ describe('messages', () => {
     for (const item of Object.keys(ITEMS).filter((name) => ITEMS[name].hits)) {
       expect(messagesFor({ type: 'hit', item, racer: P1, by: BOT }, 3)[0].text, item).toMatch(/^Bot 1 \w+ you!$/);
     }
+  });
+});
+
+describe('item tips', () => {
+  const pickup = (item, human = true) => ({ type: 'pickup', racer: { human, item } });
+
+  it('explain every power-up, once', () => {
+    const tips = createItemTips();
+    for (const item of Object.keys(ITEMS)) {
+      const event = pickup(item);
+      expect(tips(event)).toEqual([{ racer: event.racer, text: ITEM_HELP[item] }]);
+      expect(ITEM_HELP[item]).toBeTruthy();
+      expect(tips(event)).toEqual([]);
+    }
+  });
+
+  it('leave out bots and other events', () => {
+    const tips = createItemTips();
+    expect(tips(pickup('goo', false))).toEqual([]);
+    expect(tips({ ...pickup('goo'), type: 'use' })).toEqual([]);
+    expect(tips(pickup('goo'))).toHaveLength(1);
   });
 });

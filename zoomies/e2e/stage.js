@@ -42,14 +42,19 @@ export async function openStage(browser, viewport) {
         race,
         view,
         time: 0,
+        step(inputs) {
+          game.stepRace(race, inputs, 1 / 60);
+          view.show(race.events);
+          stage.time += 1 / 60;
+          view.update(stage.time, 1 / 60);
+        },
         // Runs the race for some seconds, with everyone standing still.
         wait(seconds) {
-          for (let i = 0; i < Math.round(seconds * 60); i++) {
-            game.stepRace(race, {}, 1 / 60);
-            view.show(race.events);
-            stage.time += 1 / 60;
-            view.update(stage.time, 1 / 60);
-          }
+          for (let i = 0; i < Math.round(seconds * 60); i++) stage.step({});
+        },
+        // Runs one step of the race, with a bot at every wheel.
+        drive() {
+          stage.step(Object.fromEntries(race.racers.map((racer) => [racer.id, game.botInput(racer, track)])));
         },
         // Puts racer 0 on the track, away from everything else, and lets its camera catch up.
         place(s, offset = 0) {

@@ -274,61 +274,130 @@ const clashes = (page, selectors) =>
     return outside.concat(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.selector} covers ${b.selector}`)));
   }, selectors);
 
-const SCREENS = [
-  { input: 'pad', width: 1280, height: 800 },
-  { input: 'touch', width: 1180, height: 820 },
-  { input: 'touch', width: 1133, height: 670 },
-  { input: 'touch', width: 1024, height: 690 },
-  { input: 'touch', width: 820, height: 1180 },
-  { input: 'touch', width: 744, height: 1133 },
+const PAD_SCREEN = { width: 1280, height: 800 };
+const TOUCH_SCREENS = [
+  { width: 1180, height: 820 },
+  { width: 1024, height: 690 },
+  { width: 744, height: 1133 },
+  { width: 844, height: 390 },
+  { width: 667, height: 331 },
+  { width: 390, height: 844 },
+  { width: 375, height: 553 },
 ];
 
-test('menus and the HUD fit every screen', async () => {
+// Lists what does not fit on `screens`, in the menus and the HUD of `mode`.
+async function layoutProblems(mode, screens, visit) {
   const { page, errors } = await openStage(browser, SMALL);
-  // This font is wider than those of a Steam Deck or an iPad.
+  // This font is wider than those of a Steam Deck, an iPad or an iPhone.
   await page.addStyleTag({ content: "#ui { font-family: 'DejaVu Sans' !important }" });
-  const problems = [];
-  const check = async (what, selectors) => problems.push(...(await clashes(page, selectors)).map((clash) => `${what}: ${clash}`));
-  for (const { input, width, height } of SCREENS) {
-    const where = `on ${input} ${width}x${height}`;
-    await page.setViewportSize({ width, height });
-    await page.evaluate((input) => {
-      document.body.dataset.input = input;
-      game.showSelect(document.querySelector('#ui'), game.LEVELS, 0, 3);
-    }, input);
-    await check(`select ${where}`, ['.arrows', '.title', '.blurb', '.dots', '.laps', '.guide', '.controls', '.footer']);
-
-    for (const players of [1, 2, 3, 4]) {
-      await page.evaluate(
-        ([players, touch]) => {
-          const { race } = setStage('circuit', players);
-          const ui = document.querySelector('#ui');
-          window.race = race;
-          const pads = new Map(race.racers.map((racer) => [racer.pad, {}]));
-          const hud = game.createHud(ui, race, game.viewports(players));
-          if (touch) game.showTouchControls(ui, game.createTouchPad());
-          for (const racer of race.racers) racer.item = 'shield';
-          hud.update(pads);
-          hud.tell(race.racers.slice(0, players).map((racer) => ({ racer, text: 'You splatted yourself!' })));
-        },
-        [players, input === 'touch'],
-      );
-      await page.waitForTimeout(350);
-      await check(`${players} players ${where}`, ['.place-badge', '.lap', '.speed', '.coins', '.item', '.map', '.toast-text']);
-    }
-
-    await page.evaluate(() => {
+  await page.evaluate((mode) => {
+    document.body.dataset.input = mode;
+    window.ui = document.querySelector('#ui');
+    window.showHud = (race, players) => {
+      const hud = game.createHud(ui, race, game.viewports(players));
+      for (const racer of race.racers) racer.item = 'shield';
+      hud.update(new Map(race.racers.map((racer) => [racer.pad, {}])));
+      hud.tell(race.racers.slice(0, players).map((racer) => ({ racer, text: 'You splatted yourself!' })));
+    };
+    window.finish = (race) => {
       for (const racer of race.racers) Object.assign(racer, { finished: true, finishTime: 123.4 });
-      game.showResults(document.querySelector('#ui'), race);
-    });
-    await check(`results ${where}`, ['.title', '.place', '.footer']);
-
-    await page.evaluate((touch) => game.showPause(document.querySelector('#ui'), 'P1', touch), input === 'touch');
-    await check(`pause ${where}`, ['.title', '.footer']);
-    const pause = await page.locator('.screen').boundingBox();
-    assert.deepEqual([pause.width, pause.height], [width, height], `pause ${where}`);
+    };
+  }, mode);
+  const problems = [];
+  for (const screen of screens) {
+    await page.setViewportSize(screen);
+    const check = async (what, selectors) => problems.push(...(await clashes(page, selectors)).map((clash) => `${what} on ${screen.width}x${screen.height}: ${clash}`));
+    await visit(page, check);
+    const { width, height } = await page.locator('.screen').boundingBox();
+    assert.deepEqual({ width, height }, screen, 'the menu covers the screen');
   }
+  assert.deepEqual(errors, []);
+  await page.close();
+  return problems;
+}
+
+test('the menus and the HUD fit the screen of a Steam Deck', async () => {
+  const problems = await layoutProblems('pad', [PAD_SCREEN], async (page, check) => {
+    await page.evaluate(() => game.showSelect(ui, game.LEVELS, 0, 3));
+    await check('select', ['.track', '.blurb', '.laps', '.guide', '.controls', '.footer']);
+    for (const players of [1, 2, 3, 4]) {
+      await page.evaluate((players) => showHud(setStage('circuit', players).race, players), players);
+      await page.waitForTimeout(350);
+      await check(`${players} players`, ['.place-badge', '.lap', '.speed', '.coins', '.item', '.map', '.toast-text']);
+    }
+    await page.evaluate(() => {
+      const { race } = setStage('circuit');
+      finish(race);
+      game.showResults(ui, race);
+    });
+    await check('results', ['.title', '.place', '.footer']);
+    await page.evaluate(() => game.showPause(ui, 'P1'));
+    await check('pause', ['.title', '.footer']);
+  });
   assert.deepEqual(problems, []);
+});
+
+test('the menus and the HUD fit iPads and iPhones, either way up', async () => {
+  const problems = await layoutProblems('touch', TOUCH_SCREENS, async (page, check) => {
+    await page.evaluate(() => {
+      window.race ??= setStage('circuit').race;
+      showHud(race, 1);
+      game.showTouchControls(ui, game.createTouchPad(), () => {})('shield');
+    });
+    await page.waitForTimeout(350);
+    await check('race', ['.place-badge', '.lap', '.speed', '.coins', '.map', '.toast-text', '.use', '.pause-button', '.drag-hint']);
+    for (const [i, name] of LEVELS.map(({ name }) => name).entries()) {
+      await page.evaluate((i) => game.showHome(ui, game.LEVELS, i, 3, { onHub() {} }), i);
+      await check(`home with ${name}`, ['.title', '.laps', '.hub', 'button.track']);
+      await check(`${name} at home`, ['.suggested .track-name', '.suggested .primary']);
+      await page.evaluate((i) => {
+        finish(race);
+        game.showTouchResults(ui, race, game.LEVELS[i], {});
+      }, i);
+      await check('results', ['.title', '.place', '.choices button']);
+      await check(`${name} on the results`, ['.suggested .track-name', '.suggested .primary']);
+    }
+    await page.evaluate(() => game.showTouchPause(ui, {}));
+    await check('pause', ['.title', '.choices button']);
+  });
+  assert.deepEqual(problems, []);
+});
+
+test('only what to press next is green', async () => {
+  const { page, errors } = await openStage(browser, PAD_SCREEN);
+  const greens = await page.evaluate(() => {
+    const ui = document.querySelector('#ui');
+    const { race } = setStage('circuit');
+    const isGreen = (node) => {
+      const [r, g, b, a = 1] = getComputedStyle(node).backgroundColor.match(/[\d.]+/g).map(Number);
+      return a > 0 && g > r * 1.5 && g > b * 1.5;
+    };
+    const slots = [{ joined: true, color: 0 }, { joined: false, color: 0 }];
+    const screens = {
+      join: () => game.showJoin(ui, slots, { hub: true }),
+      select: () => game.showSelect(ui, game.LEVELS, 0, 3),
+      pause: () => game.showPause(ui, 'P1'),
+      results: () => game.showResults(ui, race),
+      home: () => game.showHome(ui, game.LEVELS, 0, 3, {}),
+      touchPause: () => game.showTouchPause(ui, {}),
+      touchResults: () => game.showTouchResults(ui, race, game.LEVELS[1], {}),
+    };
+    return Object.fromEntries(
+      Object.entries(screens).map(([name, show]) => {
+        show();
+        return [name, [...ui.querySelectorAll('button, .footer > *, .primary')].filter(isGreen).map((node) => node.textContent)];
+      }),
+    );
+  });
+  assert.deepEqual(greens, {
+    join: ['☰ Start: pick a race'],
+    select: ['A: race!'],
+    pause: ['A: keep racing'],
+    results: ['A: next race'],
+    home: ['▶ RACE!'],
+    touchPause: ['▶ Keep racing'],
+    touchResults: ['▶ NEXT'],
+  });
   assert.deepEqual(errors, []);
   await page.close();
 });

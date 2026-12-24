@@ -1,7 +1,7 @@
 import { awardsFor } from './awards.js';
 import { mapPoint } from './layout.js';
+import { ITEM_HELP } from './messages.js';
 import { COINS_PER_BOOST, lapOf } from './race.js';
-import { TOUCH } from './touch.js';
 import { angleDiff } from './track.js';
 
 const ordinal = (place) => `${place}${['st', 'nd', 'rd'][place - 1] ?? 'th'}`;
@@ -16,17 +16,6 @@ const ITEM_LABELS = {
   splat: 'SPLAT',
   bees: 'BEES',
   zap: 'ZAP',
-};
-const ITEM_HELP = {
-  turbo: 'Go super fast',
-  shield: 'Block one hit',
-  spring: 'Leap over everything',
-  goo: 'Drop a slippery trap',
-  ball: 'Bonk the racer ahead',
-  giant: 'Grow and squash',
-  splat: 'Paint their screens',
-  bees: 'Sting the leader',
-  zap: 'Shrink everyone',
 };
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 const percent = (fraction) => `${fraction * 100}%`;
@@ -52,21 +41,10 @@ function pop(node, from = 1.5) {
   if (lively.matches) node.animate({ scale: [from, 1] }, { duration: 250, easing: 'ease-out' });
 }
 
-// Shows `padText` or `touchText`, whichever fits `body[data-input]`.
-function label(node, padText, touchText) {
-  if (padText === touchText) node.textContent = padText;
-  else {
-    element(node, 'pad-only', padText, 'span');
-    element(node, 'touch-only', touchText, 'span');
-  }
+function button(parent, className, text, onPress) {
+  const node = element(parent, className, text, 'button');
+  node.addEventListener('click', onPress);
   return node;
-}
-
-// A tap on a hint presses `button` on the touch pad.
-function hint(parent, className, button, padText, touchText = padText) {
-  const node = element(parent, className, '', 'button');
-  node.dataset.press = button;
-  return label(node, padText, touchText);
 }
 
 function screen(root, name) {
@@ -75,45 +53,39 @@ function screen(root, name) {
   return element(root, `screen ${name}`);
 }
 
+function trackPicture(node, level) {
+  node.classList.add('track');
+  node.dataset.level = level.id;
+  node.style.backgroundImage = `url('./tracks/${level.id}.webp')`;
+  element(node, 'track-name', level.name, 'span');
+  return node;
+}
+
 export function showJoin(root, slots, { hub }) {
   const page = screen(root, 'join');
   element(page, 'title', 'ZOOMIES');
   const row = element(page, 'slots');
-  const touchJoined = slots.some((slot) => slot.joined && slot.pad === TOUCH);
   slots.forEach((slot, i) => {
     const card = element(row, `slot ${slot.joined ? 'joined' : ''}`);
     card.style.setProperty('--player', css(slot.color));
     element(card, 'name', `P${i + 1}`);
-    if (slot.joined) element(card, 'hint', 'Ready!');
-    else if (touchJoined) element(card, 'hint', 'Press A to join');
-    else hint(card, 'hint', 'a', 'Press A to join', 'Tap to join');
-    const help = `Steering help: ${slot.assist ? 'ON' : 'OFF'}`;
-    if (slot.joined && slot.pad === TOUCH) {
-      hint(card, 'help', 'x', `${help} (X)`, help);
-      hint(card, 'leave touch-only', 'b', 'Leave');
-    } else if (slot.joined) element(card, 'help', `${help} (X)`);
+    element(card, 'hint', slot.joined ? 'Ready!' : 'Press A to join');
+    if (slot.joined) element(card, 'help', `Steering help: ${slot.assist ? 'ON' : 'OFF'} (X)`);
   });
   const footer = element(page, 'footer');
   if (slots.some((s) => s.joined)) {
-    hint(footer, '', 'start', '☰ Start: pick a race', 'Pick a race');
-    element(footer, 'pad-only', 'B: leave', 'span');
+    element(footer, 'primary', '☰ Start: pick a race', 'span');
+    element(footer, '', 'B: leave', 'span');
   }
-  if (hub) hint(footer, '', 'y', 'Y: back to hub', 'Back to hub');
+  if (hub) element(footer, '', 'Y: back to hub', 'span');
 }
 
 export function showSelect(root, levels, index, laps) {
   const page = screen(root, 'select');
-  const level = levels[index];
-  const arrows = element(page, 'arrows');
-  hint(arrows, '', 'left', '◀');
-  hint(arrows, '', 'right', '▶');
-  element(page, 'title', level.name).dataset.level = level.id;
-  element(page, 'blurb', level.blurb);
-  element(page, 'dots', levels.map((_, i) => (i === index ? '●' : '○')).join(' '));
-  const lapRow = element(page, 'laps');
-  hint(lapRow, '', 'up', '▲');
-  element(lapRow, '', ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, 'span');
-  hint(lapRow, '', 'down', '▼');
+  const row = element(page, 'tracks');
+  for (const level of levels) trackPicture(element(row, level === levels[index] ? 'suggested' : ''), level);
+  element(page, 'blurb', levels[index].blurb);
+  element(page, 'laps', `▲ ${laps} ${laps === 1 ? 'lap' : 'laps'} ▼`);
   const guide = element(page, 'guide');
   for (const [item, name] of Object.entries(ITEM_LABELS)) {
     const card = element(guide, 'guide-item');
@@ -122,28 +94,44 @@ export function showSelect(root, levels, index, laps) {
     element(card, 'guide-name', name);
     element(card, 'guide-help', ITEM_HELP[item]);
   }
-  label(
-    element(page, 'controls'),
-    'RT or A: go   LT or B: brake   X: power-up or horn   Y: back on track   ☰: pause',
-    'Left thumb: steer   GO   BRAKE   Round button: power-up or horn   ↺ back on track   ❚❚ pause',
-  );
+  element(page, 'controls', 'RT or A: go   LT or B: brake   X: power-up or horn   Y: back on track   ☰: pause');
   const footer = element(page, 'footer');
-  hint(footer, '', 'a', 'A: race!', 'Race!');
-  hint(footer, '', 'b', 'B: back', 'Back');
+  element(footer, 'primary', 'A: race!', 'span');
+  element(footer, '', 'B: back', 'span');
 }
 
-// Only the pauser can resume, so a touch pauser gets buttons and a pad pauser gets labels.
-export function showPause(root, pauser, touch) {
+// The first screen on a touch screen. A tap on any track starts a race there.
+export function showHome(root, levels, index, laps, { onRace, onLaps, onHub }) {
+  const page = screen(root, 'home');
+  const bar = element(page, 'bar');
+  element(bar, 'title', 'ZOOMIES');
+  button(bar, 'laps', `Laps: ${laps}`, onLaps);
+  if (onHub) button(bar, 'hub', 'More games', onHub);
+  const grid = element(page, 'tracks');
+  const suggested = trackPicture(button(grid, 'suggested', '', () => onRace(index)), levels[index]);
+  element(suggested, 'primary', '▶ RACE!', 'span');
+  levels.forEach((level, i) => {
+    if (i !== index) trackPicture(button(grid, '', '', () => onRace(i)), level);
+  });
+}
+
+export function showPause(root, pauser) {
   const page = screen(root, 'pause');
   element(page, 'title', `${pauser} paused`);
   const footer = element(page, 'footer');
-  if (touch) {
-    hint(footer, '', 'a', 'Keep racing');
-    hint(footer, '', 'b', 'Quit race');
-  } else element(footer, '', `${pauser}:   A: keep racing   B: quit race`, 'span');
+  element(footer, 'primary', 'A: keep racing', 'span');
+  element(footer, '', 'B: quit race', 'span');
 }
 
-export function showResults(root, race) {
+export function showTouchPause(root, { onResume, onQuit }) {
+  const page = screen(root, 'pause');
+  element(page, 'title', 'Paused');
+  const choices = element(page, 'choices');
+  button(choices, 'primary', '▶ Keep racing', onResume);
+  button(choices, '', 'Quit race', onQuit);
+}
+
+function resultsPage(root, race) {
   const page = screen(root, 'results');
   element(page, 'title', 'Results');
   const list = element(page, 'places');
@@ -156,7 +144,42 @@ export function showResults(root, race) {
     element(row, 'time', racer.finished ? `${racer.finishTime.toFixed(1)} s` : '');
     if (awards.has(racer)) element(row, 'award', awards.get(racer));
   }
-  hint(element(page, 'footer'), '', 'a', 'A: next race', 'Next race');
+  return page;
+}
+
+export function showResults(root, race) {
+  element(element(resultsPage(root, race), 'footer'), 'primary', 'A: next race', 'span');
+}
+
+// Returns a function that lets the player choose.
+export function showTouchResults(root, race, next, { onNext, onAgain, onHome }) {
+  const choices = element(resultsPage(root, race), 'choices');
+  element(trackPicture(button(choices, 'suggested', '', onNext), next), 'primary', '▶ NEXT', 'span');
+  button(choices, '', 'Race again', onAgain);
+  button(choices, '', 'All tracks', onHome);
+  choices.inert = true;
+  return () => (choices.inert = false);
+}
+
+// Lays the race controls over the HUD. Returns a function that shows the racer's item, or the horn.
+export function showTouchControls(root, pad, onPause) {
+  pad.reset();
+  const surface = element(root, 'touch-surface');
+  const use = element(surface, 'use');
+  element(use, 'icon');
+  const useLabel = element(use, 'use-label');
+  const hint = element(surface, 'drag-hint');
+  element(hint, 'hand');
+  element(hint, '', 'Drag to steer');
+  for (const [type, handle] of Object.entries({ pointerdown: 'down', pointermove: 'move', pointerup: 'up', pointercancel: 'cancel' })) {
+    surface.addEventListener(type, ({ pointerId, clientX, clientY, timeStamp }) => pad[handle]({ id: pointerId, x: clientX, y: clientY, time: timeStamp }));
+  }
+  button(root, 'pause-button', '❚❚', onPause).ariaLabel = 'Pause';
+  return (item) => {
+    hint.hidden = pad.hasDragged();
+    use.dataset.item = item ?? 'horn';
+    write(useLabel, item ? 'TAP!' : '');
+  };
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -220,13 +243,12 @@ export function createHud(root, race, rects) {
       return parts;
     });
 
-  const keys = (racer) => (racer.pad === TOUCH ? { use: '', reset: ' (↺)' } : { use: ' (X)', reset: ' (Y)' });
   const noticeFor = (racer, pads) => {
     const { tan } = race.track;
     const along = Math.atan2(tan[racer.index].x, tan[racer.index].z);
     if (racer.finished) return `Finished ${ordinal(racer.place)}!`;
     if (!pads.has(racer.pad)) return 'Controller lost';
-    if (racer.speed > 5 && Math.abs(angleDiff(racer.slide, along)) > 2) return `Turn around!${keys(racer).reset}`;
+    if (racer.speed > 5 && Math.abs(angleDiff(racer.slide, along)) > 2) return 'Turn around! (Y)';
     return '';
   };
 
@@ -246,7 +268,7 @@ export function createHud(root, race, rects) {
         write(lap, `Lap ${lapOf(race, racer)}/${race.laps}`);
         write(speed, `${Math.round(Math.abs(racer.speed) * 3.6)} km/h`);
         if (write(coins, `${racer.coins}/${COINS_PER_BOOST}`)) pop(coins);
-        if (write(itemName, racer.item ? `${ITEM_LABELS[racer.item]}${keys(racer).use}` : '')) pop(item);
+        if (write(itemName, racer.item ? `${ITEM_LABELS[racer.item]} (X)` : '')) pop(item);
         item.dataset.item = racer.item ?? '';
         write(notice, noticeFor(racer, pads));
         panel.toggleAttribute('data-boost', racer.boost > 0);

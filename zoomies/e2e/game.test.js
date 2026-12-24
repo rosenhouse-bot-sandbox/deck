@@ -148,7 +148,7 @@ for (const [index, id] of LEVEL_IDS.entries()) {
     const { page, errors } = await open();
     await join(page, 2);
     for (let i = 0; i < index; i++) await press(page, 1, BUTTON.right);
-    assert.equal(await page.locator('.title').getAttribute('data-level'), id);
+    assert.equal(await page.locator('.suggested').getAttribute('data-level'), id);
     await press(page, 0, BUTTON.a);
     await screenIs(page, 'race');
     assert.equal(await page.locator('.hud').count(), 2);
