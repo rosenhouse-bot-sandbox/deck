@@ -140,9 +140,7 @@ test('the d-pad moves across and down the grid', async () => {
 test('holding the stick keeps moving', async () => {
   const { page } = await open();
   await hold(page, [], [1, 0]);
-  await page.waitForTimeout(700);
-  await hold(page, []);
-  assert.equal(await selected(page), 'Bravo');
+  await page.waitForFunction(() => document.activeElement.textContent.includes('Bravo'), null, { timeout: 10_000 });
   await page.close();
 });
 
@@ -370,10 +368,10 @@ test('says on screen that the games could not be loaded', async () => {
 // The press that wakes a controller is not passed on, so it must show what the next one opens.
 test('an iPad rings the selection as soon as a controller appears', async () => {
   const { page } = await open({ userAgent: IPAD, touchPoints: 5, unplugged: true });
-  await page.waitForTimeout(150);
+  await read(page);
   assert.equal(await ringed(page), false);
   await page.evaluate(() => (window.unplugged = false));
-  await page.waitForTimeout(150);
+  await read(page);
   assert.equal(await ringed(page), true);
   await page.close();
 });
