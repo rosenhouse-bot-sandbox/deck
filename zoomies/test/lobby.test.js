@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSlots, dropMissing, entrantsFor, updateLobby } from '../src/lobby.js';
+import { createSlots, dropMissing, entrantsFor, soloEntrants, updateLobby } from '../src/lobby.js';
 
 const pads = (presses) => new Map(Object.entries(presses).map(([index, button]) => [Number(index), { pressed: { [button]: true } }]));
 const joinedPads = (slots) => slots.filter((s) => s.joined).map((s) => s.pad);
@@ -78,6 +78,18 @@ describe('entrantsFor', () => {
     expect(entrants.map((e) => e.name)).toEqual(['P2', 'P3', 'Bot 1', 'Bot 2', 'Bot 3', 'Bot 4']);
     expect(entrants[1]).toEqual({ human: true, name: 'P3', pad: 5, assist: true, color: slots[2].color });
     expect(new Set(entrants.map((e) => e.color)).size).toBe(6);
-    for (const bot of entrants.slice(2)) expect(bot.skill).toBeLessThan(1);
+    for (const bot of entrants.slice(2)) {
+      expect(bot.skill).toBeGreaterThan(0.85);
+      expect(bot.skill).toBeLessThan(1);
+    }
+  });
+});
+
+describe('soloEntrants', () => {
+  it('puts one guided player on a full grid', () => {
+    const entrants = soloEntrants();
+    expect(entrants.filter((e) => e.human)).toEqual([entrants[0]]);
+    expect(entrants[0]).toMatchObject({ name: 'You', pad: 'touch', guided: true });
+    expect(new Set(entrants.map((e) => e.color)).size).toBe(6);
   });
 });

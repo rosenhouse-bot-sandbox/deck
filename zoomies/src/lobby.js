@@ -1,3 +1,5 @@
+import { TOUCH } from './touch.js';
+
 const GRID_SIZE = 6;
 const PLAYER_COLORS = [0xff4d4d, 0x3d8bff, 0xffd23d, 0x4ddb6a];
 const BOT_COLORS = [0xb06bff, 0xff8c2e, 0x35d6c8, 0xff7ac8, 0x9aa3ad];
@@ -32,16 +34,15 @@ export function updateLobby(slots, pads) {
   return outcome;
 }
 
+const bots = (count, slowest, step) => BOT_COLORS.slice(0, count).map((color, i) => ({ human: false, name: `Bot ${i + 1}`, color, skill: slowest + step * i }));
+
 // Lists the racers for the grid: joined players first, then bots of rising skill.
 export function entrantsFor(slots) {
   const humans = slots
     .filter((slot) => slot.joined)
     .map((slot) => ({ human: true, name: `P${slots.indexOf(slot) + 1}`, color: slot.color, pad: slot.pad, assist: slot.assist }));
-  const bots = BOT_COLORS.slice(0, GRID_SIZE - humans.length).map((color, i) => ({
-    human: false,
-    name: `Bot ${i + 1}`,
-    color,
-    skill: 0.86 + 0.03 * i,
-  }));
-  return [...humans, ...bots];
+  return [...humans, ...bots(GRID_SIZE - humans.length, 0.86, 0.03)];
 }
+
+// Lists the racers for a touch screen's one player. A guided racer rarely leaves the road, so the bots are faster.
+export const soloEntrants = () => [{ human: true, name: 'You', color: PLAYER_COLORS[0], pad: TOUCH, guided: true }, ...bots(GRID_SIZE - 1, 0.95, 0.02)];

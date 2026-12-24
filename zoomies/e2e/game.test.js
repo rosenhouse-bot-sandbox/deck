@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { BUTTON, hold, installGamepads, press } from './gamepad.js';
 import { GAME, HUB, startPreview } from './preview.js';
+import { tapSpeakers } from './speakers.js';
 
 const LEVEL_IDS = ['circuit', 'dunes', 'lagoon', 'peaks', 'stars'];
 let stopPreview;
@@ -17,33 +18,6 @@ after(async () => {
   await browser?.close();
   stopPreview?.();
 });
-
-// Taps everything the page sends to its speakers, and returns how loud it is.
-function tapSpeakers() {
-  const connect = AudioNode.prototype.connect;
-  AudioNode.prototype.connect = function (target, ...rest) {
-    if (target instanceof AudioDestinationNode) {
-      window.speakers ??= new AnalyserNode(target.context, { fftSize: 2048 });
-      connect.call(this, window.speakers);
-    }
-    return connect.call(this, target, ...rest);
-  };
-  // Counts the sources that are playing, or waiting to.
-  window.sources = 0;
-  window.started = 0;
-  const start = AudioScheduledSourceNode.prototype.start;
-  AudioScheduledSourceNode.prototype.start = function (...args) {
-    window.sources++;
-    window.started++;
-    this.addEventListener('ended', () => window.sources--);
-    return start.apply(this, args);
-  };
-  window.loudness = () => {
-    const samples = new Float32Array(2048);
-    window.speakers?.getFloatTimeDomainData(samples);
-    return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
-  };
-}
 
 async function open() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -148,7 +122,7 @@ for (const [index, id] of LEVEL_IDS.entries()) {
     const { page, errors } = await open();
     await join(page, 2);
     for (let i = 0; i < index; i++) await press(page, 1, BUTTON.right);
-    assert.equal(await page.locator('.title').getAttribute('data-level'), id);
+    assert.equal(await page.locator('.suggested').getAttribute('data-level'), id);
     await press(page, 0, BUTTON.a);
     await screenIs(page, 'race');
     assert.equal(await page.locator('.hud').count(), 2);

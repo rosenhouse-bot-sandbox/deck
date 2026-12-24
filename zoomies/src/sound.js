@@ -122,6 +122,7 @@ export const SOUNDS = {
 
 export function soundOf(event, laps) {
   if (event.type === 'lap') return event.lap === laps ? 'final-lap' : 'lap';
+  if (event.type === 'pickup') return 'pickup';
   const variant = event.item ?? event.kind;
   return variant ? `${event.type}-${variant}` : event.type;
 }

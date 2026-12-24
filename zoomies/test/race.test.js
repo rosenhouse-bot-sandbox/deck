@@ -251,7 +251,7 @@ describe('power-ups', () => {
     const [first, second] = race.racers;
     onBox(race, first);
     stepRace(race, {}, DT);
-    expect(race.events).toEqual([{ type: 'pickup', racer: first }]);
+    expect(race.events).toEqual([{ type: 'pickup', racer: first, item: first.item }]);
     expect(Object.keys(ITEMS)).toContain(first.item);
     const held = first.item;
     place(first, 300);
@@ -344,6 +344,16 @@ describe('power-ups', () => {
     expect(racer.item).toBe('turbo');
     steps(race, 1, () => ({ 0: USE }));
     expect(racer.item).toBeNull();
+  });
+
+  it('uses an item after the spin when the button was pressed during it', () => {
+    const race = start();
+    const racer = race.racers[0];
+    Object.assign(racer, { item: 'shield', spin: 0.2 });
+    stepRace(race, { 0: USE }, DT);
+    expect(racer.item).toBe('shield');
+    const events = steps(race, 1);
+    expect(events.filter(({ type }) => ['use', 'honk'].includes(type)).map(({ type }) => type)).toEqual(['use']);
   });
 
   it('wears a shield for six seconds', () => {
