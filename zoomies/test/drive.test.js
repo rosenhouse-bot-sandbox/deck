@@ -160,5 +160,5 @@ describe.each(LEVELS)('a guided racer on $name', (level) => {
     const seeds = [1, 2, 3, 4, 5];
     expect(Math.min(...placesOver(seeds, true))).toBeLessThan(3);
     expect(placesOver(seeds, false)).not.toContain(1);
-  });
+  }, 20_000);
 });

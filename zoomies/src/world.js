@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { ARCHES } from './arches.js';
 import { PAD_HALF_WIDTH, RAMP_HALF_WIDTH, RAMP_HEIGHT, RAMP_LENGTH, courseFor } from './course.js';
 import { gridSpot } from './race.js';
-import { ARCHES, PROPS } from './props.js';
 import { addMovers } from './movers.js';
+import { PROPS } from './props.js';
 import { GLOWING, SOLID, ball, box, cylinder, fuse, piece, softSpot } from './shapes.js';
 import { addSky } from './sky.js';
 import { THEMES } from './themes.js';
@@ -14,6 +15,8 @@ const KERB = 1.2;
 const FENCE_HEIGHT = 1.1;
 const SUN_DIRECTION = new THREE.Vector3(0.55, 0.6, 0.35);
 const ARCH_SPOTS = [0.4, 0.78];
+// The feet of an arch stand this many metres beyond the verge.
+export const ARCH_FEET = 3;
 const GRID_SLOTS = 6;
 const LAMPS = 3;
 
@@ -86,7 +89,7 @@ function fence(track, offset, yAt, colors) {
 
 // Adds a copy of a model at each of `spots`, which are { x, y, z, scale, turn, color }.
 // `solid` replaces the usual material of its lit parts.
-function scatter(scene, model, spots, { solid = SOLID } = {}) {
+function scatter(scene, model, spots, { name = '', solid = SOLID } = {}) {
   if (spots.length === 0) return;
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
@@ -95,7 +98,7 @@ function scatter(scene, model, spots, { solid = SOLID } = {}) {
     [model.glow, GLOWING],
   ]) {
     if (!pieces) continue;
-    const mesh = new THREE.InstancedMesh(fuse(pieces), material, spots.length);
+    const mesh = Object.assign(new THREE.InstancedMesh(fuse(pieces), material, spots.length), { name });
     spots.forEach((spot, i) => {
       turn.setFromAxisAngle(UP, spot.turn ?? 0);
       matrix.compose(new THREE.Vector3(spot.x, spot.y, spot.z), turn, new THREE.Vector3().setScalar(spot.scale ?? 1));
@@ -140,6 +143,13 @@ const WAVES = `
   vColor.rgb *= 1.0 + 0.16 * wave;`;
 const CHEERING = `
   transformed.y += 0.5 * abs(sin(time * 4.0 + instanceMatrix[3].x * 2.7 + instanceMatrix[3].z * 1.9));`;
+const CAUSTICS = `
+  float glint = sin(position.x * 0.31 + time * 0.9) + sin(position.z * 0.27 - time * 1.1) + sin((position.x + position.z) * 0.19 + time * 0.7);
+  vColor.rgb *= 1.0 + 0.09 * glint;`;
+const SWAYING = `
+  float sway = sin(time * 1.3 + instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07 + position.y * 0.3);
+  transformed.x += 0.09 * position.y * sway;`;
+const PLANTS_IN_WATER = new Set(['kelp', 'seagrass']);
 
 function addGround(scene, level, theme, random, material) {
   const geometry = new THREE.PlaneGeometry(1300, 1300, 150, 150).rotateX(-Math.PI / 2);
@@ -156,7 +166,7 @@ function addGround(scene, level, theme, random, material) {
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  scene.add(new THREE.Mesh(geometry, material));
+  scene.add(Object.assign(new THREE.Mesh(geometry, material), { name: 'ground' }));
 }
 
 function drawn(width, height, draw) {
@@ -331,12 +341,13 @@ function addBillboards(scene, track, level, yAt) {
 }
 
 function addArches(scene, track, level, yAt) {
-  const reach = level.halfWidth + level.shoulder + 3;
+  const reach = level.halfWidth + level.shoulder + ARCH_FEET;
   const spots = ARCH_SPOTS.map((fraction) => {
     const p = pointAt(track, fraction * track.n);
-    return { x: p.x, y: yAt(p), z: p.z, turn: p.heading };
+    // Each faces the racers who drive towards it.
+    return { x: p.x, y: yAt(p), z: p.z, turn: p.heading + Math.PI };
   });
-  scatter(scene, ARCHES[level.id](reach), spots);
+  scatter(scene, ARCHES[level.id](reach), spots, { name: 'arch' });
 }
 
 const chevrons = () => {
@@ -406,29 +417,32 @@ function addRamp(scene, track, { s, offset }, yAt) {
   scene.add(Object.assign(new THREE.Mesh(geometry, material), { name: 'ramp' }));
 }
 
+// Racers wear two darker grooves into the road.
+const LANE_EDGES = [-1, -0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62, 1];
+const WORN_LANES = [2, 5];
+
 function addRoad(scene, track, level, theme, yAt, random) {
   const { halfWidth, floating, water } = level;
   const edge = floating ? halfWidth + level.shoulder : halfWidth;
   const inner = edge - KERB;
-  const { base, worn, line } = theme.road;
+  const { base, worn, line, bars, stripes } = theme.road;
   const shades = [1, 0.97, 1.03, 0.985].map((shade) => (hex) => new THREE.Color(hex).multiplyScalar(shade).getHex());
-  // Racers wear two darker grooves into the road.
-  const across = [-1, -0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62, 1].map((x) => x * inner);
-  scene.add(
-    new THREE.Mesh(
-      ribbon(track, {
-        offsets: across,
-        yAt: yAt(ROAD_LIFT),
-        colorAt: (row, column) => {
-          if (floating && row % 12 < 2) return 0x4b2f9e;
-          return shades[Math.floor(random() * shades.length)](column === 2 || column === 5 ? worn : base);
-        },
-      }),
-      water
-        ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })
-        : new THREE.MeshLambertMaterial({ vertexColors: true }),
-    ),
+  const edges = stripes ? Array.from({ length: stripes.length + 1 }, (_, i) => (2 * i) / stripes.length - 1) : LANE_EDGES;
+  const road = new THREE.Mesh(
+    ribbon(track, {
+      offsets: edges.map((x) => x * inner),
+      yAt: yAt(ROAD_LIFT),
+      colorAt: (row, column) => {
+        if (stripes) return stripes[column];
+        if (bars && row % 12 < 2) return bars;
+        return shades[Math.floor(random() * shades.length)](WORN_LANES.includes(column) ? worn : base);
+      },
+    }),
+    water
+      ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })
+      : new THREE.MeshLambertMaterial({ vertexColors: true }),
   );
+  scene.add(Object.assign(road, { name: 'road' }));
 
   const painted = floating ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true });
   const strip = (from, to, lift, colorAt) => scene.add(new THREE.Mesh(ribbon(track, { offsets: [from, to], yAt: yAt(lift), colorAt }), painted));
@@ -488,16 +502,42 @@ function addFences(scene, track, level, theme, yAt) {
 }
 
 // How far props of these kinds reach beyond a tree's width, in metres.
-const BULK = { island: 8, hutIsland: 10, lighthouse: 8, barn: 12, pyramid: 26, oasis: 12, tent: 4, cabin: 7, igloo: 5, asteroid: 5, satellite: 10 };
-const SHADOW = { grass: 0, flowers: 0, lilypad: 0, coral: 0, island: 0, hutIsland: 0, lighthouse: 0, oasis: 0 };
+const BULK = {
+  island: 8,
+  hutIsland: 10,
+  lighthouse: 8,
+  barn: 12,
+  pyramid: 26,
+  oasis: 12,
+  tent: 4,
+  cabin: 7,
+  igloo: 5,
+  asteroid: 5,
+  satellite: 10,
+  giantCupcake: 4,
+  gingerbreadHouse: 7,
+  jungleTree: 4,
+  dinoNest: 4,
+  shipwreck: 16,
+  treasure: 3,
+  crypt: 7,
+  puffCloud: 5,
+  miniRainbow: 16,
+  skyIsland: 8,
+  cloudCastle: 14,
+};
+const SHADOW = { lilypad: 0, coral: 0, island: 0, hutIsland: 0, lighthouse: 0, oasis: 0 };
 
+// Returns a function that moves the plants for the time in seconds.
 function addScenery(scene, track, level, theme, yAt, random) {
+  const { material: swaying, setTime } = movingMaterial(SWAYING);
+  const show = (name, spots) => scatter(scene, PROPS[name], spots, { name, solid: PLANTS_IN_WATER.has(name) ? swaying : SOLID });
   const verge = level.halfWidth + level.shoulder;
   const distance = (x, z) => Math.abs(locate(track, x, z).offset);
   const clear = (x, z, margin) => track.pos.every((p, i) => i % 3 || (p.x - x) ** 2 + (p.z - z) ** 2 > (verge + 7 + margin) ** 2);
   const shadows = [];
-  // Large things avoid each other.
-  const large = [];
+  // Large things avoid each other, and the landmark in the middle.
+  const large = theme.middle ? [{ x: 0, z: 0, bulk: theme.middle }] : [];
   for (const [name, count] of Object.entries(theme.scenery).sort(([a], [b]) => (BULK[b] ?? 0) - (BULK[a] ?? 0))) {
     const bulk = BULK[name] ?? 0;
     const spots = [];
@@ -511,7 +551,7 @@ function addScenery(scene, track, level, theme, yAt, random) {
       if (bulk) large.push({ x, z, bulk });
       if (!level.floating) shadows.push({ x, z, spread: SHADOW[name] ?? scale * (bulk ? bulk * 2.4 : 8) });
     }
-    scatter(scene, PROPS[name], spots);
+    show(name, spots);
   }
   if (!level.floating) addShadows(scene, level, shadows.filter(({ spread }) => spread > 0));
 
@@ -520,11 +560,12 @@ function addScenery(scene, track, level, theme, yAt, random) {
     while (spots.length < count) {
       const side = random() < 0.5 ? -1 : 1;
       const p = pointAt(track, random() * track.n, side * (level.halfWidth + 1.5 + random() ** 2 * 45));
-      if (distance(p.x, p.z) < level.halfWidth + 1) continue;
+      if (distance(p.x, p.z) < level.halfWidth + 1 || Math.hypot(p.x, p.z) < (theme.middle ?? 0)) continue;
       spots.push({ x: p.x, y: yAt(p), z: p.z, scale: 0.7 + random() * 0.9, turn: random() * Math.PI * 2 });
     }
-    scatter(scene, PROPS[name], spots);
+    show(name, spots);
   }
+  return setTime;
 }
 
 // Builds the scenery for a level. `groundY(x, z, s)` is the height a racer rides at.
@@ -535,9 +576,10 @@ export function buildWorld(level, track) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(theme.sky[0]);
   if (theme.fog) scene.fog = new THREE.Fog(theme.sky[0], theme.fog * 0.35, theme.fog);
-  const bounce = new THREE.Color(theme.ground?.[0] ?? 0x7a66c8).lerp(new THREE.Color(0xffffff), 0.35);
-  scene.add(new THREE.HemisphereLight(0xffffff, bounce, 1.7));
-  const sun = new THREE.DirectionalLight(theme.sun ?? 0xffffff, 2);
+  const bounce = new THREE.Color(theme.bounce ?? theme.ground[0]).lerp(new THREE.Color(0xffffff), 0.35);
+  const { light = 1 } = theme;
+  scene.add(new THREE.HemisphereLight(0xffffff, bounce, 1.7 * light));
+  const sun = new THREE.DirectionalLight(theme.sun ?? 0xffffff, 2 * light);
   sun.position.copy(SUN_DIRECTION);
   scene.add(sun);
 
@@ -546,12 +588,12 @@ export function buildWorld(level, track) {
   const course = courseFor(track, level);
   const animated = [addSky(scene, theme, SUN_DIRECTION, random)];
 
-  if (water) {
-    const { material, setTime } = movingMaterial(WAVES);
+  if (!level.floating) {
+    const { material, setTime } = movingMaterial(water ? WAVES : theme.caustics ? CAUSTICS : '');
     addGround(scene, level, theme, random, material);
     animated.push(setTime);
-    addBuoys(scene, track, level);
-  } else if (!level.floating) addGround(scene, level, theme, random, SOLID);
+  }
+  if (water) addBuoys(scene, track, level);
 
   addRoad(scene, track, level, theme, lifted, random);
   addFences(scene, track, level, theme, lifted(0));
@@ -562,7 +604,7 @@ export function buildWorld(level, track) {
   addBillboards(scene, track, level, lifted(0));
   addArches(scene, track, level, lifted(0));
   const setLamps = addGantry(scene, track, level, lifted(0));
-  addScenery(scene, track, level, theme, lifted(0), random);
+  animated.push(addScenery(scene, track, level, theme, lifted(0), random));
   animated.push(addMovers(scene, track, level));
   const weather = theme.weather ? addWeather(scene, theme.weather, random) : null;
 

@@ -39,6 +39,11 @@ describe('readPad', () => {
     for (const button of [2, 4, 5]) expect(readPad(gamepad({ buttons: { [button]: 1 } })).pressed.x).toBe(true);
   });
 
+  it('tells the bumpers apart, for menus', () => {
+    expect(readPad(gamepad({ buttons: { 4: 1 } })).pressed).toMatchObject({ lb: true, rb: false });
+    expect(readPad(gamepad({ buttons: { 5: 1 } })).pressed).toMatchObject({ lb: false, rb: true });
+  });
+
   it('reports a press once, until the button is released', () => {
     const first = readPad(gamepad({ buttons: { 2: 1 } }));
     expect(first.pressed.x).toBe(true);

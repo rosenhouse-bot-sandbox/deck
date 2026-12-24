@@ -6,7 +6,7 @@ import { LEVELS } from '../src/levels.js';
 
 const SIZE = { width: 640, height: 480 };
 // A pack of racers looks best here on each track, as a fraction of a lap.
-const SPOTS = { circuit: 0.055, dunes: 0.44, lagoon: 0.06, peaks: 0.44, stars: 0.235 };
+const SPOTS = { circuit: 0.055, dunes: 0.44, lagoon: 0.06, peaks: 0.44, stars: 0.235, candy: 0.335, jungle: 0.775, reef: 0.72, spooky: 0.44, rainbow: 0.72 };
 const PACK = [
   { along: 0, across: -1, boost: 2 },
   { along: 7, across: 3 },

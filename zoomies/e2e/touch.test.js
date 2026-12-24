@@ -4,6 +4,7 @@ import playwright, { devices } from 'playwright';
 import { BUTTON, hold, installGamepads } from './gamepad.js';
 import { GAME, HUB, startPreview } from './preview.js';
 import { tapSpeakers } from './speakers.js';
+import { LEVELS } from '../src/levels.js';
 import { ITEM_HELP } from '../src/messages.js';
 
 // CI also runs this file in WebKit, the engine of every iPad and iPhone browser.
@@ -90,7 +91,7 @@ async function pressUntil(page, index, button, done) {
 test('one tap starts a race, which plays by touch', async () => {
   const { page, errors, context } = await open();
   await screenIs(page, 'home');
-  assert.equal(await page.locator('button.track').count(), 5);
+  assert.equal(await page.locator('button.track').count(), LEVELS.length);
   await tap(page, 'button.suggested');
   await screenIs(page, 'race');
   await page.waitForFunction(() => parseInt(document.querySelector('.speed').textContent) > 40, null, { timeout: 30000 });
@@ -331,7 +332,7 @@ test('the game plays offline, without keeping old builds', { skip: engine !== 'c
     const urls = [...document.querySelectorAll('.track')].map((track) => getComputedStyle(track).backgroundImage.match(/url\("(.*)"\)/)[1]);
     return Promise.all(urls.map((url) => fetch(url).then((response) => response.ok)));
   });
-  assert.deepEqual(pictures, Array(5).fill(true));
+  assert.deepEqual(pictures, LEVELS.map(() => true));
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -440,6 +441,8 @@ test('an iPad player with a controller taps the footer to move on', async () => 
   await choose('Back');
   await screenIs(page, 'join');
   await choose('Pick a race');
+  await choose('3 laps');
+  await choose('4 laps');
   await choose('Race!');
   await screenIs(page, 'race');
   await pressUntil(page, 0, BUTTON.start, 'body[data-screen=pause]');

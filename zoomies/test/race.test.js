@@ -246,27 +246,45 @@ describe('power-ups', () => {
     return box;
   };
 
-  it('hands out an item from a box, which then takes time to come back', () => {
+  it('hands out an item from a box, which comes back in time for a racer two seconds behind', () => {
     const race = start([{ human: true }, { human: true }]);
     const [first, second] = race.racers;
-    onBox(race, first);
-    stepRace(race, {}, DT);
+    const reachBox = (racer) => {
+      onBox(race, racer);
+      stepRace(race, {}, DT);
+    };
+    reachBox(first);
     expect(race.events).toEqual([{ type: 'pickup', racer: first, item: first.item }]);
     expect(Object.keys(ITEMS)).toContain(first.item);
     const held = first.item;
     place(first, 300);
-    onBox(race, second);
-    stepRace(race, {}, DT);
+    steps(race, 0.9);
+    reachBox(second);
     expect(second.item).toBeNull();
-    steps(race, 3.5);
-    onBox(race, second);
-    stepRace(race, {}, DT);
-    expect(second.item).toBeNull();
-    steps(race, 0.5);
-    onBox(race, second);
-    stepRace(race, {}, DT);
+    steps(race, 1);
+    reachBox(second);
     expect(second.item).not.toBeNull();
     expect(first.item).toBe(held);
+  });
+
+  it('gives one item each time a racer drives through a box, however long they stay', () => {
+    const race = start([{ human: true }, { human: true }]);
+    const [parked, passing] = race.racers;
+    const stay = (racer, seconds) => {
+      onBox(race, racer);
+      steps(race, seconds);
+      const { item } = racer;
+      racer.item = null;
+      return item;
+    };
+    expect(stay(parked, 0.1)).not.toBeNull();
+    expect(stay(parked, 4)).toBeNull();
+    expect(stay(passing, 0.1)).not.toBeNull();
+    place(passing, 300);
+    expect(stay(parked, 4)).toBeNull();
+    place(parked, 300);
+    steps(race, 0.1);
+    expect(stay(parked, 0.1)).not.toBeNull();
   });
 
   it('leaves boxes alone while carrying an item', () => {
@@ -456,9 +474,10 @@ describe('power-ups', () => {
       let turbos = 0;
       for (let i = 0; i < 300; i++) {
         const racer = race.racers[0];
-        for (const box of race.boxes) box.respawn = 0;
         racer.item = null;
-        onBox(race, racer);
+        const box = onBox(race, racer);
+        box.respawn = 0;
+        box.served.clear();
         // Ranking runs after collection, so pin the place the roll will see.
         racer.place = placeOf;
         racer.dist = placeOf === 1 ? 1e6 : -1e6;

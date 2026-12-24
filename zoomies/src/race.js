@@ -8,7 +8,7 @@ const PICKUP_RADIUS = 2.8;
 const BOOST_TOP_SPEED = 1.5;
 const BOOST_THRUST = 2;
 const CATCH_UP = 0.1;
-const BOX_RESPAWN = 4;
+const BOX_RESPAWN = 1.5;
 const STRAGGLER_GRACE = 30;
 // A racer against the wall turns to face along the track at this rate, per second.
 const WALL_TURN = 3;
@@ -111,7 +111,8 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
     racers,
     pads: course.pads,
     ramps: course.ramps,
-    boxes: course.boxes.map((box) => ({ ...box, respawn: 0 })),
+    // A box serves a racer again once they have driven away from it.
+    boxes: course.boxes.map((box) => ({ ...box, respawn: 0, served: new Set() })),
     coins: course.coins.map((coin) => ({ ...coin, respawn: 0 })),
     // `away` counts down while a critter that was knocked flying is gone.
     critters: course.critters.map((critter) => ({ ...critter, home: critter.offset, height: 0, away: 0 })),
@@ -224,8 +225,10 @@ function collect(race, racer) {
     }
   }
   for (const box of race.boxes) {
-    if (box.respawn <= 0 && racer.item === null && near(racer, box, PICKUP_RADIUS)) {
+    if (!near(racer, box, PICKUP_RADIUS)) box.served.delete(racer);
+    else if (box.respawn <= 0 && racer.item === null && !box.served.has(racer)) {
       box.respawn = BOX_RESPAWN;
+      box.served.add(racer);
       racer.item = rollItem(race.rng, behindness(race, racer));
       racer.itemHeld = 0;
       tally(racer, 'pickups');

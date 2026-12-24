@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { CRITTERS, TUMBLEWEED_RADIUS } from './critters.js';
 import { createEffects } from './effects.js';
 import { GOO_TIME } from './items.js';
 import { trackFor } from './levels.js';
 import { BALL, BEE, COIN, GOO, copies, fused, mysteryBox } from './pieces.js';
-import { CRITTERS, TUMBLEWEED_RADIUS } from './props.js';
 import { COUNTDOWN, CRITTER_SWAY_RATE } from './race.js';
 import { HIGH_UP } from './sky.js';
 import { angleDiff, pointAt } from './track.js';
@@ -17,6 +17,7 @@ const FAR = 3200;
 const FULL_SCREEN = { x: 0, y: 0, w: 1, h: 1 };
 const GIANT_SIZE = 2.1;
 const TINY_SIZE = 0.5;
+const PROPELLER_IDLE = 9; // Radians per second.
 const BEES_PER_SWARM = 7;
 const MOST_SWARMS = 6;
 const SHAKE = { hit: 0.9, land: 0.35, bump: 0.45 };
@@ -93,6 +94,7 @@ export function createRaceView(race) {
   const vehicles = race.racers.map((racer) => {
     const vehicle = createVehicle(level.vehicle, racer.color, racer.id);
     vehicle.shadow.visible = !world.water;
+    vehicle.group.name = racer.name;
     actors.add(vehicle.group);
     return Object.assign(vehicle, { size: 1, squash: 0, heading: racer.heading, steer: 0, rolled: 0, flip: null });
   });
@@ -135,7 +137,7 @@ export function createRaceView(race) {
 
     vehicle.size = approach(vehicle.size, racer.giant > 0 ? GIANT_SIZE : racer.tiny > 0 ? TINY_SIZE : 1, 8, dt);
     vehicle.squash = approach(vehicle.squash, 0, 7, dt);
-    const { group, body, flame, shield, dizzy, shadow, wheels } = vehicle;
+    const { group, body, flame, shield, dizzy, shadow, wheels, propeller } = vehicle;
     group.position.set(racer.x, ground + racer.air + bob + jolt, racer.z);
     group.rotation.set(-Math.atan2(slope, reach * 2) + pitch, racer.heading, 0);
 
@@ -150,6 +152,7 @@ export function createRaceView(race) {
     vehicle.heading = racer.heading;
     vehicle.rolled += racer.speed * raced;
     for (const { mesh, radius, steers } of wheels) mesh.rotation.set(vehicle.rolled / radius, steers ? vehicle.steer : 0, 0);
+    if (propeller) propeller.rotation.z = race.time * PROPELLER_IDLE + vehicle.rolled;
 
     flame.visible = racer.boost > 0;
     flame.scale.setScalar(0.8 + 0.3 * Math.sin(time * 40));

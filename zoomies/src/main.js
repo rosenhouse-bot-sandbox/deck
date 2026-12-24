@@ -10,7 +10,7 @@ import { createRace } from './race.js';
 import { createSaved } from './saved.js';
 import { ENGINES, engineSound, hears, panFor, soundOf } from './sound.js';
 import { TOUCH, createTouchPad, firstMode, isIos } from './touch.js';
-import { createHud, showHome, showJoin, showPause, showResults, showSelect, showTouchControls, showTouchPause, showTouchResults } from './ui.js';
+import { TRACKS_PER_ROW, createHud, showHome, showJoin, showPause, showResults, showSelect, showTouchControls, showTouchPause, showTouchResults } from './ui.js';
 import { createBackdrop, createRaceView, createRenderer, setSharpness } from './view.js';
 
 const HUB_URL = '../';
@@ -77,17 +77,19 @@ function holdTaps() {
   };
 }
 
+function cycleLaps() {
+  laps = (laps % MAX_LAPS) + 1;
+  audio.play('menu');
+  saved.write({ levelIndex, laps });
+  return laps;
+}
+
 function enterHome() {
   leaveRace();
   holdTaps();
   showHome(root, LEVELS, levelIndex, laps, {
     onRace: startAt,
-    onLaps() {
-      laps = (laps % MAX_LAPS) + 1;
-      audio.play('menu');
-      saved.write({ levelIndex, laps });
-      return laps;
-    },
+    onLaps: cycleLaps,
     onHub: hub && (() => (location.href = HUB_URL)),
   });
 }
@@ -117,12 +119,13 @@ function enterJoin() {
 
 function enterSelect() {
   leaveRace();
-  const show = () => showSelect(root, LEVELS, levelIndex, laps, { onRace: enterRace, onBack: enterJoin });
+  const show = () => showSelect(root, LEVELS, levelIndex, laps, { onRace: enterRace, onBack: enterJoin, onLaps: () => cycleLaps() && show() });
   show();
   update = after(SELECT_HOLD, (input) => {
     if (dropMissing(slots, input) && !slots.some((slot) => slot.joined)) return enterJoin();
-    const turn = (anyPressed(input, 'right') ? 1 : 0) - (anyPressed(input, 'left') ? 1 : 0);
-    const more = (anyPressed(input, 'up') ? 1 : 0) - (anyPressed(input, 'down') ? 1 : 0);
+    const step = (forward, back) => (anyPressed(input, forward) ? 1 : 0) - (anyPressed(input, back) ? 1 : 0);
+    const turn = step('right', 'left') + step('down', 'up') * TRACKS_PER_ROW;
+    const more = step('rb', 'lb');
     if (anyPressed(input, 'a')) return enterRace();
     if (anyPressed(input, 'b')) return enterJoin();
     if (turn || more) {
