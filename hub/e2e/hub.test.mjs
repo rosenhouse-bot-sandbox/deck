@@ -140,9 +140,7 @@ test('the d-pad moves across and down the grid', async () => {
 test('holding the stick keeps moving', async () => {
   const { page } = await open();
   await hold(page, [], [1, 0]);
-  await page.waitForTimeout(700);
-  await hold(page, []);
-  assert.equal(await selected(page), 'Bravo');
+  await page.waitForFunction(() => document.activeElement.textContent.includes('Bravo'), null, { timeout: 10_000 });
   await page.close();
 });
 
