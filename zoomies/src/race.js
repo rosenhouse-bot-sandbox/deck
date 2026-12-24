@@ -8,7 +8,7 @@ const PICKUP_RADIUS = 2.8;
 const BOOST_TOP_SPEED = 1.5;
 const BOOST_THRUST = 2;
 const CATCH_UP = 0.1;
-const BOX_RESPAWN = 4;
+const BOX_RESPAWN = 1.5;
 const STRAGGLER_GRACE = 30;
 // A racer against the wall turns to face along the track at this rate, per second.
 const WALL_TURN = 3;

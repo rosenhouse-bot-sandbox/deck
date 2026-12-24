@@ -246,25 +246,23 @@ describe('power-ups', () => {
     return box;
   };
 
-  it('hands out an item from a box, which then takes time to come back', () => {
+  it('hands out an item from a box, which comes back in time for a racer two seconds behind', () => {
     const race = start([{ human: true }, { human: true }]);
     const [first, second] = race.racers;
-    onBox(race, first);
-    stepRace(race, {}, DT);
+    const reachBox = (racer) => {
+      onBox(race, racer);
+      stepRace(race, {}, DT);
+    };
+    reachBox(first);
     expect(race.events).toEqual([{ type: 'pickup', racer: first, item: first.item }]);
     expect(Object.keys(ITEMS)).toContain(first.item);
     const held = first.item;
     place(first, 300);
-    onBox(race, second);
-    stepRace(race, {}, DT);
+    steps(race, 0.9);
+    reachBox(second);
     expect(second.item).toBeNull();
-    steps(race, 3.5);
-    onBox(race, second);
-    stepRace(race, {}, DT);
-    expect(second.item).toBeNull();
-    steps(race, 0.5);
-    onBox(race, second);
-    stepRace(race, {}, DT);
+    steps(race, 1);
+    reachBox(second);
     expect(second.item).not.toBeNull();
     expect(first.item).toBe(held);
   });
