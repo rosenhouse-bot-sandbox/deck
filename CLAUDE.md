@@ -53,8 +53,8 @@ Before writing HTML, CSS or client-side JS, read the relevant guides in
 https://github.com/GoogleChrome/modern-web-guidance and follow them.
 
 Browser support: games run in current stable Chrome on a Steam Deck and in
-current Safari on an iPad. The hub only needs Chrome. Features the target
-browsers support need no fallbacks.
+current Safari on an iPad. The hub runs in both, and in Safari on an iPhone.
+Features the target browsers support need no fallbacks.
 
 
 ## Editing this file
