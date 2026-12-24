@@ -21,6 +21,14 @@ describe('updateLobby', () => {
     expect(joinedPads(slots)).toEqual([0, 1, 2, 3]);
   });
 
+  it('goes back to the games on B once nobody has joined', () => {
+    const slots = createSlots();
+    updateLobby(slots, pads({ 0: 'a' }));
+    expect(updateLobby(slots, pads({ 0: 'none', 1: 'b' }))).toBeNull();
+    expect(updateLobby(slots, pads({ 0: 'b', 1: 'none' }))).toBe('changed');
+    expect(updateLobby(slots, pads({ 0: 'b' }))).toBe('hub');
+  });
+
   it('lets a player leave with B, freeing the slot for the next pad', () => {
     const slots = createSlots();
     updateLobby(slots, pads({ 0: 'a', 1: 'a' }));

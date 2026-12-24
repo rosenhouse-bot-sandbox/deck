@@ -12,15 +12,19 @@ const primary = $('#primary');
 const change = $('#change');
 const leave = $('#leave');
 
-const ipad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-const deck = /Linux x86_64/.test(navigator.userAgent);
-const DEVICE = ipad ? 'iPad' : deck ? 'Steam Deck' : 'device';
+const { userAgent, maxTouchPoints } = navigator;
+// An iPad calls itself a Mac, so it is told apart by its touch screen.
+const iphone = /iPhone|iPod/.test(userAgent);
+const ios = iphone || /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+const deck = /Linux x86_64/.test(userAgent);
+const DEVICE = iphone ? 'iPhone' : ios ? 'iPad' : deck ? 'Steam Deck' : 'device';
+document.documentElement.classList.toggle('ios', ios);
 
 const SCREENS = {
   add: {
     message: `Add your copy once. It stays on this ${DEVICE}.`,
     primary: 'Choose zip file',
-    hint: ipad ? 'Do you play from a Home Screen icon? Choose the zip inside that app.'
+    hint: ios ? 'Do you play from a Home Screen icon? Choose the zip inside that app.'
       : deck ? 'Tap the button, or click it with the trackpad. No file window? Switch to Desktop Mode and add the game there, once.'
       : '',
   },
@@ -108,6 +112,9 @@ function ask(title, text, stay) {
   if (leave.open) return;
   leave.returnValue = '';
   leave.showModal();
+  // It is focused anew, so that only a controller player sees the ring.
+  document.activeElement.blur();
+  $('#stay').focus({ focusVisible: ringed() });
 }
 
 let unsaved = false;
@@ -139,7 +146,9 @@ const tap = (key) => {
   machine?.send(key, true);
   setTimeout(() => machine?.send(key, false), 60);
 };
-const keyboard = createKeyboard($('#keyboard'), tap);
+// A controller needs to see what A would press.
+const ringed = () => document.body.dataset.input === 'pad';
+const keyboard = createKeyboard($('#keyboard'), tap, ringed);
 
 // Each touching pointer and the key under it, so that a thumb can slide between arrows.
 const touching = new Map();
@@ -157,7 +166,8 @@ addEventListener('pointermove', (event) => touching.has(event.pointerId) && touc
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (event) => touch(event, false));
 $('#show-keyboard').addEventListener('click', () => keyboard.show());
 
-document.body.dataset.input = matchMedia('(pointer: coarse)').matches ? 'touch' : 'pad';
+// An iPad's trackpad does not make it a controller.
+document.body.dataset.input = ios || matchMedia('(pointer: coarse)').matches ? 'touch' : 'pad';
 addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'touch') document.body.dataset.input = 'touch';
 });
@@ -210,9 +220,18 @@ let menuSince;
 function poll(now) {
   const connected = [...navigator.getGamepads()].filter((pad) => pad?.connected);
   const pads = connected.map(withStick);
-  const pressed = presses(pads);
+  let pressed = presses(pads);
   const anyDown = pads.some((pad) => pad.buttons.some((b) => b.pressed));
-  if (anyDown) document.body.dataset.input = 'pad';
+  // A controller that takes over must first show what A would press.
+  if (anyDown && !ringed()) {
+    document.body.dataset.input = 'pad';
+    const chosen = leave.open ? $('#stay') : keyboard.open ? document.activeElement : null;
+    if (chosen) {
+      chosen.blur();
+      chosen.focus({ focusVisible: true });
+      pressed = pressed.filter((button) => button !== BUTTON.a);
+    }
+  }
 
   const next = leave.open ? 'dialog' : !machine ? 'menu' : keyboard.open ? 'keyboard' : 'game';
   if (next !== mode) latched = true;

@@ -51,6 +51,8 @@ jobs:
         run: |
           npm test
           npm run e2e
+          npx playwright install webkit
+          npm run e2e:webkit
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

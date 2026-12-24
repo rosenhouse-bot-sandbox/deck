@@ -9,7 +9,7 @@ import { createQuality } from './quality.js';
 import { createRace } from './race.js';
 import { createSaved } from './saved.js';
 import { ENGINES, engineSound, hears, panFor, soundOf } from './sound.js';
-import { TOUCH, createTouchPad, firstMode } from './touch.js';
+import { TOUCH, createTouchPad, firstMode, isIos } from './touch.js';
 import { createHud, showHome, showJoin, showPause, showResults, showSelect, showTouchControls, showTouchPause, showTouchResults } from './ui.js';
 import { createBackdrop, createRaceView, createRenderer, setSharpness } from './view.js';
 
@@ -31,8 +31,13 @@ const quality = createQuality();
 const audio = createAudio();
 const slots = createSlots();
 const touchPad = createTouchPad();
-// The hub is outside the installed app, so it has no way back there.
-const hub = !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+// The hub is outside an app installed from here, so that app has no way back there.
+// An app installed from the hub arrives from it.
+const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const hub = !installed || document.referrer === new URL(HUB_URL, location.href).href;
+const ios = isIos(navigator);
+// iPhones and iPads hide the names of controller buttons.
+document.documentElement.classList.toggle('ios', ios);
 
 // `body[data-input]` is `touch` for the one player of a touch screen, and `pad` for players with gamepads.
 const setMode = (mode) => (document.body.dataset.input = mode);
@@ -97,21 +102,23 @@ function enterJoin() {
   leaveRace();
   // The home screen may still be holding taps.
   root.inert = false;
-  showJoin(root, slots, { hub, touchScreen });
+  const show = () => showJoin(root, slots, { hub, touchScreen, ios, onStart: enterSelect, onHub: () => (location.href = HUB_URL) });
+  show();
   update = (input) => {
     const outcome = updateLobby(slots, input);
     if (outcome === 'hub' && hub) location.href = HUB_URL;
     if (outcome === 'start') return enterSelect();
     if (outcome === 'changed') {
       audio.play('menu');
-      showJoin(root, slots, { hub, touchScreen });
+      show();
     }
   };
 }
 
 function enterSelect() {
   leaveRace();
-  showSelect(root, LEVELS, levelIndex, laps);
+  const show = () => showSelect(root, LEVELS, levelIndex, laps, { onRace: enterRace, onBack: enterJoin });
+  show();
   update = after(SELECT_HOLD, (input) => {
     if (dropMissing(slots, input) && !slots.some((slot) => slot.joined)) return enterJoin();
     const turn = (anyPressed(input, 'right') ? 1 : 0) - (anyPressed(input, 'left') ? 1 : 0);
@@ -123,7 +130,7 @@ function enterSelect() {
       laps = Math.max(1, Math.min(MAX_LAPS, laps + more));
       audio.play('menu');
       backdrop = createBackdrop(LEVELS[levelIndex]);
-      showSelect(root, LEVELS, levelIndex, laps);
+      show();
     }
   });
 }
@@ -180,7 +187,7 @@ function resumeRace() {
 // Only the player who paused can resume or quit, so a brake press elsewhere does not end the race.
 function enterPause(pauser) {
   session.engines.mute();
-  showPause(root, pauser.name);
+  showPause(root, pauser.name, { onResume: resumeRace, onQuit: enterSelect });
   update = (input) => {
     const pad = input.get(pauser.pad);
     if (!pad || pad.pressed.a || pad.pressed.start) return resumeRace();
@@ -210,7 +217,7 @@ function enterTouchResults() {
 
 function enterResults() {
   session.engines.mute();
-  showResults(root, session.race);
+  showResults(root, session.race, { onNext: enterSelect });
   update = after(RESULTS_HOLD, (input) => {
     if (anyPressed(input, 'a')) enterSelect();
   });
@@ -247,7 +254,7 @@ function enterMode(mode) {
 addEventListener(
   'touchend',
   (event) => {
-    if (isTouch() || slots.some((slot) => slot.joined && connected.has(slot.pad))) return;
+    if (isTouch() || event.target.closest('button') || slots.some((slot) => slot.joined && connected.has(slot.pad))) return;
     // The click that follows would press what the home screen puts under the finger.
     event.preventDefault();
     enterMode('touch');
@@ -260,5 +267,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 navigator.serviceWorker?.register('./sw.js');
-enterMode(firstMode({ touchScreen, hover: matchMedia('(any-hover: hover)').matches }));
+enterMode(firstMode({ touchScreen, hover: matchMedia('(any-hover: hover)').matches, ios }));
 requestAnimationFrame(frame);

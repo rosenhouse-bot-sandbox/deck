@@ -221,6 +221,10 @@ test('the HUD shows items, coins, messages, paint and a map to each player', asy
       Object.assign(race.racers[0], state);
       hud.update(pads);
     };
+    window.goBackwards = () => {
+      const { x, z } = race.track.tan[race.racers[0].index];
+      setRacer({ speed: 10, slide: Math.atan2(x, z) + Math.PI });
+    };
     setRacer({ coins: 7, item: null });
     hud.tell([{ racer: race.racers[0], text }]);
   }, MESSAGE);
@@ -240,11 +244,16 @@ test('the HUD shows items, coins, messages, paint and a map to each player', asy
   const icons = new Set();
   for (const item of items) {
     await page.evaluate((item) => setRacer({ item }), item);
-    assert.match(await mine.locator('.item').textContent(), new RegExp(`^${item} \\(X\\)$`, 'i'));
+    assert.match(await mine.locator('.item-name').textContent(), new RegExp(`^${item}$`, 'i'));
+    assert.equal(await mine.locator('.item kbd').textContent(), 'X');
     icons.add(await mine.locator('.item .icon').evaluate((icon) => getComputedStyle(icon).maskImage));
   }
   assert.ok([...icons].every((icon) => icon.includes('svg')), 'every item has an icon');
   assert.equal(icons.size, items.length);
+  assert.equal(await mine.locator('.item kbd').evaluate((kbd) => getComputedStyle(kbd).color), 'rgb(255, 255, 255)');
+  await page.evaluate(() => goBackwards());
+  assert.equal(await mine.locator('.notice').textContent(), 'Turn around! Y');
+  assert.equal(await theirs.locator('.notice').textContent(), '');
 
   const opacity = (selector) => mine.locator(selector).evaluate((node) => Number(getComputedStyle(node).opacity));
   assert.equal(await opacity('.paint'), 0);
@@ -399,15 +408,68 @@ test('only what to press next is green', async () => {
     );
   });
   assert.deepEqual(greens, {
-    join: ['☰ Start: pick a race'],
-    select: ['A: race!'],
-    pause: ['A: keep racing'],
-    results: ['A: next race'],
+    join: ['☰ Pick a race'],
+    select: ['A Race!'],
+    pause: ['A Keep racing'],
+    results: ['A Next race'],
     home: ['RACE!'],
     touchPause: ['Keep racing'],
     touchResults: ['NEXT'],
   });
   assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('controller buttons wear the colours of an Xbox pad', async () => {
+  const { page, errors } = await openStage(browser, PAD_SCREEN);
+  const colours = await page.evaluate(() => {
+    const ui = document.querySelector('#ui');
+    const seen = {};
+    for (const show of [() => game.showJoin(ui, [{ joined: true, color: 0 }, { joined: false, color: 0 }], { hub: true }), () => game.showSelect(ui, game.LEVELS, 0, 3)]) {
+      show();
+      for (const kbd of ui.querySelectorAll('kbd')) seen[kbd.dataset.key] = getComputedStyle(kbd).backgroundColor;
+    }
+    return seen;
+  });
+  assert.equal(colours.A, 'rgb(63, 179, 79)');
+  assert.equal(colours.B, 'rgb(217, 67, 78)');
+  assert.equal(colours.X, 'rgb(47, 127, 217)');
+  assert.equal(colours.Y, 'rgb(201, 148, 18)');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('each footer choice can be clicked', async () => {
+  const { page, errors } = await openStage(browser, PAD_SCREEN);
+  await page.evaluate(() => {
+    const ui = document.querySelector('#ui');
+    window.chosen = [];
+    const choose = (name) => () => chosen.push(name);
+    const { race } = setStage('circuit');
+    window.screens = {
+      join: () => game.showJoin(ui, [{ joined: true, color: 0 }], { hub: true, onStart: choose('start'), onHub: choose('hub') }),
+      select: () => game.showSelect(ui, game.LEVELS, 0, 3, { onRace: choose('race'), onBack: choose('back') }),
+      pause: () => game.showPause(ui, 'P1', { onResume: choose('resume'), onQuit: choose('quit') }),
+      results: () => game.showResults(ui, race, { onNext: choose('next') }),
+    };
+  });
+  for (const name of ['join', 'select', 'pause', 'results']) {
+    await page.evaluate((name) => screens[name](), name);
+    for (const button of await page.locator('.footer button').all()) await button.click();
+  }
+  assert.deepEqual(await page.evaluate(() => chosen), ['start', 'hub', 'race', 'back', 'resume', 'quit', 'next']);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('results stay readable on a phone', async () => {
+  const { page } = await openStage(browser, { width: 375, height: 553 });
+  const size = await page.evaluate(() => {
+    const ui = document.querySelector('#ui');
+    game.showResults(ui, setStage('circuit').race, {});
+    return parseFloat(getComputedStyle(ui.querySelector('.places')).fontSize);
+  });
+  assert.ok(size >= 14, `the results are in ${size}px`);
   await page.close();
 });
 

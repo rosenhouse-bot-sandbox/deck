@@ -7,6 +7,11 @@
   --accent: #5fd0ff;
   --go: #3fb34f;
   --go-text: #06210c;
+  /* These match an Xbox controller, in every game. */
+  --pad-a: #3fb34f;
+  --pad-b: #d9434e;
+  --pad-x: #2f7fd9;
+  --pad-y: #c99412;
   --radius: 14px;
 }
 
@@ -81,7 +86,17 @@ kbd {
   background: var(--line);
   color: var(--text);
   font: 700 0.9em/1.6 system-ui, sans-serif;
+  text-align: center;
+
+  &.a { background: var(--pad-a); }
+  &.b { background: var(--pad-b); }
+  &.x { background: var(--pad-x); }
+  &.y { background: var(--pad-y); }
 }
+
+/* iPhones and iPads are played by touch, so controller hints would only confuse. */
+.ios .prompts,
+.ios #legend { display: none; }
 
 #player { display: flex; flex-direction: column; height: 100%; }
 
@@ -101,8 +116,9 @@ canvas {
 
 #keyboard {
   display: grid;
+  align-content: center;
   gap: 6px;
-  padding: 8px;
+  padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   background: var(--card);
 
   & div { display: flex; justify-content: center; gap: 6px; }
@@ -111,7 +127,9 @@ canvas {
 
 /* Touch controls sit beside the picture, not on it. */
 body[data-input='pad'] #touch { display: none; }
-body[data-input='touch'] .screen { margin-inline: 11rem; }
+body[data-input='touch'] .screen {
+  margin-inline: calc(11rem + env(safe-area-inset-left)) calc(11rem + env(safe-area-inset-right));
+}
 
 /* Fits the margin beside a 4:3 picture on a 16:10 screen. */
 #legend {
@@ -143,11 +161,41 @@ body[data-input='touch'] #legend { display: none; }
   }
 }
 
-/* The keyboard takes the whole width, and has its own Enter and Close. */
+/* The keyboard replaces the other controls, as it has its own Enter and Close. */
 body #player:has(#keyboard:not([hidden])) {
   & .screen { margin: 0; }
   & #touch,
   & #legend { display: none; }
+}
+
+/* Upright, the picture and the menu start below the Games button. */
+@media (orientation: portrait) {
+  #menu { padding-block-start: 4.5rem; }
+
+  #player .screen,
+  body #player:has(#keyboard:not([hidden])) .screen { margin-block-start: 4.5rem; }
+}
+
+/* A sideways phone has no room under the picture, so the keyboard goes beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body #player:has(#keyboard:not([hidden])) {
+    flex-direction: row;
+
+    & .screen { margin: 4rem 0 0 env(safe-area-inset-left); }
+    & #keyboard { flex: 1.5; padding-left: 8px; }
+    & #keyboard div { gap: 4px; }
+    & #keyboard button { min-width: 0; }
+  }
+
+  #menu {
+    gap: 0.4rem;
+    padding-block: 0.6rem;
+
+    & img { width: auto; height: 3.5rem; }
+    & h1 { font-size: 1.6rem; }
+  }
+
+  #menu #primary { min-height: 3rem; font-size: 1.3rem; }
 }
 
 #touch {
@@ -183,6 +231,8 @@ body #player:has(#keyboard:not([hidden])) {
 }
 
 dialog {
+  box-sizing: border-box;
+  max-inline-size: min(36rem, 100% - 2rem);
   border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
@@ -190,5 +240,5 @@ dialog {
   text-align: center;
 
   &::backdrop { background: rgb(0 0 0 / 0.7); }
-  & button { margin-inline: 0.4rem; }
+  & button { margin: 0.25rem 0.4rem; }
 }

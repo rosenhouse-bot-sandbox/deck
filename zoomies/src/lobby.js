@@ -25,7 +25,8 @@ export function updateLobby(slots, pads) {
   for (const [index, pad] of pads) {
     const slot = slots.find((s) => s.joined && s.pad === index);
     const free = slots.find((s) => !s.joined);
-    if (pad.pressed.y) return 'hub';
+    // B goes back, so with nobody joined it leaves the game.
+    if (pad.pressed.y || (pad.pressed.b && !slots.some((s) => s.joined))) return 'hub';
     if (slot && pad.pressed.start) return 'start';
     if (slot && pad.pressed.b) change(slot, { joined: false });
     else if (slot && pad.pressed.x) change(slot, { assist: !slot.assist });

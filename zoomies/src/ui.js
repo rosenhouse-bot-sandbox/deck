@@ -17,6 +17,7 @@ const ITEM_LABELS = {
   bees: 'BEES',
   zap: 'ZAP',
 };
+const TURN = 'Turn around!';
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 const percent = (fraction) => `${fraction * 100}%`;
 const lively = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -47,6 +48,23 @@ function button(parent, className, text, onPress) {
   return node;
 }
 
+// Draws a controller button in its colour.
+function key(name) {
+  const node = document.createElement('kbd');
+  node.dataset.key = name;
+  node.textContent = name;
+  return node;
+}
+
+// Fills `node` with words and controller buttons.
+function say(node, ...parts) {
+  node.replaceChildren(...parts);
+  return node;
+}
+
+// A choice in the footer can be tapped as well as pressed on a controller.
+const choice = (footer, className, onPress, ...parts) => say(button(footer, className, '', onPress), ...parts);
+
 function screen(root, name) {
   root.replaceChildren();
   document.body.dataset.screen = name;
@@ -60,7 +78,7 @@ function trackPicture(node, level) {
   return node;
 }
 
-export function showJoin(root, slots, { hub, touchScreen }) {
+export function showJoin(root, slots, { hub, touchScreen, ios, onStart, onHub }) {
   const page = screen(root, 'join');
   element(page, 'title', 'ZOOMIES');
   const row = element(page, 'slots');
@@ -68,23 +86,27 @@ export function showJoin(root, slots, { hub, touchScreen }) {
     const card = element(row, `slot ${slot.joined ? 'joined' : ''}`);
     card.style.setProperty('--player', css(slot.color));
     element(card, 'name', `P${i + 1}`);
-    element(card, 'hint', slot.joined ? 'Ready!' : 'Press A to join');
-    if (slot.joined) element(card, 'help', `Steering help: ${slot.assist ? 'ON' : 'OFF'} (X)`);
+    const invite = ios ? ['Join with your controller'] : ['Press ', key('A'), ' to join'];
+    say(element(card, 'hint'), ...(slot.joined ? ['Ready!'] : invite));
+    if (slot.joined) say(element(card, 'help'), `Steering help: ${slot.assist ? 'ON' : 'OFF'} `, key('X'));
   });
   const footer = element(page, 'footer');
-  if (slots.some((s) => s.joined)) {
-    element(footer, 'primary', '☰ Start: pick a race', 'span');
-    element(footer, '', 'B: leave', 'span');
+  const joined = slots.some((s) => s.joined);
+  if (joined) {
+    choice(footer, 'primary', onStart, key('☰'), ' Pick a race');
+    // Each player leaves with their own controller.
+    if (!ios) say(element(footer, '', '', 'span'), key('B'), ' Leave');
   } else if (touchScreen) element(footer, '', 'Or touch the screen to play', 'span');
-  if (hub) element(footer, '', 'Y: back to hub', 'span');
+  // While someone has joined, B leaves their slot, so Y leads back.
+  if (hub) choice(footer, '', onHub, key(joined ? 'Y' : 'B'), ' Games');
 }
 
-export function showSelect(root, levels, index, laps) {
+export function showSelect(root, levels, index, laps, { onRace, onBack } = {}) {
   const page = screen(root, 'select');
   const row = element(page, 'tracks');
   for (const level of levels) trackPicture(element(row, level === levels[index] ? 'suggested' : ''), level);
   element(page, 'blurb', levels[index].blurb);
-  element(page, 'laps', `▲ ${laps} ${laps === 1 ? 'lap' : 'laps'} ▼`);
+  say(element(page, 'laps'), key('▲'), ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, key('▼'));
   const guide = element(page, 'guide');
   for (const [item, name] of Object.entries(ITEM_LABELS)) {
     const card = element(guide, 'guide-item');
@@ -93,19 +115,27 @@ export function showSelect(root, levels, index, laps) {
     element(card, 'guide-name', name);
     element(card, 'guide-help', ITEM_HELP[item]);
   }
-  element(page, 'controls', 'RT or A: go   LT or B: brake   X: power-up or horn   Y: back on track   ☰: pause');
+  say(
+    element(page, 'controls'),
+    key('RT'), key('A'), ' go   ',
+    key('LT'), key('B'), ' brake   ',
+    key('X'), ' power-up or horn   ',
+    key('Y'), ' back on track   ',
+    key('☰'), ' pause',
+  );
   const footer = element(page, 'footer');
-  element(footer, 'primary', 'A: race!', 'span');
-  element(footer, '', 'B: back', 'span');
+  choice(footer, 'primary', onRace, key('A'), ' Race!');
+  choice(footer, '', onBack, key('B'), ' Back');
 }
 
 // Shows the first screen for a touch player. A tap on any track starts a race there. `onLaps` returns the new number of laps.
 export function showHome(root, levels, index, laps, { onRace, onLaps, onHub }) {
   const page = screen(root, 'home');
   const bar = element(page, 'bar');
+  // It sits at the top left, as in every game.
+  if (onHub) button(bar, 'hub', '‹ Games', onHub);
   element(bar, 'title', 'ZOOMIES');
   const lapsButton = button(bar, 'laps', `Laps: ${laps}`, () => (lapsButton.textContent = `Laps: ${onLaps()}`));
-  if (onHub) button(bar, 'hub', 'More games', onHub);
   const grid = element(page, 'tracks');
   const suggested = trackPicture(button(grid, 'suggested', '', () => onRace(index)), levels[index]);
   element(suggested, 'primary go', 'RACE!', 'span');
@@ -114,12 +144,12 @@ export function showHome(root, levels, index, laps, { onRace, onLaps, onHub }) {
   });
 }
 
-export function showPause(root, pauser) {
+export function showPause(root, pauser, { onResume, onQuit } = {}) {
   const page = screen(root, 'pause');
   element(page, 'title', `${pauser} paused`);
   const footer = element(page, 'footer');
-  element(footer, 'primary', 'A: keep racing', 'span');
-  element(footer, '', 'B: quit race', 'span');
+  choice(footer, 'primary', onResume, key('A'), ' Keep racing');
+  choice(footer, '', onQuit, key('B'), ' Quit race');
 }
 
 export function showTouchPause(root, { onResume, onQuit }) {
@@ -146,8 +176,8 @@ function resultsPage(root, race) {
   return page;
 }
 
-export function showResults(root, race) {
-  element(element(resultsPage(root, race), 'footer'), 'primary', 'A: next race', 'span');
+export function showResults(root, race, { onNext } = {}) {
+  choice(element(resultsPage(root, race), 'footer'), 'primary', onNext, key('A'), ' Next race');
 }
 
 export function showTouchResults(root, race, next, { onNext, onAgain, onHome }) {
@@ -243,6 +273,7 @@ export function createHud(root, race, rects) {
       };
       element(parts.item, 'icon');
       parts.itemName = element(parts.item, 'item-name');
+      parts.item.append(key('X'));
       return parts;
     });
 
@@ -251,7 +282,7 @@ export function createHud(root, race, rects) {
     const along = Math.atan2(tan[racer.index].x, tan[racer.index].z);
     if (racer.finished) return `Finished ${ordinal(racer.place)}!`;
     if (!pads.has(racer.pad)) return 'Controller lost';
-    if (racer.speed > 5 && Math.abs(angleDiff(racer.slide, along)) > 2) return 'Turn around! (Y)';
+    if (racer.speed > 5 && Math.abs(angleDiff(racer.slide, along)) > 2) return TURN;
     return '';
   };
 
@@ -271,9 +302,13 @@ export function createHud(root, race, rects) {
         write(lap, `Lap ${lapOf(race, racer)}/${race.laps}`);
         write(speed, `${Math.round(Math.abs(racer.speed) * 3.6)} km/h`);
         if (write(coins, `${racer.coins}/${COINS_PER_BOOST}`)) pop(coins);
-        if (write(itemName, racer.item ? `${ITEM_LABELS[racer.item]} (X)` : '')) pop(item);
+        if (write(itemName, ITEM_LABELS[racer.item] ?? '')) pop(item);
         item.dataset.item = racer.item ?? '';
-        write(notice, noticeFor(racer, pads));
+        const news = noticeFor(racer, pads);
+        if (notice.dataset.news !== news) {
+          notice.dataset.news = news;
+          say(notice, news, ...(news === TURN ? [' ', key('Y')] : []));
+        }
         panel.toggleAttribute('data-boost', racer.boost > 0);
         panel.toggleAttribute('data-splat', racer.splat > 0);
         moveDots();

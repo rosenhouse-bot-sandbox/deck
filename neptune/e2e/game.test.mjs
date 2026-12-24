@@ -13,6 +13,9 @@ const B = 1;
 const Y = 3;
 const MENU = 9;
 const RIGHT = 15;
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/18.6 Mobile/15E148 Safari/604.1';
+// An iPad calls itself a Mac, and only its touch points give it away.
+const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.6 Safari/605.1.15';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.json': 'application/json' };
 const GAME_ZIP = zip({ 'game/ON.EXE': fakeGame(), 'game/NEP000.DAT': '\x01', 'game/NEP001.DAT': '1', 'game/NEP002.DAT': '2' }, { deflate: true });
 
@@ -46,9 +49,18 @@ after(async () => {
   server?.close();
 });
 
-beforeEach(async () => {
-  context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+beforeEach(() => visit());
+
+// Replaces the page with one on another device.
+async function visitAs(options, touchPoints) {
+  await context.close();
+  await visit(options, touchPoints);
+}
+
+async function visit(options, touchPoints) {
+  context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, ...options });
   page = await context.newPage();
+  if (touchPoints) await page.addInitScript((n) => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => n }), touchPoints);
   page.setDefaultTimeout(10_000);
   errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -98,7 +110,7 @@ beforeEach(async () => {
     };
   });
   await open();
-});
+}
 
 afterEach(async () => {
   await context.close();
@@ -452,4 +464,141 @@ test('keeps the touch controls off the picture, however the tablet is held', asy
     assert.deepEqual(covered, []);
     assert.ok(width > viewport.width * 0.65, `the picture is only ${width} wide`);
   }
+});
+
+const playGame = async () => {
+  await choose(GAME_ZIP);
+  await button('Play').click();
+  await painted();
+};
+const box = (selector) => page.locator(selector).boundingBox();
+const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test('iPhones and iPads show no controller prompts, even with a controller', async () => {
+  for (const [userAgent, touchPoints] of [[IPHONE], [IPAD, 5]]) {
+    await visitAs({ userAgent }, touchPoints);
+    await press(RIGHT);
+    assert.equal(await page.locator('.prompts').isVisible(), false);
+    await playGame();
+    await press(RIGHT);
+    assert.equal(await page.locator('#legend').isVisible(), false);
+  }
+});
+
+test('an iPad with a trackpad starts with touch controls', async () => {
+  await visitAs({ userAgent: IPAD, hasTouch: false }, 5);
+  await playGame();
+  assert.equal(await button('Fire').isVisible(), true);
+});
+
+test('names an iPhone or an iPad, and tells it about the Home Screen', async () => {
+  for (const [userAgent, touchPoints, name] of [[IPHONE, 5, 'iPhone'], [IPAD, 5, 'iPad']]) {
+    await visitAs({ userAgent }, touchPoints);
+    await page.getByText(`It stays on this ${name}.`).waitFor();
+    await page.getByText('Home Screen').waitFor();
+  }
+});
+
+const ringed = () => page.evaluate(() => document.activeElement.matches(':focus-visible'));
+
+test('rings the chosen button for a controller and not for a finger', async () => {
+  await visitAs({ userAgent: IPHONE });
+  await playGame();
+  await page.locator('canvas').tap();
+  await button('Keys').tap();
+  assert.equal(await ringed(), false);
+  await button('Close').tap();
+  await button('‹ Games').tap();
+  assert.equal(await ringed(), false);
+  await button('Keep playing').tap();
+  await visitAs();
+  await playGame();
+  await hold([MENU], 1300);
+  await hold([]);
+  assert.equal(await page.locator('#stay').evaluate((stay) => stay.matches(':focus-visible')), true);
+});
+
+test('keeps the picture in sight above or beside the keyboard on a phone', async () => {
+  await visitAs({ userAgent: IPHONE });
+  await playGame();
+  await page.locator('canvas').tap();
+  await button('Keys').tap();
+  for (const viewport of [{ width: 750, height: 340 }, { width: 390, height: 664 }]) {
+    await page.setViewportSize(viewport);
+    const picture = await box('canvas');
+    const where = `${viewport.width}x${viewport.height}`;
+    assert.ok(picture.height >= 200, `${where}: the picture is only ${picture.height} tall`);
+    assert.equal(overlap(picture, await box('#keyboard')), false, `${where}: the keyboard covers the picture`);
+    assert.equal(overlap(picture, await box('#back')), false, `${where}: the Games button covers the picture`);
+    assert.equal(await button('Close').isVisible(), true);
+  }
+});
+
+test('fits the menu on a sideways phone', async () => {
+  await visitAs({ userAgent: IPHONE, viewport: { width: 750, height: 340 } });
+  await choose(GAME_ZIP);
+  for (const name of ['Play', 'Change game file']) {
+    const { y, height } = await button(name).boundingBox();
+    assert.ok(y + height <= 340, `${name} is below the screen`);
+  }
+});
+
+// Only Chromium lets a test give the screen a notch.
+const notch = async (insets) => {
+  const phone = await page.context().newCDPSession(page);
+  await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0, ...insets } });
+};
+
+test('keeps the picture and the controls clear of a notch on a sideways phone', { skip: BROWSER !== chromium }, async () => {
+  await visitAs({ userAgent: IPHONE, viewport: { width: 750, height: 340 } });
+  await playGame();
+  await page.locator('canvas').tap();
+  await notch({ left: 47, right: 47, bottom: 21 });
+  for (const name of ['Right', 'Keys']) assert.equal(overlap(await box('canvas'), await button(name).boundingBox()), false, name);
+  await button('Keys').tap();
+  assert.ok((await box('canvas')).x >= 47, 'the picture is under the notch');
+  const last = await button('Close').boundingBox();
+  assert.ok(last.x + last.width <= 750 - 47 && last.y + last.height <= 340 - 21, 'a key is outside the safe area');
+  assert.ok((await button('Q').boundingBox()).width >= 32, 'the keys are too narrow');
+});
+
+test('leaves a margin around the leave dialog on a narrow phone', async () => {
+  await visitAs({ userAgent: IPHONE, viewport: { width: 320, height: 568 } });
+  await playGame();
+  await button('‹ Games').tap();
+  const dialog = await box('#leave');
+  assert.ok(dialog.x >= 8 && dialog.x + dialog.width <= 312, `the dialog is ${dialog.width} wide`);
+  const [stay, go] = await Promise.all(['#stay', '#leave button:not(#stay)'].map(box));
+  assert.ok(go.y - (stay.y + stay.height) >= 6, 'the stacked buttons touch');
+});
+
+test('starts the menu below the Games button on a narrow upright phone', async () => {
+  await visitAs({ userAgent: IPHONE, viewport: { width: 375, height: 548 } });
+  await choose(GAME_ZIP);
+  assert.equal(overlap(await box('#menu img'), await box('#back')), false);
+});
+
+test('rings the key for a controller that takes over, before pressing it', async () => {
+  await playGame();
+  await page.locator('canvas').tap();
+  await button('Keys').tap();
+  const typed = () => page.evaluate(() => window.asked.filter(([, down]) => down !== undefined).length);
+  await press(A);
+  assert.equal(await ringed(), true);
+  assert.equal(await typed(), 0);
+  await press(A);
+  await page.waitForTimeout(100);
+  assert.equal(await typed(), 2);
+});
+
+test('draws the controller buttons in their colours, centred', async () => {
+  await playGame();
+  await press(RIGHT);
+  const badge = (name) => page.locator('#legend kbd', { hasText: name }).evaluate((kbd) => {
+    const { backgroundColor, textAlign } = getComputedStyle(kbd);
+    return [backgroundColor, textAlign].join(' ');
+  });
+  assert.equal(await badge('A'), 'rgb(63, 179, 79) center');
+  assert.equal(await badge('X'), 'rgb(47, 127, 217) center');
+  assert.equal(await badge('Y'), 'rgb(201, 148, 18) center');
 });

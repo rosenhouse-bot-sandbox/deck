@@ -330,10 +330,14 @@ test('the installed game has no way back to the hub', async () => {
   await screenIs(page, 'home');
   assert.equal(await page.locator('.hub').count(), 0);
   await pressUntil(page, 0, BUTTON.b, 'body[data-screen=join]');
-  assert.doesNotMatch(await page.locator('.footer').textContent(), /hub/);
+  assert.doesNotMatch(await page.locator('.footer').textContent(), /Games/);
   await hold(page, 0, [BUTTON.y]);
   await page.waitForTimeout(1000);
   assert.equal(page.url(), GAME);
+  // Arriving from a page that is not the hub changes nothing.
+  await page.goto(GAME, { referer: `${HUB}elsewhere/` });
+  await screenIs(page, 'home');
+  assert.equal(await page.locator('.hub').count(), 0);
   await context.close();
 });
 
@@ -346,6 +350,56 @@ test('a mouse click does not switch to touch', async () => {
   await context.close();
 });
 
+test('the way back to Games is at the top left, and stays when the app is installed from there', async () => {
+  const installed = () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = (query) => (query.includes('display-mode') ? { matches: true } : matchMedia(query));
+  };
+  const context = await browser.newContext(IPAD);
+  const page = await context.newPage();
+  await page.addInitScript(installed);
+  await page.goto(GAME, { referer: HUB });
+  await screenIs(page, 'home');
+  const games = page.getByRole('button', { name: '‹ Games' });
+  const { x } = await games.boundingBox();
+  assert.ok(x < (await page.locator('.title').boundingBox()).x);
+  await context.close();
+});
+
+// An iPad calls itself a Mac, and only its touch points give it away.
+const AS_IPAD = { ...IPAD, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.6 Safari/605.1.15' };
+const touchPoints = () => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
+const trackpad = () => {
+  const matchMedia = window.matchMedia;
+  window.matchMedia = (query) => (query.startsWith('(any-') ? { matches: true } : matchMedia(query));
+};
+
+test('an iPad with a trackpad starts on the home screen', async () => {
+  const { page, context } = await open(AS_IPAD, `(${trackpad})(); (${touchPoints})();`);
+  await inputIs(page, 'touch');
+  await screenIs(page, 'home');
+  await context.close();
+});
+
+test('iPhones and iPads show no controller buttons, even with a controller', async () => {
+  const { page, errors, context } = await open(AS_IPAD, touchPoints);
+  const shown = () => page.locator('#ui kbd').filter({ visible: true }).count();
+  await pressUntil(page, 0, BUTTON.a, '.slot.joined');
+  assert.equal(await shown(), 0);
+  assert.equal((await page.locator('.slot.joined .help').innerText()).trim(), 'Steering help: OFF');
+  await hold(page, 0, [BUTTON.start]);
+  await screenIs(page, 'select');
+  await hold(page, 0, []);
+  assert.equal(await shown(), 0);
+  assert.equal(await page.locator('.controls').isVisible(), false);
+  await pressUntil(page, 0, BUTTON.a, 'body[data-screen=race]');
+  await hold(page, 0, [BUTTON.start]);
+  await screenIs(page, 'pause');
+  assert.equal(await shown(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 // The home screen holds taps for a moment, and the join screen must not inherit that.
 test('the join screen takes taps even when it follows the home screen at once', async () => {
   const { page, context } = await open();
@@ -355,5 +409,39 @@ test('the join screen takes taps even when it follows the home screen at once', 
   await hold(page, 0, [BUTTON.y]);
   await screenIs(page, 'join');
   assert.equal(await page.locator('#ui').evaluate((ui) => ui.inert), false);
+  await context.close();
+});
+
+test('an iPad player with a controller taps the footer to move on', async () => {
+  const { page, errors, context } = await open(AS_IPAD, touchPoints);
+  await pressUntil(page, 0, BUTTON.y, 'body[data-screen=join]');
+  assert.equal((await page.locator('.slot .hint').first().innerText()).trim(), 'Join with your controller');
+  await pressUntil(page, 0, BUTTON.a, '.slot.joined');
+  assert.deepEqual(await page.getByRole('button').allInnerTexts().then((texts) => texts.map((text) => text.trim())), ['Pick a race', 'Games']);
+  assert.equal(await page.getByText('Leave').isVisible(), false);
+  const choose = (name) => page.getByRole('button', { name, exact: true }).tap({ timeout: 5000 });
+  await choose('Pick a race');
+  await screenIs(page, 'select');
+  await choose('Back');
+  await screenIs(page, 'join');
+  await choose('Pick a race');
+  await choose('Race!');
+  await screenIs(page, 'race');
+  await pressUntil(page, 0, BUTTON.start, 'body[data-screen=pause]');
+  await choose('Keep racing');
+  await screenIs(page, 'race');
+  await pressUntil(page, 0, BUTTON.start, 'body[data-screen=pause]');
+  await choose('Quit race');
+  await screenIs(page, 'select');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Games can be tapped before anyone joins', async () => {
+  const { page, context } = await open(AS_IPAD, touchPoints);
+  await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
+  await pressUntil(page, 0, BUTTON.y, 'body[data-screen=join]');
+  await page.getByRole('button', { name: 'Games' }).tap({ timeout: 5000 });
+  await page.waitForURL(HUB, { timeout: 5000 });
   await context.close();
 });
