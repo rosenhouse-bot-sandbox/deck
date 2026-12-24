@@ -4,6 +4,9 @@
 // - `ridges` are the hills on the horizon, nearest first.
 // - `scenery` counts the props spread over the level, and `details` the small things near the road.
 // - `weather` is what drifts past the camera.
+// - `space` adds stars, planets and glowing clouds. `moon` adds stars and a moon of that colour.
+// - `caustics` makes light ripple over the ground.
+// - `road.bars` colours bars across the road, and `road.stripes` colours it lengthwise, from one side to the other.
 // - `middle` is the radius around the origin, in metres, that scenery leaves to a landmark.
 // - `light` scales the light, which is 1 by day.
 // - `bounce` is the light from below. On the ground it takes the ground's colour.
@@ -111,8 +114,8 @@ export const THEMES = {
       { color: 0xc9a4f0, height: 66 },
     ],
     middle: 72,
-    scenery: { lollipop: 75, mintLollipop: 70, candyCane: 110, gumdrops: 100, iceCream: 36, donut: 44, giantCupcake: 18, gingerbreadHouse: 12, cottonCandy: 120 },
-    details: { sprinkles: 420, mints: 120 },
+    scenery: { lollipop: 65, mintLollipop: 60, candyCane: 90, gumdrops: 85, iceCream: 36, donut: 44, giantCupcake: 18, gingerbreadHouse: 12, cottonCandy: 120 },
+    details: { sprinkles: 300, mints: 120 },
     weather: { color: 0xffffff, size: 0.2, count: 260, wind: [1.5, -1.2, 0.8] },
     stand: [0xff5fa2, 0xffffff],
   },
@@ -130,8 +133,8 @@ export const THEMES = {
       { color: 0x7fb59a, height: 84 },
     ],
     middle: 88,
-    scenery: { jungleTree: 260, palmTree: 170, giantFern: 240, mossyRock: 60, dinoNest: 22, bones: 9 },
-    details: { fern: 420, flowers: 160 },
+    scenery: { jungleTree: 220, palmTree: 130, giantFern: 180, mossyRock: 60, dinoNest: 22, bones: 9 },
+    details: { fern: 340, flowers: 160 },
     weather: { color: 0xfff2a8, size: 0.16, count: 240, wind: [1.2, 0.3, 0.8] },
     stand: [0x6b4526, 0xb5e04c],
   },
@@ -149,7 +152,7 @@ export const THEMES = {
       { color: 0x2f95b8, height: 110 },
     ],
     caustics: true,
-    scenery: { kelp: 240, tubeCoral: 110, fanCoral: 90, brainCoral: 70, seaRock: 60, clam: 40, treasure: 16, shipwreck: 5 },
+    scenery: { kelp: 220, tubeCoral: 90, fanCoral: 80, brainCoral: 60, seaRock: 60, clam: 40, treasure: 16, shipwreck: 5 },
     details: { seagrass: 420, coral: 130, starfish: 120 },
     weather: { color: 0xd9fbff, size: 0.3, count: 340, wind: [0.4, 3, 0.2] },
     stand: [0xff7a1a, 0xfff2c0],
@@ -170,8 +173,8 @@ export const THEMES = {
       { color: 0x4d357a, height: 84 },
     ],
     middle: 60,
-    scenery: { deadTree: 170, tombstone: 170, jackOLantern: 120, lampPost: 70, crypt: 14, darkPine: 150 },
-    details: { dryGrass: 260, glowMushrooms: 200 },
+    scenery: { deadTree: 140, tombstone: 170, jackOLantern: 120, lampPost: 70, crypt: 14, darkPine: 150 },
+    details: { dryGrass: 260, glowMushrooms: 150 },
     weather: { color: 0xc6ff7a, size: 0.2, count: 260, wind: [0.5, 0.3, 0.4] },
     stand: [0x4d357a, 0xff8c1a],
   },
@@ -186,6 +189,7 @@ export const THEMES = {
     fog: 900,
     clouds: 34,
     ridges: [],
+    middle: 105,
     scenery: { puffCloud: 130, starlet: 60, miniRainbow: 10, skyIsland: 16, cloudCastle: 7 },
     details: {},
     weather: { color: 0xffffff, size: 0.16, count: 200, wind: [2, -0.5, 1] },

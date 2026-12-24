@@ -1,12 +1,70 @@
-import { FIFTH, WHITE, WOOD, ball, blob, box, cone, cylinder, piece, quarter, ring, upright } from './shapes.js';
+import { fifth, WHITE, WOOD, ball, blob, box, cone, cylinder, piece, quarter, ring, alongZ } from './shapes.js';
 
-// A row of balls from one [x, y, z, radius] to the next, for necks and tails.
+// Makes a neck or a tail from a ball at each [x, y, z, radius].
 const chain = (color, links) => links.map(([x, y, z, radius]) => piece(ball(radius), color, [x, y, z]));
 const around = (count, make) => Array.from({ length: Math.round(count) }, (_, i) => make((i / Math.round(count)) * Math.PI * 2, i));
 const wagonWheels = (z) => [-2.3, 2.3].flatMap((x) => [-z / 2, z / 2].map((at) => piece(ring(1, 0.45, 10), 0x7a4a34, [x, 1.3, at], { turn: [0, quarter, 0] })));
 const eyes = (x, y, z, size) => [-1, 1].flatMap((side) => [piece(ball(size, 5), WHITE, [side * x, y, z]), piece(ball(size * 0.55, 4), 0x222222, [side * (x + size * 0.45), y, z + size * 0.55])]);
 
-// Moving scenery, and the landmarks in the middle of a level. Each faces +z.
+// Models of what stands out on a level. Each faces +z.
+export const LANDMARKS = {
+  cake: {
+    solid: [
+      ...[[26, 12, 0, 0xff8fc0], [18, 10, 12, 0xfff1d6], [10, 9, 22, 0x9be8d0]].flatMap(([radius, height, y, color]) => [
+        piece(cylinder(radius, radius, height, 24), color, [0, y + height / 2, 0]),
+        piece(ring(radius, 1.5, 32), WHITE, [0, y + height, 0], alongZ),
+        ...around(radius * 0.8, (a, i) => piece(ball(1.5, 6), WHITE, [Math.sin(a) * radius, y + height - 1.5 - (i % 3), Math.cos(a) * radius], { stretch: [1, 1.6, 1] })),
+      ]),
+      ...[0, 1, 2, 3, 4].map((i) => piece(cylinder(0.7, 0.7, 7), [0xff4d6d, 0xffe14d, 0x4ab8ff, 0x7bdc5a, 0xb06bff][i], [Math.sin(i * fifth) * 6, 34.5, Math.cos(i * fifth) * 6])),
+    ],
+    glow: [0, 1, 2, 3, 4].map((i) => piece(cone(0.9, 2.8, 6), 0xffc83d, [Math.sin(i * fifth) * 6, 39.6, Math.cos(i * fifth) * 6])),
+  },
+  volcano: {
+    solid: [
+      piece(cylinder(11, 50, 46, 13), 0x5a4038, [0, 21, 0]),
+      piece(cylinder(12.5, 15, 5, 13), 0x4a332d, [0, 43, 0]),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => piece(blob(6), 0x3f8f45, [Math.sin(i * 0.9) * 48, 0, Math.cos(i * 0.9) * 48], { stretch: [1.4, 0.7, 1.4] })),
+    ],
+    glow: [
+      piece(cylinder(10, 10, 1, 13), 0xff7a1a, [0, 45.6, 0]),
+      ...[0.3, 1.9, 3.3, 4.9].flatMap((turn, j) =>
+        Array.from({ length: 9 - (j % 2) * 2 }, (_, i) => {
+          const [out, bend] = [14.5 + i * 3.4, turn + 0.09 * Math.sin(i * 1.4 + j)];
+          return piece(blob(2.6 - i * 0.12), i % 2 ? 0xff5a1a : 0xffa02e, [Math.sin(bend) * out, 45 - (out - 11) * 1.18, Math.cos(bend) * out], { stretch: [1, 1.2, 1] });
+        }),
+      ),
+    ],
+  },
+  mansion: {
+    solid: [
+      piece(box(14, 12, 10), 0x57467a, [0, 6, 0]),
+      piece(cone(10.6, 7, 4), 0x2f2547, [0, 15.4, 0], { turn: [0, Math.PI / 4, 0], stretch: [1.1, 1, 0.85] }),
+      ...[-8, 8].flatMap((x, i) => [
+        piece(cylinder(2.9, 3.1, 17 + i * 4, 8), 0x65528c, [x, 8.5 + i * 2, 1.5]),
+        piece(cone(3.9, 7.5, 8), 0x2f2547, [x, 20.6 + i * 4, 1.5]),
+      ]),
+      piece(box(7, 0.6, 3), 0x2f2547, [0, 5.4, 6.2]),
+      ...[-3, 3].map((x) => piece(cylinder(0.3, 0.3, 5.2), 0x8f7fc4, [x, 2.6, 7.3])),
+      piece(box(1.6, 5, 1.6), 0x3d3160, [4.4, 17, -2]),
+    ],
+    glow: [
+      piece(box(2.2, 3.8, 0.2), 0xff8c1a, [0, 1.9, 5.05]),
+      ...[-4.6, -1.6, 1.6, 4.6].flatMap((x, i) => [1, -1].map((face) => piece(box(1.5, 2.1, 0.2), i % 3 ? 0xffd873 : 0xb6ff7a, [x, 8.8, face * 5.05]))),
+      ...[-8, 8].flatMap((x, i) => [0, 1, 2].map((floor) => piece(box(1.3, 1.9, 0.3), 0xffd873, [x, 5 + floor * 4.6 + i * 1.6, 4.45]))),
+      ...[-1, 1].flatMap((face) => [-2.4, 2.4].map((z) => piece(box(0.2, 2.1, 1.5), 0xffd873, [face * 7.05, 9.4, z - 1.6]))),
+    ],
+  },
+  windmill: {
+    solid: [
+      piece(cylinder(2.2, 3.6, 13, 8), WHITE, [0, 6.5, 0]),
+      piece(cone(2.7, 3, 8), 0xc23b32, [0, 14.4, 0]),
+      piece(box(1.6, 2.8, 0.3), 0x5f3d20, [0, 1.4, 3.3]),
+      piece(cylinder(0.3, 0.3, 2, 6), 0x33383f, [0, 12, 2.8], alongZ),
+    ],
+  },
+  cable: (length) => ({ solid: [-2.5, 2.5].map((x) => piece(cylinder(0.12, 0.12, length, 5), 0x33383f, [x, 0, 0], alongZ)) }),
+};
+
 export const MOVERS = {
   balloon: (colors) => ({
     solid: [
@@ -20,15 +78,7 @@ export const MOVERS = {
     glow: [piece(cone(0.5, 1.6, 6), 0xffb020, [0, 4.4, 0])],
   }),
   windmillBlades: { solid: [0, 1, 2, 3].flatMap((i) => [piece(box(1.8, 8.5, 0.15), 0xf4ead0, [Math.sin(i * quarter) * 5, Math.cos(i * quarter) * 5, 0], { turn: [0, 0, -i * quarter] })]) },
-  windmill: {
-    solid: [
-      piece(cylinder(2.2, 3.6, 13, 8), WHITE, [0, 6.5, 0]),
-      piece(cone(2.7, 3, 8), 0xc23b32, [0, 14.4, 0]),
-      piece(box(1.6, 2.8, 0.3), 0x5f3d20, [0, 1.4, 3.3]),
-      piece(cylinder(0.3, 0.3, 2, 6), 0x33383f, [0, 12, 2.8], upright),
-    ],
-  },
-  bird: (color) => ({ solid: [piece(cone(0.35, 1.8, 5), color, [0, 0, 0], upright), ...[-1, 1].map((side) => piece(box(2, 0.08, 0.6), color, [side * 1.1, 0.3, 0], { turn: [0, side * 0.3, side * 0.3] }))] }),
+  bird: (color) => ({ solid: [piece(cone(0.35, 1.8, 5), color, [0, 0, 0], alongZ), ...[-1, 1].map((side) => piece(box(2, 0.08, 0.6), color, [side * 1.1, 0.3, 0], { turn: [0, side * 0.3, side * 0.3] }))] }),
   sailboat: (color) => ({
     solid: [
       piece(box(2.4, 1.2, 6), 0x8a5a35, [0, 0.5, 0]),
@@ -42,7 +92,7 @@ export const MOVERS = {
     solid: [
       piece(ball(1), 0x4f86b8, [0, 0, 0], { stretch: [0.7, 0.75, 2.4] }),
       piece(ball(0.8), 0xd9ecf7, [0, -0.25, 0.2], { stretch: [0.7, 0.7, 2.2] }),
-      piece(cone(0.3, 1.1, 6), 0x4f86b8, [0, -0.05, 2.5], upright),
+      piece(cone(0.3, 1.1, 6), 0x4f86b8, [0, -0.05, 2.5], alongZ),
       piece(cone(0.45, 1.1, 4), 0x3d6f9e, [0, 0.9, -0.2], { turn: [-0.5, 0, 0], stretch: [0.3, 1, 1] }),
       piece(box(1.9, 0.12, 0.7), 0x3d6f9e, [0, 0.1, -2.5]),
     ],
@@ -68,20 +118,9 @@ export const MOVERS = {
       piece(ball(1.9, 6), 0xe8fbff, [0, 0, 0.2]),
     ],
   },
-  cake: {
-    solid: [
-      ...[[26, 12, 0, 0xff8fc0], [18, 10, 12, 0xfff1d6], [10, 9, 22, 0x9be8d0]].flatMap(([radius, height, y, color]) => [
-        piece(cylinder(radius, radius, height, 24), color, [0, y + height / 2, 0]),
-        piece(ring(radius, 1.5, 32), WHITE, [0, y + height, 0], upright),
-        ...around(radius * 0.8, (a, i) => piece(ball(1.5, 6), WHITE, [Math.sin(a) * radius, y + height - 1.5 - (i % 3), Math.cos(a) * radius], { stretch: [1, 1.6, 1] })),
-      ]),
-      ...[0, 1, 2, 3, 4].map((i) => piece(cylinder(0.7, 0.7, 7), [0xff4d6d, 0xffe14d, 0x4ab8ff, 0x7bdc5a, 0xb06bff][i], [Math.sin(i * FIFTH) * 6, 34.5, Math.cos(i * FIFTH) * 6])),
-    ],
-    glow: [0, 1, 2, 3, 4].map((i) => piece(cone(0.9, 2.8, 6), 0xffc83d, [Math.sin(i * FIFTH) * 6, 39.6, Math.cos(i * FIFTH) * 6])),
-  },
   engine: {
     solid: [
-      piece(cylinder(2, 2, 6, 12), 0xff4d6d, [0, 3.6, 1.6], upright),
+      piece(cylinder(2, 2, 6, 12), 0xff4d6d, [0, 3.6, 1.6], alongZ),
       piece(box(4.6, 5, 3.6), 0xb06bff, [0, 4.4, -2.6]),
       piece(box(5.4, 0.6, 4.4), WHITE, [0, 7.1, -2.6]),
       piece(cylinder(1, 0.6, 2.6, 8), 0xffe14d, [0, 6.6, 3]),
@@ -97,22 +136,6 @@ export const MOVERS = {
       ...wagonWheels(4),
     ],
   }),
-  volcano: {
-    solid: [
-      piece(cylinder(11, 50, 46, 13), 0x5a4038, [0, 21, 0]),
-      piece(cylinder(12.5, 15, 5, 13), 0x4a332d, [0, 43, 0]),
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => piece(blob(6), 0x3f8f45, [Math.sin(i * 0.9) * 48, 0, Math.cos(i * 0.9) * 48], { stretch: [1.4, 0.7, 1.4] })),
-    ],
-    glow: [
-      piece(cylinder(10, 10, 1, 13), 0xff7a1a, [0, 45.6, 0]),
-      ...[0.3, 1.9, 3.3, 4.9].flatMap((turn, j) =>
-        Array.from({ length: 9 - (j % 2) * 2 }, (_, i) => {
-          const [out, bend] = [14.5 + i * 3.4, turn + 0.09 * Math.sin(i * 1.4 + j)];
-          return piece(blob(2.6 - i * 0.12), i % 2 ? 0xff5a1a : 0xffa02e, [Math.sin(bend) * out, 45 - (out - 11) * 1.18, Math.cos(bend) * out], { stretch: [1, 1.2, 1] });
-        }),
-      ),
-    ],
-  },
   longNeck: (color) => ({
     solid: [
       piece(ball(3.2), color, [0, 6, 0], { stretch: [1, 0.95, 1.6] }),
@@ -167,27 +190,8 @@ export const MOVERS = {
       piece(ball(2), color, [0, 0, 0], { stretch: [1, 0.75, 1] }),
       ...[0, 1, 2, 3, 4, 5].map((i) => piece(cylinder(0.12, 0.05, 4 + (i % 2) * 1.6, 4), WHITE, [Math.sin(i) * 1.3, -2.4, Math.cos(i) * 1.3], { turn: [0, i, 0.12] })),
     ],
-    glow: [piece(ring(1.85, 0.16, 14), 0xfff2ff, [0, -0.2, 0], upright)],
+    glow: [piece(ring(1.85, 0.16, 14), 0xfff2ff, [0, -0.2, 0], alongZ)],
   }),
-  mansion: {
-    solid: [
-      piece(box(14, 12, 10), 0x57467a, [0, 6, 0]),
-      piece(cone(10.6, 7, 4), 0x2f2547, [0, 15.4, 0], { turn: [0, Math.PI / 4, 0], stretch: [1.1, 1, 0.85] }),
-      ...[-8, 8].flatMap((x, i) => [
-        piece(cylinder(2.9, 3.1, 17 + i * 4, 8), 0x65528c, [x, 8.5 + i * 2, 1.5]),
-        piece(cone(3.9, 7.5, 8), 0x2f2547, [x, 20.6 + i * 4, 1.5]),
-      ]),
-      piece(box(7, 0.6, 3), 0x2f2547, [0, 5.4, 6.2]),
-      ...[-3, 3].map((x) => piece(cylinder(0.3, 0.3, 5.2), 0x8f7fc4, [x, 2.6, 7.3])),
-      piece(box(1.6, 5, 1.6), 0x3d3160, [4.4, 17, -2]),
-    ],
-    glow: [
-      piece(box(2.2, 3.8, 0.2), 0xff8c1a, [0, 1.9, 5.05]),
-      ...[-4.6, -1.6, 1.6, 4.6].flatMap((x, i) => [1, -1].map((face) => piece(box(1.5, 2.1, 0.2), i % 3 ? 0xffd873 : 0xb6ff7a, [x, 8.8, face * 5.05]))),
-      ...[-8, 8].flatMap((x, i) => [0, 1, 2].map((floor) => piece(box(1.3, 1.9, 0.3), 0xffd873, [x, 5 + floor * 4.6 + i * 1.6, 4.45]))),
-      ...[-1, 1].flatMap((face) => [-2.4, 2.4].map((z) => piece(box(0.2, 2.1, 1.5), 0xffd873, [face * 7.05, 9.4, z - 1.6]))),
-    ],
-  },
   ghost: {
     glow: [
       piece(ball(1.5), 0xe9e4ff, [0, 2.2, 0]),
@@ -217,4 +221,5 @@ export const MOVERS = {
       ...[-1, 1].map((side) => piece(box(3.4, 0.2, 1.7), 0xf3e8ff, [side * 2.2, 5.6, 0], { turn: [0, side * 0.3, side * 0.5] })),
     ],
   }),
+  bomb: (color) => ({ glow: [piece(blob(1.7), color)] }),
 };

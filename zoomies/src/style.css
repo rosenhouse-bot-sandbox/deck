@@ -267,7 +267,7 @@ canvas,
 
   & .tracks {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(var(--per-row), 1fr);
     gap: 1.2vw;
   }
 
@@ -285,7 +285,8 @@ canvas,
   }
 
   & .laps {
-    font-size: 1.8em;
+    gap: 0.35em;
+    font-size: 1.6em;
   }
 }
 
@@ -316,7 +317,7 @@ canvas,
     min-block-size: 0;
   }
 
-  & .track {
+  & .track:not(.suggested) {
     container-type: inline-size;
   }
 
@@ -345,15 +346,16 @@ button.suggested {
   justify-content: space-between;
   gap: 0.5em;
   border: 3px solid #fff;
+  container-type: inline-size;
 
   & .primary {
-    font-size: 1.7em;
+    font-size: min(1.7em, 8cqi);
   }
 
   & .track-name {
     align-self: end;
     padding: 0.4em;
-    font-size: 1.5em;
+    font-size: min(1.5em, 7cqi);
     text-align: start;
     white-space: normal;
   }
@@ -374,11 +376,11 @@ button.suggested {
   }
 
   & .suggested .primary {
-    font-size: 1.3em;
+    font-size: min(1.3em, 8cqi);
   }
 
   & .suggested .track-name {
-    font-size: 1.2em;
+    font-size: min(1.2em, 7cqi);
   }
 }
 
@@ -525,6 +527,8 @@ button.suggested {
 }
 
 .hud {
+  /* Some skies and roads are nearly white. */
+  text-shadow: 0 0.06em 0 #000c, 0 0 0.15em #000c, 0 0 0.4em #0009;
   position: absolute;
   overflow: hidden;
   container-type: size;

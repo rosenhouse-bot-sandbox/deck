@@ -17,8 +17,7 @@ const FAR = 3200;
 const FULL_SCREEN = { x: 0, y: 0, w: 1, h: 1 };
 const GIANT_SIZE = 2.1;
 const TINY_SIZE = 0.5;
-// In radians per second, before any speed.
-const PROPELLER_IDLE = 9;
+const PROPELLER_IDLE = 9; // Radians per second.
 const BEES_PER_SWARM = 7;
 const MOST_SWARMS = 6;
 const SHAKE = { hit: 0.9, land: 0.35, bump: 0.45 };
@@ -95,6 +94,7 @@ export function createRaceView(race) {
   const vehicles = race.racers.map((racer) => {
     const vehicle = createVehicle(level.vehicle, racer.color, racer.id);
     vehicle.shadow.visible = !world.water;
+    vehicle.group.name = racer.name;
     actors.add(vehicle.group);
     return Object.assign(vehicle, { size: 1, squash: 0, heading: racer.heading, steer: 0, rolled: 0, flip: null });
   });

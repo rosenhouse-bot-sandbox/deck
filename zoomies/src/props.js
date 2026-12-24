@@ -1,4 +1,4 @@
-import { FIFTH, WHITE, WOOD, arc, ball, blob, box, cone, cylinder, piece, quarter, ring, upright } from './shapes.js';
+import { fifth, WHITE, WOOD, arc, ball, blob, box, cone, cylinder, piece, quarter, ring, alongZ } from './shapes.js';
 
 // Every prop is a model that stands on y = 0, in metres. `solid` parts are lit and `glow` parts shine.
 
@@ -23,7 +23,7 @@ const plankRoof = (w, d, y, color) =>
 const lollipop = (color) => ({
   solid: [
     piece(cylinder(0.25, 0.25, 7), WHITE, [0, 3.5, 0]),
-    ...[2.5, 2.1, 1.7, 1.2, 0.7].map((radius, i) => piece(cylinder(radius, radius, 0.6 + i * 0.1, 14), i % 2 ? WHITE : color, [0, 8, 0], upright)),
+    ...[2.5, 2.1, 1.7, 1.2, 0.7].map((radius, i) => piece(cylinder(radius, radius, 0.6 + i * 0.1, 11), i % 2 ? WHITE : color, [0, 8, 0], alongZ)),
   ],
 });
 
@@ -45,7 +45,7 @@ const puffs = (x, y, z, size) => [
 
 export const jackOLantern = (x, y, z, size) => ({
   solid: [
-    ...[-0.5, 0, 0.5].map((side) => piece(ball(size, 6), side ? 0xf07a16 : 0xff8f26, [x + side * size, y + size * 0.8, z], { stretch: [0.62, 0.8, 0.85] })),
+    ...[-0.5, 0, 0.5].map((side) => piece(ball(size, 5), side ? 0xf07a16 : 0xff8f26, [x + side * size, y + size * 0.8, z], { stretch: [0.62, 0.8, 0.85] })),
     piece(cylinder(size * 0.1, size * 0.18, size * 0.6, 5), 0x4f7a34, [x, y + size * 1.7, z], { turn: [0, 0, 0.25] }),
   ],
   glow: [
@@ -122,7 +122,7 @@ export const PROPS = {
       ...[0, 1, 2, 3].flatMap((i) =>
         [-1, 1].map((side) => piece(ring(1.5 - i * 0.2, 0.13, 10), 0xf7f0dc, [side * 0.1, 0.4, i * 1.1], { stretch: [0.9, 1.1, 1] })),
       ),
-      piece(cylinder(0.16, 0.16, 5), 0xf7f0dc, [0, 1.9, 1.4], upright),
+      piece(cylinder(0.16, 0.16, 5), 0xf7f0dc, [0, 1.9, 1.4], alongZ),
       piece(box(1, 0.9, 1.5), 0xf7f0dc, [0, 1.2, 5]),
       ...[-0.5, 0.5].map((x) => piece(cone(0.2, 1.6, 5), 0xe6dbbb, [x * 1.9, 2, 4.7], { turn: [0, 0, x * -1.4] })),
     ],
@@ -194,7 +194,7 @@ export const PROPS = {
       piece(ball(1.6), WHITE, [0, 1.4, 0]),
       piece(ball(1.1), WHITE, [0, 3.5, 0]),
       piece(ball(0.75), WHITE, [0, 5, 0]),
-      piece(cone(0.2, 1, 6), 0xff8c1a, [0, 5, 0.9], upright),
+      piece(cone(0.2, 1, 6), 0xff8c1a, [0, 5, 0.9], alongZ),
       piece(cylinder(0.6, 0.6, 0.9), 0x333333, [0, 6, 0]),
       piece(cylinder(0.95, 0.95, 0.12), 0x333333, [0, 5.6, 0]),
       piece(cylinder(0.85, 0.85, 0.3), 0xe23c3c, [0, 4.35, 0]),
@@ -220,8 +220,8 @@ export const PROPS = {
   igloo: {
     solid: [
       piece(ball(4), 0xe3f1ff, [0, 0, 0]),
-      piece(cylinder(1.7, 1.7, 3, 10), 0xcfe4f7, [0, 0.4, 4], upright),
-      piece(cylinder(1.2, 1.2, 0.2, 10), 0x2c4560, [0, 0.4, 5.45], upright),
+      piece(cylinder(1.7, 1.7, 3, 10), 0xcfe4f7, [0, 0.4, 4], alongZ),
+      piece(cylinder(1.2, 1.2, 0.2, 10), 0x2c4560, [0, 0.4, 5.45], alongZ),
     ],
   },
   iceSpike: { solid: [piece(cone(1, 5, 5), 0x9fd8f7, [0, 2.4, 0]), piece(cone(0.7, 3.2, 5), 0xc6ebff, [1.1, 1.5, 0.3], { turn: [0, 0, -0.25] })] },
@@ -256,29 +256,29 @@ export const PROPS = {
   mintLollipop: lollipop(0x35d6b0),
   candyCane: {
     solid: [
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => piece(cylinder(0.45, 0.45, 1, 5), i % 2 ? WHITE : 0xff3b5c, [-1.2, 0.5 + i, 0])),
-      ...arc(6, 1.2, 1.2, ({ x, y, lean, i }) => [piece(cylinder(0.45, 0.45, 0.85, 5), i % 2 ? 0xff3b5c : WHITE, [x, 7 + y, 0], { turn: [0, 0, lean] })]),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => piece(cylinder(0.45, 0.45, 1, 4), i % 2 ? WHITE : 0xff3b5c, [-1.2, 0.5 + i, 0])),
+      ...arc(6, 1.2, 1.2, ({ x, y, lean, i }) => [piece(cylinder(0.45, 0.45, 0.85, 4), i % 2 ? 0xff3b5c : WHITE, [x, 7 + y, 0], { turn: [0, 0, lean] })]),
     ],
   },
   gumdrops: {
-    solid: [[0xff5f6d, 0, 0, 1.7], [0x7bdc5a, 2.3, 0.8, 1.2], [0xb06bff, -1.5, 1.8, 1.3]].map(([color, x, z, size]) => piece(ball(size, 6), color, [x, size * 0.35, z], { stretch: [1, 1.25, 1] })),
+    solid: [[0xff5f6d, 0, 0, 1.7], [0x7bdc5a, 2.3, 0.8, 1.2], [0xb06bff, -1.5, 1.8, 1.3]].map(([color, x, z, size]) => piece(ball(size, 5), color, [x, size * 0.35, z], { stretch: [1, 1.25, 1] })),
   },
   iceCream: {
     solid: [
       piece(cone(2, 6, 9), 0xdb9a4c, [0, 2.6, 0], { turn: [Math.PI, 0, 0] }),
-      piece(ball(2.3), 0xff9ecb, [0, 6.2, 0]),
-      piece(ball(1.9), 0x9be8c8, [0, 8.8, 0]),
-      piece(ball(1.4), 0xfff1c9, [0, 11, 0]),
-      piece(ball(0.5), 0xff2d4f, [0, 12.5, 0]),
+      piece(ball(2.3, 7), 0xff9ecb, [0, 6.2, 0]),
+      piece(ball(1.9, 6), 0x9be8c8, [0, 8.8, 0]),
+      piece(ball(1.4, 6), 0xfff1c9, [0, 11, 0]),
+      piece(ball(0.5, 4), 0xff2d4f, [0, 12.5, 0]),
       piece(cylinder(0.25, 0.25, 4), 0x8a4a2b, [1.5, 11.2, 0], { turn: [0, 0, -0.5] }),
     ],
   },
   donut: {
     solid: [
-      piece(ring(2.3, 1.1, 12), 0xd99a5a, [0, 2.4, 0]),
-      ...[-0.35, 0.35].map((z) => piece(ring(2.3, 1, 12), 0xff7ac8, [0, 2.4, z])),
-      ...Array.from({ length: 12 }, (_, i) =>
-        piece(box(0.18, 0.6, 0.18), [WHITE, 0xffe14d, 0x7df9ff][i % 3], [Math.sin(i * 0.52) * (2 + (i % 3) * 0.35), 2.4 + Math.cos(i * 0.52) * (2 + (i % 3) * 0.35), 0], { turn: [0, 0, i * 2], stretch: [1, 1, 15] }),
+      piece(ring(2.3, 1.1, 10), 0xd99a5a, [0, 2.4, 0]),
+      ...[-0.35, 0.35].map((z) => piece(ring(2.3, 1, 10), 0xff7ac8, [0, 2.4, z])),
+      ...Array.from({ length: 8 }, (_, i) =>
+        piece(box(0.18, 0.6, 0.18), [WHITE, 0xffe14d, 0x7df9ff][i % 3], [Math.sin(i * 0.78) * (2 + (i % 3) * 0.35), 2.4 + Math.cos(i * 0.78) * (2 + (i % 3) * 0.35), 0], { turn: [0, 0, i * 2], stretch: [1, 1, 15] }),
       ),
     ],
   },
@@ -317,20 +317,23 @@ export const PROPS = {
       piece(blob(5), 0x1f7a3a, [0, 12, 0], { stretch: [1.25, 0.5, 1.25] }),
       piece(blob(3.6), 0x2f9a48, [1.2, 14, 0.6], { stretch: [1.25, 0.55, 1.25] }),
       piece(blob(2.6), 0x46b257, [-0.8, 15.6, -0.5], { stretch: [1.2, 0.6, 1.2] }),
-      ...[0, 1, 2, 3].map((i) => piece(cylinder(0.08, 0.08, 4 + i), 0x4fa04a, [Math.sin(i * 1.7) * 3.6, 9.5 - i / 2, Math.cos(i * 1.7) * 3.6])),
+      ...[0, 1, 2, 3].map((i) => piece(cylinder(0.08, 0.08, 4 + i, 3), 0x4fa04a, [Math.sin(i * 1.7) * 3.6, 9.5 - i / 2, Math.cos(i * 1.7) * 3.6])),
     ],
   },
   palmTree: { solid: palm(0, 0, 9) },
   giantFern: {
-    solid: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => [
-      piece(box(3, 0.12, 0.8), i % 2 ? 0x3fae4a : 0x55c45a, [Math.cos(i * 0.9) * 1.3, 1.2, -Math.sin(i * 0.9) * 1.3], { turn: [0, i * 0.9, 0.7] }),
-      piece(box(1.8, 0.12, 0.6), i % 2 ? 0x3fae4a : 0x55c45a, [Math.cos(i * 0.9) * 3, 2, -Math.sin(i * 0.9) * 3], { turn: [0, i * 0.9, -0.3] }),
-    ]),
+    solid: [0, 1, 2, 3, 4, 5].flatMap((i) => {
+      const a = (i * Math.PI) / 3;
+      return [
+        piece(box(3, 0.12, 0.9), i % 2 ? 0x3fae4a : 0x55c45a, [Math.cos(a) * 1.3, 1.2, -Math.sin(a) * 1.3], { turn: [0, a, 0.7] }),
+        piece(box(1.8, 0.12, 0.7), i % 2 ? 0x3fae4a : 0x55c45a, [Math.cos(a) * 3, 2, -Math.sin(a) * 3], { turn: [0, a, -0.3] }),
+      ];
+    }),
   },
   mossyRock: { solid: [piece(blob(2.6), 0x7c8478, [0, 0.8, 0], { stretch: [1.2, 0.9, 1] }), piece(blob(2.2), 0x5a9a48, [0.1, 1.7, 0], { stretch: [1.2, 0.7, 1] }), piece(blob(1.2), 0x8d9588, [2.6, 0.3, 0.9])] },
   dinoNest: {
     solid: [
-      piece(ring(2.7, 0.9, 12), 0x8a6236, [0, 0.4, 0], upright),
+      piece(ring(2.7, 0.9, 12), 0x8a6236, [0, 0.4, 0], alongZ),
       ...[[0, 0, 0xfff3d6], [1.4, 0.5, 0xc9f0e0], [-1.1, 0.9, 0xffd9c9], [0.1, -1.4, 0xe3d5ff]].flatMap(([x, z, color]) => [
         piece(ball(0.95, 6), color, [x, 1.2, z], { stretch: [1, 1.35, 1] }),
         piece(ball(0.3, 5), 0x5fae72, [x + 0.25, 1.9, z + 0.6]),
@@ -339,31 +342,31 @@ export const PROPS = {
     ],
   },
   kelp: {
-    solid: [[0, 0, 11], [1.6, 0.7, 8], [-1.2, 1.1, 9.5]].flatMap(([x, z, height], j) => [
-      piece(cylinder(0.14, 0.22, height, 5), 0x2a7d52, [x, height / 2, z]),
-      ...Array.from({ length: Math.floor(height / 1.5) }, (_, i) =>
-        piece(box(1.8, 0.9, 0.1), i % 2 ? 0x3fae6b : 0x57c47c, [x + (i % 2 ? 0.85 : -0.85), i * 1.5 + 1, z], { turn: [0, j, i % 2 ? 0.5 : -0.5] }),
+    solid: [[0, 0, 11], [1.8, 0.7, 8]].flatMap(([x, z, height], j) => [
+      piece(cylinder(0.14, 0.22, height, 4), 0x2a7d52, [x, height / 2, z]),
+      ...Array.from({ length: Math.floor(height / 2) }, (_, i) =>
+        piece(box(2.1, 1.1, 0.1), i % 2 ? 0x3fae6b : 0x57c47c, [x + (i % 2 ? 0.95 : -0.95), i * 2 + 1.2, z], { turn: [0, j, i % 2 ? 0.5 : -0.5] }),
       ),
     ]),
   },
   tubeCoral: {
     solid: [[0, 0, 5, 0xff8c42], [1.5, 0.5, 3.6, 0xffa94d], [-1.3, 0.8, 4.2, 0xff6f61], [0.4, -1.4, 3, 0xffa94d], [-0.9, -1, 2.2, 0xff8c42]].flatMap(([x, z, height, color]) => [
-      piece(cylinder(0.85, 0.6, height, 9), color, [x, height / 2, z]),
-      piece(cylinder(0.55, 0.55, 0.1, 9), 0x7a2f3a, [x, height + 0.03, z]),
+      piece(cylinder(0.85, 0.6, height, 6), color, [x, height / 2, z]),
+      piece(cylinder(0.55, 0.55, 0.1, 6), 0x7a2f3a, [x, height + 0.03, z]),
     ]),
   },
   fanCoral: {
     solid: [
       piece(cylinder(0.3, 0.45, 2), 0x7a2f8f, [0, 1, 0]),
       ...[-0.9, -0.45, 0, 0.45, 0.9].map((lean) => piece(cylinder(0.12, 0.25, 4.4, 5), 0xd35fe0, [Math.sin(lean) * 2.7, 1.5 + Math.cos(lean) * 2.7, 0], { turn: [0, 0, -lean] })),
-      ...[2.6, 3.8].map((radius) => piece(ring(radius, 0.13, 8, Math.PI), 0xb84fd0, [0, 1.6, 0])),
+      ...[2.6, 3.8].map((radius) => piece(ring(radius, 0.13, 6, Math.PI), 0xb84fd0, [0, 1.6, 0])),
       piece(cylinder(3.6, 3.6, 0.1, 14), 0x9a3fb5, [0, 2.6, 0], { turn: [quarter, 0, 0], stretch: [1, 1, 0.85] }),
     ],
   },
   brainCoral: {
     solid: [
-      piece(ball(2.4), 0xff8fa8, [0, 0.4, 0], { stretch: [1, 0.85, 1] }),
-      ...[0, 1.05, 2.1].map((turn) => piece(ring(2.42, 0.13, 12), 0xffc0cd, [0, 0.4, 0], { turn: [0, turn, 0], stretch: [1, 0.85, 1] })),
+      piece(ball(2.4, 7), 0xff8fa8, [0, 0.4, 0], { stretch: [1, 0.85, 1] }),
+      ...[0, quarter].map((turn) => piece(ring(2.42, 0.13, 9), 0xffc0cd, [0, 0.4, 0], { turn: [0, turn, 0], stretch: [1, 0.85, 1] })),
     ],
   },
   seaRock: {
@@ -375,11 +378,11 @@ export const PROPS = {
   },
   clam: {
     solid: [
-      piece(ball(2), 0xc79be0, [0, 0.4, 0], { stretch: [1.2, 0.35, 1] }),
-      piece(ball(2), 0xd9b3ee, [0, 1.9, -1.2], { turn: [-0.75, 0, 0], stretch: [1.2, 0.3, 1] }),
-      piece(ball(1.6), 0xffd6e8, [0, 0.8, 0.1], { stretch: [1.2, 0.3, 1] }),
+      piece(ball(2, 6), 0xc79be0, [0, 0.4, 0], { stretch: [1.2, 0.35, 1] }),
+      piece(ball(2, 6), 0xd9b3ee, [0, 1.9, -1.2], { turn: [-0.75, 0, 0], stretch: [1.2, 0.3, 1] }),
+      piece(ball(1.6, 6), 0xffd6e8, [0, 0.8, 0.1], { stretch: [1.2, 0.3, 1] }),
     ],
-    glow: [piece(ball(0.6), 0xfffbe8, [0, 1.6, 0.3])],
+    glow: [piece(ball(0.6, 6), 0xfffbe8, [0, 1.6, 0.3])],
   },
   treasure: {
     solid: [
@@ -416,7 +419,7 @@ export const PROPS = {
   tombstone: {
     solid: [
       piece(box(2, 2.2, 0.5), 0xaab0c9, [0, 1.1, 0]),
-      piece(cylinder(1, 1, 0.5, 12), 0xaab0c9, [0, 2.2, 0], upright),
+      piece(cylinder(1, 1, 0.5, 12), 0xaab0c9, [0, 2.2, 0], alongZ),
       ...[[2, 1.1], [1.6, 0.9], [1.2, 0.6]].map(([y, w]) => piece(box(w, 0.12, 0.08), 0x6f7694, [0, y, 0.27])),
       piece(box(2.6, 0.4, 1.1), 0x8c92ad, [0, 0.2, 0]),
     ],
@@ -441,7 +444,7 @@ export const PROPS = {
   },
   darkPine: { solid: [piece(cylinder(0.4, 0.5, 2.5), 0x4a3b52, [0, 1.2, 0]), ...[0, 1, 2].map((i) => piece(cone(3.2 - i * 0.8, 4.8 - i * 0.5, 7), [0x2f4a5a, 0x36566a, 0x3f6478][i], [0, 4.4 + i * 2.7, 0]))] },
   puffCloud: { solid: puffs(0, 0, 0, 5) },
-  starlet: { glow: [...Array.from({ length: 5 }, (_, i) => piece(cone(0.75, 2.4, 4), 0xffe14d, [Math.sin(i * FIFTH) * 1.5, Math.cos(i * FIFTH) * 1.5, 0], { turn: [0, 0, -i * FIFTH] })), piece(ball(1, 6), 0xffe98a)] },
+  starlet: { glow: [...Array.from({ length: 5 }, (_, i) => piece(cone(0.75, 2.4, 4), 0xffe14d, [Math.sin(i * fifth) * 1.5, Math.cos(i * fifth) * 1.5, 0], { turn: [0, 0, -i * fifth] })), piece(ball(1, 6), 0xffe98a)] },
   miniRainbow: {
     solid: [...[-1, 1].flatMap((side) => puffs(side * 11, 0, 0, 3.4)), ...RAINBOW.map((color, i) => piece(ring(13.5 - i, 0.55, 16, Math.PI), color))],
   },
@@ -466,7 +469,7 @@ export const PROPS = {
       ...castleTower(0, -1, 20, 3, TOWER_ROOFS[1]),
       ...[-6, 6].flatMap((x) => castleTower(x, -4, 17, 1.8, TOWER_ROOFS[2])),
       piece(box(3, 4.5, 0.3), 0xb06bff, [0, 4.2, 4.1]),
-      piece(cylinder(1.5, 1.5, 0.3, 12), 0xb06bff, [0, 6.4, 4.1], upright),
+      piece(cylinder(1.5, 1.5, 0.3, 12), 0xb06bff, [0, 6.4, 4.1], alongZ),
     ],
     glow: [-3.4, 3.4].map((x) => piece(box(1.2, 1.8, 0.2), LIT_WINDOW, [x, 7.5, 4.1])),
   },
@@ -487,9 +490,9 @@ export const PROPS = {
   twig: { solid: [piece(cylinder(0.05, 0.08, 1.2, 4), WOOD, [0, 0.6, 0], { turn: [0.2, 0, 0.15] }), piece(cylinder(0.03, 0.05, 0.6, 4), WOOD, [0.2, 0.9, 0], { turn: [0, 0, -0.8] })] },
   sprinkles: { solid: [0xff4d6d, 0xffe14d, 0x4ab8ff].map((color, i) => piece(cylinder(0.12, 0.12, 0.8, 5), color, [Math.sin(i * 2.1) * 0.8, 0.12, Math.cos(i * 2.1) * 0.8], { turn: [0, i * 2, quarter] })) },
   mints: { solid: [piece(cylinder(0.75, 0.75, 0.3, 12), WHITE, [0, 0.15, 0]), piece(cylinder(0.45, 0.45, 0.34, 6), 0xff3b5c, [0, 0.16, 0])] },
-  fern: { solid: [0, 1, 2, 3, 4].map((i) => piece(box(1.3, 0.06, 0.3), i % 2 ? 0x4fbf52 : 0x6fd06a, [Math.cos(i * FIFTH) * 0.5, 0.4, -Math.sin(i * FIFTH) * 0.5], { turn: [0, i * FIFTH, 0.6] })) },
+  fern: { solid: [0, 1, 2, 3, 4].map((i) => piece(box(1.3, 0.06, 0.3), i % 2 ? 0x4fbf52 : 0x6fd06a, [Math.cos(i * fifth) * 0.5, 0.4, -Math.sin(i * fifth) * 0.5], { turn: [0, i * fifth, 0.6] })) },
   seagrass: { solid: [-0.4, 0, 0.4].map((x, i) => piece(cone(0.16, 2.2 - Math.abs(x), 4), [0x3fae6b, 0x6fd08a, 0x57c47c][i], [x, 0.9, 0], { turn: [0, 0, -x * 0.6] })) },
-  starfish: { solid: [0, 1, 2, 3, 4].map((i) => piece(cone(0.32, 1.1, 5), 0xff7a4d, [Math.sin(i * FIFTH) * 0.5, 0.15, Math.cos(i * FIFTH) * 0.5], { turn: [quarter, 0, -i * FIFTH] })) },
+  starfish: { solid: [0, 1, 2, 3, 4].map((i) => piece(cone(0.32, 1.1, 5), 0xff7a4d, [Math.sin(i * fifth) * 0.5, 0.15, Math.cos(i * fifth) * 0.5], { turn: [quarter, 0, -i * fifth] })) },
   glowMushrooms: {
     solid: [[0, 0, 0.9], [0.6, 0.3, 0.6]].map(([x, z, height]) => piece(cylinder(0.1, 0.14, height, 5), 0xd9cfe8, [x, height / 2, z])),
     glow: [[0, 0, 0.9, 0x7dffb0], [0.6, 0.3, 0.6, 0xc77dff]].map(([x, z, height, color]) => piece(ball(0.42, 5), color, [x, height, z], { stretch: [1, 0.55, 1] })),

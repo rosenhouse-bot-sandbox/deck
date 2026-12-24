@@ -73,16 +73,18 @@ export const ARCHES = {
   }),
   jungle: (reach) => ({
     solid: [
-      ...[-3, 0, 3].flatMap((z) => arc(12, reach, 14, ({ x, y, lean, i }) => [piece(cylinder(0.65, 0.65, 5.6, 7), 0xf7f0dc, [x, y, z], { turn: [0, 0, lean] }), ...(i % 5 ? [] : [piece(ball(1), 0xe6dbbb, [x, y, z])])])),
+      // The ribs reach below the ground, which is not level here.
+      ...[-3, 0, 3].flatMap((z) => [-1, 1].map((side) => piece(cylinder(0.65, 0.65, 9, 7), 0xf7f0dc, [side * (reach + 2), -4, z]))),
+      ...[-3, 0, 3].flatMap((z) => arc(12, reach + 2, 14, ({ x, y, lean, i }) => [piece(cylinder(0.65, 0.65, 5.6, 7), 0xf7f0dc, [x, y, z], { turn: [0, 0, lean] }), ...(i % 5 ? [] : [piece(ball(1), 0xe6dbbb, [x, y, z])])])),
       piece(cylinder(0.9, 0.9, 11, 8), 0xf7f0dc, [0, 14.6, 0], { turn: [quarter, 0, 0] }),
-      ...[-0.7, -0.35, 0.1, 0.45, 0.8].map((x, i) => piece(cylinder(0.12, 0.12, 3 + (i % 3)), 0x4fa04a, [x * reach, 13.4 * Math.sqrt(1 - x * x) - 1.5, 3])),
-      ...[-1, 1].map((side) => piece(blob(2.6), 0x3f8f45, [side * reach, 0.6, 0])),
+      ...[-0.65, -0.35, 0.1, 0.45, 0.7].map((x, i) => piece(cylinder(0.12, 0.12, 3 + (i % 3)), 0x4fa04a, [x * reach, 13.4 * Math.sqrt(1 - x * x) - 1.5, 3])),
+      ...[-1, 1].map((side) => piece(blob(2.6), 0x3f8f45, [side * (reach + 2), 0.6, 0])),
     ],
   }),
-  // A shark's jaws.
+  // Racers drive into a shark's jaws.
   reef: (reach) => ({
     solid: [
-      ...arc(18, reach + 1, 15, ({ x, y, lean }) => [
+      ...arc(18, reach + 4, 15, ({ x, y, lean }) => [
         piece(cylinder(1.7, 1.7, 4.2, 8), 0x7f93a8, [x, y, 0], { turn: [0, 0, lean] }),
         piece(cone(0.9, 2.8, 4), WHITE, [x * 0.89, y * 0.87, 0.6], { turn: [0, 0, lean + quarter], stretch: [1, 1, 0.6] }),
       ]),
@@ -90,7 +92,7 @@ export const ARCHES = {
       ...[-1, 1].flatMap((side) => [
         piece(ball(1.7), WHITE, [side * reach * 0.42, 16.4, 0.8]),
         piece(ball(0.9), 0x222222, [side * reach * 0.42, 16.4, 2.1]),
-        piece(blob(3), 0xff8c42, [side * (reach + 1), 0.6, 0]),
+        piece(blob(3), 0xff8c42, [side * (reach + 4), 0.6, 0]),
       ]),
     ],
   }),
@@ -116,7 +118,7 @@ export const ARCHES = {
   rainbow: (reach) => ({
     solid: [
       ...RAINBOW.map((color, i) => piece(ring(reach + 6 - i * 1.3, 0.75, 32, Math.PI), color)),
-      ...[-1, 1].flatMap((side) => [-1, 0, 1].map((i) => piece(blob(4.5 - Math.abs(i)), WHITE, [side * (reach + 3 + i * 4), 0, i * 1.5], { stretch: [1.2, 0.75, 1.2] }))),
+      ...[-1, 1].flatMap((side) => [-1, 0, 1].map((i) => piece(blob(4.5 - Math.abs(i)), WHITE, [side * (reach + 6 + i * 4), 0, i * 1.5], { stretch: [1.2, 0.75, 1.2] }))),
     ],
   }),
 };

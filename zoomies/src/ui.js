@@ -18,6 +18,8 @@ const ITEM_LABELS = {
   zap: 'ZAP',
 };
 const TURN = 'Turn around!';
+// The D-pad moves up and down by a row on the menu for gamepads.
+export const TRACKS_PER_ROW = 5;
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 const percent = (fraction) => `${fraction * 100}%`;
 const lively = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -62,8 +64,8 @@ function say(node, ...parts) {
   return node;
 }
 
-// A choice in the footer can be tapped as well as pressed on a controller.
-const choice = (footer, className, onPress, ...parts) => say(button(footer, className, '', onPress), ...parts);
+// A choice can be tapped as well as pressed on a controller.
+const choice = (parent, className, onPress, ...parts) => say(button(parent, className, '', onPress), ...parts);
 
 function screen(root, name) {
   root.replaceChildren();
@@ -101,12 +103,13 @@ export function showJoin(root, slots, { hub, touchScreen, ios, onStart, onHub })
   if (hub) choice(footer, '', onHub, key(joined ? 'Y' : 'B'), ' Games');
 }
 
-export function showSelect(root, levels, index, laps, { onRace, onBack } = {}) {
+export function showSelect(root, levels, index, laps, { onRace, onBack, onLaps } = {}) {
   const page = screen(root, 'select');
-  const row = element(page, 'tracks');
-  for (const level of levels) trackPicture(element(row, level === levels[index] ? 'suggested' : ''), level);
+  const grid = element(page, 'tracks');
+  grid.style.setProperty('--per-row', TRACKS_PER_ROW);
+  for (const level of levels) trackPicture(element(grid, level === levels[index] ? 'suggested' : ''), level);
   element(page, 'blurb', levels[index].blurb);
-  say(element(page, 'laps'), key('LB'), ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, key('RB'));
+  choice(page, 'laps', onLaps, key('LB'), ` ${laps} ${laps === 1 ? 'lap' : 'laps'} `, key('RB'));
   const guide = element(page, 'guide');
   for (const [item, name] of Object.entries(ITEM_LABELS)) {
     const card = element(guide, 'guide-item');

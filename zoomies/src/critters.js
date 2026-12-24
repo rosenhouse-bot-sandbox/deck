@@ -1,5 +1,5 @@
 import { jackOLantern } from './props.js';
-import { WHITE, ball, blob, box, cone, cylinder, piece, quarter, ring, upright } from './shapes.js';
+import { WHITE, ball, blob, box, cone, cylinder, piece, quarter, ring, alongZ } from './shapes.js';
 
 export const TUMBLEWEED_RADIUS = 1.1;
 
@@ -36,7 +36,7 @@ export const CRITTERS = {
       piece(ball(0.85), 0x26303f, [0, 1.05, 0], { stretch: [1, 1.3, 0.9] }),
       piece(ball(0.7), WHITE, [0, 0.95, 0.24], { stretch: [0.9, 1.25, 0.85] }),
       piece(ball(0.55), 0x26303f, [0, 2.3, 0]),
-      piece(cone(0.16, 0.5, 5), 0xff9a1f, [0, 2.2, 0.65], upright),
+      piece(cone(0.16, 0.5, 5), 0xff9a1f, [0, 2.2, 0.65], alongZ),
       piece(cylinder(0.6, 0.6, 0.22, 9), 0xe23c3c, [0, 1.88, 0]),
       ...[-1, 1].flatMap((side) => [
         piece(ball(0.09, 4), WHITE, [side * 0.22, 2.45, 0.46]),

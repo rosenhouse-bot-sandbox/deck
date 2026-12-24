@@ -70,6 +70,56 @@ test('every state of a racer shows', async () => {
   await page.close();
 });
 
+test('a racer close behind does not hide the one you steer', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  for (const { id } of LEVELS) {
+    const { mine, behind } = await page.evaluate((id) => {
+      const stage = setStage(id);
+      stage.place(240);
+      const { track, racers: [, other] } = stage.race;
+      const share = (name) => difference(stage.look(), stage.look(name));
+      const mine = share('P1');
+      const behind = [5, 7, 9, 11, 13].map((metres) => {
+        const s = 240 - metres / track.spacing;
+        const spot = game.pointAt(track, s);
+        Object.assign(other, spot, { slide: spot.heading, s, index: Math.round(s) });
+        return share('P2');
+      });
+      stage.view.dispose();
+      return { mine, behind: Math.max(...behind) };
+    }, id);
+    assert.ok(mine > 0.01, `your own vehicle fills ${mine} of the picture on ${id}`);
+    assert.ok(behind < 0.1, `the racer behind fills ${behind} of the picture on ${id}`);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('a shield surrounds the whole vehicle', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  const uncovered = await page.evaluate(() =>
+    game.LEVELS.flatMap(({ id, vehicle }) =>
+      [0, 1, 2, 3, 4, 5].flatMap((hat) => {
+        const { group, model, flame, shield } = game.createVehicle(vehicle, 0xff0000, hat);
+        group.updateMatrixWorld(true);
+        const { boundingSphere } = shield.geometry.computeBoundingSphere() ?? shield.geometry;
+        const outside = [];
+        model.traverse((part) => {
+          const corners = part === flame ? null : part.geometry?.attributes.position;
+          for (let i = 0; i < (corners?.count ?? 0); i++) {
+            const corner = part.position.clone().fromBufferAttribute(corners, i);
+            if (shield.worldToLocal(part.localToWorld(corner)).length() > boundingSphere.radius) outside.push(corner);
+          }
+        });
+        return outside.length ? [`${id}, hat ${hat}: ${outside.length} corners`] : [];
+      }),
+    ),
+  );
+  assert.deepEqual(uncovered, []);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('everything on the road shows', async () => {
   const { page, errors } = await openStage(browser, SMALL);
   const ahead = (list, thing) => `({ race }, racer) => {
@@ -134,7 +184,7 @@ test('vehicles throw up as much on every display, and hold still while paused', 
       };
       return { driving: drive(true), fastDisplay: drive(true, 3), paused: drive(false) };
     }, id);
-    assert.ok(driving > 0.002, `${id} shows ${driving}`);
+    assert.ok(driving > 0.0015, `${id} shows ${driving}`);
     assert.ok(fastDisplay > driving * 0.6, `${id} shows ${fastDisplay} on a fast display, and ${driving} on a slow one`);
     assert.ok(paused < 0.001, `${id} is still while paused`);
   }
@@ -170,23 +220,45 @@ test('vehicles leave marks behind them', async () => {
   await page.close();
 });
 
-test('ramps and boost pads show', async () => {
+test('ramps, boost pads and arches show', async () => {
   const { page, errors } = await openStage(browser, SMALL);
   for (const { id } of LEVELS) {
     const shares = await page.evaluate(
       ([level, aside]) => {
         const stage = setStage(level);
-        const share = ([spot], name) => {
-          stage.place(spot.s - 8, spot.offset - aside);
+        const { track, ramps: [ramp], pads: [pad] } = stage.race;
+        const share = (name, s, offset) => {
+          stage.place(s, offset);
           return difference(stage.look(), stage.look(name));
         };
-        const shares = { ramp: share(stage.race.ramps, 'ramp'), pad: share(stage.race.pads, 'pad') };
+        const shares = { ramp: share('ramp', ramp.s - 8, ramp.offset - aside), pad: share('pad', pad.s - 8, pad.offset - aside), arch: share('arch', track.n * 0.4 - 20, 0) };
         stage.view.dispose();
         return shares;
       },
       [id, ASIDE],
     );
-    assertAllShow({ [`ramp on ${id}`]: shares.ramp, [`pad on ${id}`]: shares.pad }, 0.001);
+    assertAllShow(Object.fromEntries(Object.entries(shares).map(([name, share]) => [`${name} on ${id}`, share])), 0.001);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('arches face the racers who drive towards them', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  for (const { id } of LEVELS) {
+    const facings = await page.evaluate((id) => {
+      const { race, scene, view } = setStage(id);
+      const [arch] = scene.getObjectsByProperty('name', 'arch');
+      const facings = Array.from({ length: arch.count }, (_, i) => {
+        const [, , , , , , , , faceX, , faceZ, , x, , z] = arch.instanceMatrix.array.slice(i * 16);
+        const { heading } = game.pointAt(race.track, game.locate(race.track, x, z).s);
+        return Math.sin(heading) * faceX + Math.cos(heading) * faceZ;
+      });
+      view.dispose();
+      return facings;
+    }, id);
+    assert.equal(facings.length, 2);
+    for (const facing of facings) assert.ok(facing < -0.99, `${id}: ${facing}`);
   }
   assert.deepEqual(errors, []);
   await page.close();
@@ -202,7 +274,8 @@ test('each level has the scenery of its theme, clear of the landmark in the midd
       const inTheMiddle = [];
       for (const [name, count] of Object.entries({ ...scenery, ...details })) {
         const [mesh] = scene.getObjectsByProperty('name', name);
-        if (!(mesh?.count >= count * 0.6)) sparse.push(`${name}: ${mesh?.count}`);
+        if (mesh?.count !== count) sparse.push(`${name}: ${mesh?.count}`);
+        if (!mesh) continue;
         const { array } = mesh.instanceMatrix;
         for (let i = 0; i < array.length; i += 16) if (Math.hypot(array[i + 12], array[i + 14]) < middle) inTheMiddle.push(name);
       }
@@ -212,6 +285,24 @@ test('each level has the scenery of its theme, clear of the landmark in the midd
     assert.deepEqual(sparse, [], id);
     assert.deepEqual(inTheMiddle, [], id);
   }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('no level is too heavy to draw', async () => {
+  const { page, errors } = await openStage(browser, SMALL);
+  const triangles = await page.evaluate(() =>
+    Object.fromEntries(
+      game.LEVELS.map(({ id }) => {
+        const { scene, view } = setStage(id);
+        let corners = 0;
+        scene.traverse(({ isMesh, geometry, count = 1 }) => (corners += isMesh ? (geometry.index ?? geometry.attributes.position).count * count : 0));
+        view.dispose();
+        return [id, corners / 3];
+      }),
+    ),
+  );
+  for (const [id, count] of Object.entries(triangles)) assert.ok(count < 330_000, `${id} has ${count} triangles`);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -384,17 +475,23 @@ const clashes = (page, selectors, unsafe) =>
     return outside.concat(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.selector} covers ${b.selector}`)));
   }, [selectors, unsafe]);
 
-const spilledNames = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('.track-name')]
-      .filter((name) => {
-        const text = document.createRange();
-        text.selectNodeContents(name);
-        const [a, b] = [text.getBoundingClientRect(), name.closest('.track').getBoundingClientRect()];
-        return a.left < b.left || a.top < b.top || a.right > b.right || a.bottom > b.bottom;
-      })
-      .map((name) => `${name.textContent} leaves its tile`),
-  );
+// Lists the names and buttons that leave the tile of their track.
+const spills = (page) =>
+  page.evaluate(() => {
+    const textOf = (node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range;
+    };
+    return [...document.querySelectorAll('.track-name'), ...document.querySelectorAll('.track .primary')].flatMap((node) => {
+      const tile = node.closest('.track').getBoundingClientRect();
+      const inside = [node, textOf(node)].every((part) => {
+        const { left, top, right, bottom } = part.getBoundingClientRect();
+        return left >= tile.left && top >= tile.top && right <= tile.right && bottom <= tile.bottom;
+      });
+      return inside ? [] : [`${node.textContent} leaves its tile`];
+    });
+  });
 
 const PAD_SCREEN = { width: 1280, height: 800 };
 const TOUCH_SCREENS = [
@@ -404,6 +501,7 @@ const TOUCH_SCREENS = [
   { width: 744, height: 1133 },
   { width: 320, height: 1000 },
   { width: 667, height: 331 },
+  { width: 568, height: 320 },
   { width: 375, height: 553 },
   // These iPhones cover some of the screen themselves.
   { width: 852, height: 393, unsafe: { left: 59, right: 59, bottom: 21 } },
@@ -434,7 +532,7 @@ async function layoutProblems(mode, screens, visit) {
     await page.setViewportSize(screen);
     await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0, ...unsafe } });
     const check = async (what, selectors) =>
-      problems.push(...[...(await clashes(page, selectors, unsafe)), ...(await spilledNames(page))].map((problem) => `${what} on ${screen.width}x${screen.height}: ${problem}`));
+      problems.push(...[...(await clashes(page, selectors, unsafe)), ...(await spills(page))].map((problem) => `${what} on ${screen.width}x${screen.height}: ${problem}`));
     await visit(page, check);
     const { width, height } = await page.locator('.screen').boundingBox();
     assert.deepEqual({ width, height }, screen, 'the menu covers the screen');

@@ -4,8 +4,9 @@ import { chromium } from 'playwright';
 import { BUTTON, hold, installGamepads, press } from './gamepad.js';
 import { GAME, HUB, startPreview } from './preview.js';
 import { tapSpeakers } from './speakers.js';
+import { LEVELS } from '../src/levels.js';
 
-const LEVEL_IDS = ['circuit', 'dunes', 'lagoon', 'peaks', 'stars', 'candy', 'jungle', 'reef', 'spooky', 'rainbow'];
+const LEVEL_IDS = LEVELS.map(({ id }) => id);
 const TRACKS_PER_ROW = 5;
 let stopPreview;
 let browser;

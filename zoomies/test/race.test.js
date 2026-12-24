@@ -267,6 +267,26 @@ describe('power-ups', () => {
     expect(first.item).toBe(held);
   });
 
+  it('gives one item each time a racer drives through a box, however long they stay', () => {
+    const race = start([{ human: true }, { human: true }]);
+    const [parked, passing] = race.racers;
+    const stay = (racer, seconds) => {
+      onBox(race, racer);
+      steps(race, seconds);
+      const { item } = racer;
+      racer.item = null;
+      return item;
+    };
+    expect(stay(parked, 0.1)).not.toBeNull();
+    expect(stay(parked, 4)).toBeNull();
+    expect(stay(passing, 0.1)).not.toBeNull();
+    place(passing, 300);
+    expect(stay(parked, 4)).toBeNull();
+    place(parked, 300);
+    steps(race, 0.1);
+    expect(stay(parked, 0.1)).not.toBeNull();
+  });
+
   it('leaves boxes alone while carrying an item', () => {
     const race = start();
     const [racer] = race.racers;
@@ -454,9 +474,10 @@ describe('power-ups', () => {
       let turbos = 0;
       for (let i = 0; i < 300; i++) {
         const racer = race.racers[0];
-        for (const box of race.boxes) box.respawn = 0;
         racer.item = null;
-        onBox(race, racer);
+        const box = onBox(race, racer);
+        box.respawn = 0;
+        box.served.clear();
         // Ranking runs after collection, so pin the place the roll will see.
         racer.place = placeOf;
         racer.dist = placeOf === 1 ? 1e6 : -1e6;

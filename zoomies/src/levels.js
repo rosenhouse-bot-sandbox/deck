@@ -94,7 +94,7 @@ export const LEVELS = [
     vehicle: 'cupcake',
     critter: { kind: 'gummy', sway: 2 },
     blurb: 'Cupcake karts on a road of frosting',
-    // A heart.
+    // The road draws a heart.
     points: loop([205, 220, 232, 205, 160, 205, 232, 220, 205, 188, 184, 204, 226, 204, 184, 188]),
     terrain: frosting,
     halfWidth: 11,
@@ -122,7 +122,7 @@ export const LEVELS = [
     vehicle: 'sub',
     critter: { kind: 'crab', sway: 3 },
     blurb: 'Submarines at the bottom of the sea',
-    // A starfish.
+    // The road draws a starfish.
     points: loop([168, 187, 217, 217, 187, 168, 187, 217, 217, 187, 168, 187, 217, 217, 187, 168, 187, 217, 217, 187]),
     terrain: seabed,
     halfWidth: 12,
@@ -136,7 +136,7 @@ export const LEVELS = [
     vehicle: 'broom',
     critter: { kind: 'pumpkin', sway: 1.5 },
     blurb: 'Flying brooms on a moonlit night',
-    // A bone.
+    // The road draws a bone.
     points: loop([105, 112, 140, 205, 235, 215, 235, 205, 140, 112, 105, 112, 140, 205, 235, 215, 235, 205, 140, 112]),
     terrain: moor,
     halfWidth: 10,
@@ -150,7 +150,7 @@ export const LEVELS = [
     vehicle: 'plane',
     critter: { kind: 'cloud', sway: 3 },
     blurb: 'Planes on a rainbow above the clouds',
-    // A cloud.
+    // The road draws a cloud.
     points: loop(
       [235, 215, 175, 190, 205, 190, 175, 215, 235, 205, 155, 125, 115, 125, 155, 205],
       (a) => 22 * Math.sin(a) + 7 * Math.cos(4 * a),

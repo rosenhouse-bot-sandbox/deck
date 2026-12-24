@@ -15,6 +15,8 @@ const KERB = 1.2;
 const FENCE_HEIGHT = 1.1;
 const SUN_DIRECTION = new THREE.Vector3(0.55, 0.6, 0.35);
 const ARCH_SPOTS = [0.4, 0.78];
+// The feet of an arch stand this many metres beyond the verge.
+export const ARCH_FEET = 3;
 const GRID_SLOTS = 6;
 const LAMPS = 3;
 
@@ -141,7 +143,6 @@ const WAVES = `
   vColor.rgb *= 1.0 + 0.16 * wave;`;
 const CHEERING = `
   transformed.y += 0.5 * abs(sin(time * 4.0 + instanceMatrix[3].x * 2.7 + instanceMatrix[3].z * 1.9));`;
-// Light that ripples over the bottom of the sea.
 const CAUSTICS = `
   float glint = sin(position.x * 0.31 + time * 0.9) + sin(position.z * 0.27 - time * 1.1) + sin((position.x + position.z) * 0.19 + time * 0.7);
   vColor.rgb *= 1.0 + 0.09 * glint;`;
@@ -340,13 +341,13 @@ function addBillboards(scene, track, level, yAt) {
 }
 
 function addArches(scene, track, level, yAt) {
-  const reach = level.halfWidth + level.shoulder + 3;
+  const reach = level.halfWidth + level.shoulder + ARCH_FEET;
   const spots = ARCH_SPOTS.map((fraction) => {
     const p = pointAt(track, fraction * track.n);
     // Each faces the racers who drive towards it.
     return { x: p.x, y: yAt(p), z: p.z, turn: p.heading + Math.PI };
   });
-  scatter(scene, ARCHES[level.id](reach), spots);
+  scatter(scene, ARCHES[level.id](reach), spots, { name: 'arch' });
 }
 
 const chevrons = () => {
@@ -416,22 +417,25 @@ function addRamp(scene, track, { s, offset }, yAt) {
   scene.add(Object.assign(new THREE.Mesh(geometry, material), { name: 'ramp' }));
 }
 
+// Racers wear two darker grooves into the road.
+const LANE_EDGES = [-1, -0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62, 1];
+const WORN_LANES = [2, 5];
+
 function addRoad(scene, track, level, theme, yAt, random) {
   const { halfWidth, floating, water } = level;
   const edge = floating ? halfWidth + level.shoulder : halfWidth;
   const inner = edge - KERB;
   const { base, worn, line, bars, stripes } = theme.road;
   const shades = [1, 0.97, 1.03, 0.985].map((shade) => (hex) => new THREE.Color(hex).multiplyScalar(shade).getHex());
-  // Racers wear two darker grooves into the road, unless it has stripes.
-  const across = (stripes ? Array.from({ length: stripes.length + 1 }, (_, i) => (2 * i) / stripes.length - 1) : [-1, -0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62, 1]).map((x) => x * inner);
+  const edges = stripes ? Array.from({ length: stripes.length + 1 }, (_, i) => (2 * i) / stripes.length - 1) : LANE_EDGES;
   const road = new THREE.Mesh(
     ribbon(track, {
-      offsets: across,
+      offsets: edges.map((x) => x * inner),
       yAt: yAt(ROAD_LIFT),
       colorAt: (row, column) => {
         if (stripes) return stripes[column];
         if (bars && row % 12 < 2) return bars;
-        return shades[Math.floor(random() * shades.length)](column === 2 || column === 5 ? worn : base);
+        return shades[Math.floor(random() * shades.length)](WORN_LANES.includes(column) ? worn : base);
       },
     }),
     water
@@ -584,16 +588,12 @@ export function buildWorld(level, track) {
   const course = courseFor(track, level);
   const animated = [addSky(scene, theme, SUN_DIRECTION, random)];
 
-  if (water) {
-    const { material, setTime } = movingMaterial(WAVES);
+  if (!level.floating) {
+    const { material, setTime } = movingMaterial(water ? WAVES : theme.caustics ? CAUSTICS : '');
     addGround(scene, level, theme, random, material);
     animated.push(setTime);
-    addBuoys(scene, track, level);
-  } else if (theme.caustics) {
-    const { material, setTime } = movingMaterial(CAUSTICS);
-    addGround(scene, level, theme, random, material);
-    animated.push(setTime);
-  } else if (!level.floating) addGround(scene, level, theme, random, SOLID);
+  }
+  if (water) addBuoys(scene, track, level);
 
   addRoad(scene, track, level, theme, lifted, random);
   addFences(scene, track, level, theme, lifted(0));

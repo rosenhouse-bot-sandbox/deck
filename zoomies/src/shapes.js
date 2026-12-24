@@ -9,9 +9,9 @@ export const ball = (radius, detail = 8) => new THREE.SphereGeometry(radius, det
 export const ring = (radius, tube, sides = 14, turn = Math.PI * 2) => new THREE.TorusGeometry(radius, tube, 6, sides, turn);
 
 export const quarter = Math.PI / 2;
-export const FIFTH = (2 * Math.PI) / 5;
-// Stands a cylinder's axis along z.
-export const upright = { turn: [quarter, 0, 0] };
+export const fifth = (2 * Math.PI) / 5;
+// Lays a cylinder's axis along z.
+export const alongZ = { turn: [quarter, 0, 0] };
 
 export const WOOD = 0x7a4f2a;
 export const WHITE = 0xffffff;
