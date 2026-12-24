@@ -73,7 +73,7 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
       // `dist` counts samples travelled since the start line. It is negative on the grid.
       dist: s - track.n,
       offset: lane,
-      lane: lane + (rng() - 0.5) * 4,
+      lane: entrant.guided ? lane : lane + (rng() - 0.5) * 4,
       offroad: false,
       wall: false,
       place: id + 1,
@@ -81,6 +81,8 @@ export function createRace({ track, level, entrants, laps = 3, rng = Math.random
       finishTime: null,
       item: null,
       itemHeld: 0,
+      // A press waits here while the racer spins.
+      usePressed: false,
       useDelay: 1 + rng() * 3,
       // These count down, in seconds.
       boost: 0,
@@ -186,8 +188,7 @@ function moveRacer(race, racer, input, dt) {
     (racer.offroad ? level.offroad : 1);
   const steer = input.steer * (racer.flying ? AIR_STEERING : 1);
   const controls = racer.spin > 0 ? IDLE : { ...input, steer };
-  const { grip, turnRate } = level.handling;
-  const handling = racer.guided ? { ...level.handling, grip: Math.max(grip, GUIDED_GRIP), turnRate: turnRate * GUIDED_TURN } : level.handling;
+  const handling = racer.guided ? { ...level.handling, grip: GUIDED_GRIP, turnRate: level.handling.turnRate * GUIDED_TURN } : level.handling;
   stepVehicle(racer, controls, handling, dt, { topSpeed, thrust: boosting ? BOOST_THRUST : 1 });
 
   let spot = locate(track, racer.x, racer.z, racer.index);
@@ -228,7 +229,7 @@ function collect(race, racer) {
       racer.item = rollItem(race.rng, behindness(race, racer));
       racer.itemHeld = 0;
       tally(racer, 'pickups');
-      race.events.push({ type: 'pickup', racer });
+      race.events.push({ type: 'pickup', racer, item: racer.item });
     }
   }
   for (const coin of race.coins) {
@@ -244,7 +245,9 @@ function collect(race, racer) {
 
 function pressButton(race, racer, input, dt) {
   if (racer.item !== null) racer.itemHeld += dt;
-  if (!input.use || racer.spin > 0 || racer.finished) return;
+  racer.usePressed ||= Boolean(input.use);
+  if (!racer.usePressed || racer.spin > 0 || racer.finished) return;
+  racer.usePressed = false;
   if (racer.item !== null) useItem(race, racer);
   else if (racer.honk <= 0) {
     racer.honk = HONK_GAP;

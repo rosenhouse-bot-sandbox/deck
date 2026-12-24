@@ -49,6 +49,32 @@ describe('createTouchPad', () => {
     expect(pad.read().pressed.x).toBe(false);
   });
 
+  it('allows a tap some time and some reach, in any direction', () => {
+    const tapped = (reach, time) => {
+      const pad = createTouchPad();
+      pad.down(finger(1, 0));
+      pad.move(finger(1, 0, 10, reach));
+      pad.up(finger(1, 0, time, reach));
+      return pad.read().pressed.x;
+    };
+    expect(tapped(11, 240)).toBe(true);
+    expect(tapped(14, 240)).toBe(false);
+    expect(tapped(11, 260)).toBe(false);
+  });
+
+  it('uses the item as soon as a finger lands on its button, once, and still steers', () => {
+    const pad = createTouchPad();
+    pad.down({ ...finger(1, 0), onItem: true });
+    expect(pad.read().pressed.x).toBe(true);
+    pad.move(finger(1, 110));
+    expect(pad.read()).toEqual({ slide: 0.5, pressed: { x: false } });
+    pad.up(finger(1, 110, 100));
+    pad.down({ ...finger(1, 0), onItem: true });
+    pad.read();
+    pad.up(finger(1, 0, 100));
+    expect(pad.read().pressed.x).toBe(false);
+  });
+
   it('taps with a second finger while the first one steers', () => {
     const pad = createTouchPad();
     pad.down(finger(1, 0));
@@ -56,7 +82,8 @@ describe('createTouchPad', () => {
     pad.down(finger(2, 700, 1000));
     pad.move(finger(2, 706, 1010));
     pad.up(finger(2, 706, 1100));
-    expect(pad.read()).toEqual({ slide: 0.5, pressed: { x: true } });
+    pad.move(finger(1, 220));
+    expect(pad.read()).toEqual({ slide: 1, pressed: { x: true } });
   });
 
   it('hands the steering to the finger that stays', () => {
@@ -73,6 +100,7 @@ describe('createTouchPad', () => {
   it('knows whether the player has learned to drag', () => {
     const pad = createTouchPad();
     pad.down(finger(1, 0));
+    pad.move(finger(1, 0, 0, 50));
     pad.up(finger(1, 0));
     expect(pad.hasDragged()).toBe(false);
     pad.down(finger(1, 0));
@@ -90,7 +118,11 @@ describe('createTouchPad', () => {
     pad.up(finger(2, 0));
     pad.reset();
     pad.move(finger(1, 100));
+    pad.up(finger(1, 100));
     expect(pad.read()).toEqual({ slide: 0, pressed: { x: false } });
+    pad.down(finger(3, 0));
+    pad.move(finger(3, 110));
+    expect(pad.read().slide).toBeCloseTo(0.5);
   });
 });
 

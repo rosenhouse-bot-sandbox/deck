@@ -78,7 +78,10 @@ describe('entrantsFor', () => {
     expect(entrants.map((e) => e.name)).toEqual(['P2', 'P3', 'Bot 1', 'Bot 2', 'Bot 3', 'Bot 4']);
     expect(entrants[1]).toEqual({ human: true, name: 'P3', pad: 5, assist: true, color: slots[2].color });
     expect(new Set(entrants.map((e) => e.color)).size).toBe(6);
-    for (const bot of entrants.slice(2)) expect(bot.skill).toBeLessThan(1);
+    for (const bot of entrants.slice(2)) {
+      expect(bot.skill).toBeGreaterThan(0.85);
+      expect(bot.skill).toBeLessThan(1);
+    }
   });
 });
 

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import playwright, { devices } from 'playwright';
 import { BUTTON, hold, installGamepads } from './gamepad.js';
-import { GAME, startPreview } from './preview.js';
+import { GAME, HUB, startPreview } from './preview.js';
+import { tapSpeakers } from './speakers.js';
 import { ITEM_HELP } from '../src/messages.js';
 
 // CI also runs this file in WebKit, the engine of every iPad and iPhone browser.
@@ -46,6 +47,23 @@ const touchScreenAndMouse = () => {
   window.matchMedia = (query) => (query === '(any-pointer: coarse)' ? { matches: true } : matchMedia(query));
 };
 
+// Puts fingers down one after the other, and lifts none. Only Chromium lets a test do this.
+async function pressTogether(page, ...points) {
+  const phone = await page.context().newCDPSession(page);
+  for (let i = 1; i <= points.length; i++) {
+    await phone.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points.slice(0, i).map(([x, y], id) => ({ x, y, id })) });
+  }
+}
+
+// Records whether the page ignored taps when each screen appeared.
+const recordHolds = () => {
+  window.held = {};
+  new MutationObserver(() => (window.held[document.body.dataset.screen] ??= document.querySelector('#ui').inert)).observe(document, {
+    subtree: true,
+    attributeFilter: ['data-screen'],
+  });
+};
+
 const trackIs = (page, id) => page.waitForSelector(`button.suggested[data-level=${id}]`);
 
 // Drags a finger across the middle of the screen.
@@ -81,9 +99,13 @@ test('one tap starts a race, which plays by touch', async () => {
   await drag(page, 60);
   await page.locator('.drag-hint').waitFor({ state: 'hidden' });
 
+  await page.waitForFunction((help) => help.includes(document.querySelector('.toast-text')?.textContent), Object.values(ITEM_HELP), { timeout: 60000 });
   await page.waitForSelector('.use:not([data-item=horn])', { timeout: 60000 });
-  await page.waitForFunction((help) => help.includes(document.querySelector('.toast-text')?.textContent), Object.values(ITEM_HELP));
   await page.touchscreen.tap(300, 400);
+  await page.waitForSelector('.use[data-item=horn]');
+
+  await page.waitForSelector('.use:not([data-item=horn])', { timeout: 60000 });
+  await page.locator('.use').dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch' });
   await page.waitForSelector('.use[data-item=horn]');
   assert.deepEqual(errors, []);
   await context.close();
@@ -93,14 +115,66 @@ test('a touch player pauses, resumes and quits', async () => {
   const { page, errors, context } = await open();
   await tap(page, 'button.suggested');
   await screenIs(page, 'race');
-  await tap(page, '.pause-button');
+  await page.getByRole('button', { name: 'Pause' }).tap();
   await screenIs(page, 'pause');
   await tap(page, '.primary');
   await screenIs(page, 'race');
   await tap(page, '.pause-button');
-  await tap(page, 'button:not(.primary)');
+  await page.waitForTimeout(100);
+  const quit = await page.locator('button:not(.primary)').boundingBox();
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(quit.x + quit.width / 2, quit.y + quit.height / 2);
   await screenIs(page, 'home');
+  await page.waitForTimeout(300);
+  await screenIs(page, 'home');
+  await tap(page, 'button.suggested');
+  await screenIs(page, 'race');
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the pause button works while another finger steers', { skip: engine !== 'chromium' }, async () => {
+  const { page, context } = await open();
+  await tap(page, 'button.suggested');
+  await screenIs(page, 'race');
+  const { x, y, width, height } = await page.locator('.pause-button').boundingBox();
+  await pressTogether(page, [300, 500], [x + width / 2, y + height / 2]);
+  await screenIs(page, 'pause');
+  await context.close();
+});
+
+test('a finger that the system takes away stops steering', async () => {
+  const { page, context } = await open();
+  await tap(page, 'button.suggested');
+  await screenIs(page, 'race');
+  await page.locator('.touch-surface').evaluate((node) => {
+    const send = (type, clientX) => node.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true, clientX, clientY: 300 }));
+    send('pointerdown', 300);
+    send('pointercancel', 300);
+    send('pointermove', 400);
+  });
+  await page.waitForTimeout(500);
+  assert.ok(await page.locator('.drag-hint').isVisible());
+  await context.close();
+});
+
+test('a touch race has sound, and a pause is silent', async () => {
+  const { page, context } = await open(IPAD, tapSpeakers);
+  const loudness = () => page.evaluate(() => window.loudness());
+  await tap(page, 'button.suggested');
+  await screenIs(page, 'race');
+  await page.waitForFunction(() => window.loudness() > 0.01);
+  await tap(page, '.pause-button');
+  await screenIs(page, 'pause');
+  await page.waitForTimeout(800);
+  assert.ok((await loudness()) < 0.001);
+  await context.close();
+});
+
+test('the home screen leads back to the other games', async () => {
+  const { page, context } = await open();
+  await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
+  await tap(page, '.hub');
+  await page.waitForURL(HUB);
   await context.close();
 });
 
@@ -117,11 +191,10 @@ test('a race pauses when the game goes out of sight', async () => {
 });
 
 test('the results lead to the next track, the same track or all tracks', async () => {
-  const { page, errors, context } = await open();
+  const { page, errors, context } = await open(IPAD, recordHolds);
   const raceOneLap = async () => {
     await screenIs(page, 'race');
-    await page.waitForSelector('body[data-screen=results] .choices[inert]', { timeout: 120000 });
-    await page.waitForSelector('.choices:not([inert])');
+    await page.waitForSelector('body[data-screen=results]', { timeout: 120000 });
   };
   for (const laps of [4, 5, 1]) {
     await tap(page, '.laps');
@@ -129,6 +202,7 @@ test('the results lead to the next track, the same track or all tracks', async (
   }
   await tap(page, 'button.suggested');
   await raceOneLap();
+  assert.equal(await page.evaluate(() => window.held.results), true, 'a tap meant for the race presses nothing');
   assert.equal(await page.locator('.place.human .name').textContent(), 'You');
   await trackIs(page, 'dunes');
   await tap(page, '.choices button:has-text("Race again")');
@@ -139,6 +213,8 @@ test('the results lead to the next track, the same track or all tracks', async (
   await trackIs(page, 'lagoon');
   await tap(page, '.choices button:has-text("All tracks")');
   await screenIs(page, 'home');
+  await trackIs(page, 'lagoon');
+  await page.reload();
   await trackIs(page, 'lagoon');
   assert.deepEqual(errors, []);
   await context.close();
@@ -158,8 +234,10 @@ test('the game remembers the last track and the laps', async () => {
 test('a gamepad press opens the join screen, and a touch goes back', async () => {
   const { page, errors, context } = await open();
   await screenIs(page, 'home');
-  await pressUntil(page, 0, BUTTON.b, 'body[data-screen=join]');
+  await pressUntil(page, 0, BUTTON.y, 'body[data-screen=join]');
   await inputIs(page, 'pad');
+  assert.equal(page.url(), GAME);
+  assert.match(await page.locator('.footer').textContent(), /touch the screen/);
   await tap(page, '.title');
   await screenIs(page, 'home');
   await inputIs(page, 'touch');
@@ -171,6 +249,23 @@ test('a gamepad press opens the join screen, and a touch goes back', async () =>
   await page.waitForTimeout(500);
   await screenIs(page, 'join');
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a touch takes over from a gamepad that is gone', async () => {
+  const { page, context } = await open();
+  await pressUntil(page, 0, BUTTON.a, '.slot.joined');
+  await hold(page, 0, [BUTTON.start]);
+  await screenIs(page, 'select');
+  await hold(page, 0, []);
+  await pressUntil(page, 0, BUTTON.a, 'body[data-screen=race]');
+  await page.touchscreen.tap(300, 400);
+  await page.waitForTimeout(300);
+  await screenIs(page, 'race');
+  await page.evaluate(() => navigator.getGamepads().fill(null));
+  await page.waitForTimeout(300);
+  await page.touchscreen.tap(300, 400);
+  await screenIs(page, 'home');
   await context.close();
 });
 
@@ -217,9 +312,10 @@ test('the game plays offline, without keeping old builds', { skip: engine !== 'c
   await context.setOffline(true);
   await page.reload();
   await screenIs(page, 'home');
-  const pictures = await page.evaluate(() =>
-    Promise.all([...document.querySelectorAll('.track')].map(({ dataset }) => fetch(`./tracks/${dataset.level}.webp`).then((response) => response.ok))),
-  );
+  const pictures = await page.evaluate(() => {
+    const urls = [...document.querySelectorAll('.track')].map((track) => getComputedStyle(track).backgroundImage.match(/url\("(.*)"\)/)[1]);
+    return Promise.all(urls.map((url) => fetch(url).then((response) => response.ok)));
+  });
   assert.deepEqual(pictures, Array(5).fill(true));
   assert.deepEqual(errors, []);
   await context.close();

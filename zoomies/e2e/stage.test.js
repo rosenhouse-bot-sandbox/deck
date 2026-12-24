@@ -264,25 +264,28 @@ test('the HUD shows items, coins, messages, paint and a map to each player', asy
 });
 
 // Lists the pairs of visible elements that overlap, and the elements that leave the screen.
-const clashes = (page, selectors) =>
-  page.evaluate((selectors) => {
+const clashes = (page, selectors, unsafe) =>
+  page.evaluate(([selectors, { top = 0, right = 0, bottom = 0, left = 0 }]) => {
     const boxes = selectors.flatMap((selector) =>
       [...document.querySelectorAll(selector)].map((node) => ({ selector, ...node.getBoundingClientRect().toJSON() })).filter(({ width }) => width > 0),
     );
-    const outside = boxes.filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((b) => `${b.selector} leaves the screen`);
+    const outside = boxes.filter((b) => b.left < left || b.top < top || b.right > innerWidth - right || b.bottom > innerHeight - bottom).map((b) => `${b.selector} leaves the screen`);
     const overlap = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return outside.concat(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.selector} covers ${b.selector}`)));
-  }, selectors);
+  }, [selectors, unsafe]);
 
 const PAD_SCREEN = { width: 1280, height: 800 };
 const TOUCH_SCREENS = [
   { width: 1180, height: 820 },
   { width: 1024, height: 690 },
+  { width: 834, height: 1194 },
   { width: 744, height: 1133 },
-  { width: 844, height: 390 },
+  { width: 320, height: 1000 },
   { width: 667, height: 331 },
-  { width: 390, height: 844 },
   { width: 375, height: 553 },
+  // These iPhones cover some of the screen themselves.
+  { width: 852, height: 393, unsafe: { left: 59, right: 59, bottom: 21 } },
+  { width: 393, height: 852, unsafe: { top: 59, bottom: 34 } },
 ];
 
 // Lists what does not fit on `screens`, in the menus and the HUD of `mode`.
@@ -304,9 +307,11 @@ async function layoutProblems(mode, screens, visit) {
     };
   }, mode);
   const problems = [];
-  for (const screen of screens) {
+  const phone = await page.context().newCDPSession(page);
+  for (const { unsafe = {}, ...screen } of screens) {
     await page.setViewportSize(screen);
-    const check = async (what, selectors) => problems.push(...(await clashes(page, selectors)).map((clash) => `${what} on ${screen.width}x${screen.height}: ${clash}`));
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0, ...unsafe } });
+    const check = async (what, selectors) => problems.push(...(await clashes(page, selectors, unsafe)).map((clash) => `${what} on ${screen.width}x${screen.height}: ${clash}`));
     await visit(page, check);
     const { width, height } = await page.locator('.screen').boundingBox();
     assert.deepEqual({ width, height }, screen, 'the menu covers the screen');
@@ -318,6 +323,10 @@ async function layoutProblems(mode, screens, visit) {
 
 test('the menus and the HUD fit the screen of a Steam Deck', async () => {
   const problems = await layoutProblems('pad', [PAD_SCREEN], async (page, check) => {
+    for (const joined of [true, false]) {
+      await page.evaluate((joined) => game.showJoin(ui, [1, 2, 3, 4].map((color) => ({ joined, color })), { hub: true, touchScreen: true }), joined);
+      await check('join', ['.title', '.slot', '.footer > *']);
+    }
     await page.evaluate(() => game.showSelect(ui, game.LEVELS, 0, 3));
     await check('select', ['.track', '.blurb', '.laps', '.guide', '.controls', '.footer']);
     for (const players of [1, 2, 3, 4]) {
@@ -374,7 +383,7 @@ test('only what to press next is green', async () => {
     };
     const slots = [{ joined: true, color: 0 }, { joined: false, color: 0 }];
     const screens = {
-      join: () => game.showJoin(ui, slots, { hub: true }),
+      join: () => game.showJoin(ui, slots, { hub: true, touchScreen: true }),
       select: () => game.showSelect(ui, game.LEVELS, 0, 3),
       pause: () => game.showPause(ui, 'P1'),
       results: () => game.showResults(ui, race),
@@ -394,9 +403,9 @@ test('only what to press next is green', async () => {
     select: ['A: race!'],
     pause: ['A: keep racing'],
     results: ['A: next race'],
-    home: ['▶ RACE!'],
-    touchPause: ['▶ Keep racing'],
-    touchResults: ['▶ NEXT'],
+    home: ['RACE!'],
+    touchPause: ['Keep racing'],
+    touchResults: ['NEXT'],
   });
   assert.deepEqual(errors, []);
   await page.close();

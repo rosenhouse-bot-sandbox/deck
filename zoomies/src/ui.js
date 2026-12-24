@@ -56,12 +56,11 @@ function screen(root, name) {
 function trackPicture(node, level) {
   node.classList.add('track');
   node.dataset.level = level.id;
-  node.style.backgroundImage = `url('./tracks/${level.id}.webp')`;
   element(node, 'track-name', level.name, 'span');
   return node;
 }
 
-export function showJoin(root, slots, { hub }) {
+export function showJoin(root, slots, { hub, touchScreen }) {
   const page = screen(root, 'join');
   element(page, 'title', 'ZOOMIES');
   const row = element(page, 'slots');
@@ -76,7 +75,7 @@ export function showJoin(root, slots, { hub }) {
   if (slots.some((s) => s.joined)) {
     element(footer, 'primary', '☰ Start: pick a race', 'span');
     element(footer, '', 'B: leave', 'span');
-  }
+  } else if (touchScreen) element(footer, '', 'Or touch the screen to play', 'span');
   if (hub) element(footer, '', 'Y: back to hub', 'span');
 }
 
@@ -100,16 +99,16 @@ export function showSelect(root, levels, index, laps) {
   element(footer, '', 'B: back', 'span');
 }
 
-// The first screen on a touch screen. A tap on any track starts a race there.
+// Shows the first screen for a touch player. A tap on any track starts a race there. `onLaps` returns the new number of laps.
 export function showHome(root, levels, index, laps, { onRace, onLaps, onHub }) {
   const page = screen(root, 'home');
   const bar = element(page, 'bar');
   element(bar, 'title', 'ZOOMIES');
-  button(bar, 'laps', `Laps: ${laps}`, onLaps);
+  const lapsButton = button(bar, 'laps', `Laps: ${laps}`, () => (lapsButton.textContent = `Laps: ${onLaps()}`));
   if (onHub) button(bar, 'hub', 'More games', onHub);
   const grid = element(page, 'tracks');
   const suggested = trackPicture(button(grid, 'suggested', '', () => onRace(index)), levels[index]);
-  element(suggested, 'primary', '▶ RACE!', 'span');
+  element(suggested, 'primary go', 'RACE!', 'span');
   levels.forEach((level, i) => {
     if (i !== index) trackPicture(button(grid, '', '', () => onRace(i)), level);
   });
@@ -127,7 +126,7 @@ export function showTouchPause(root, { onResume, onQuit }) {
   const page = screen(root, 'pause');
   element(page, 'title', 'Paused');
   const choices = element(page, 'choices');
-  button(choices, 'primary', '▶ Keep racing', onResume);
+  button(choices, 'primary go', 'Keep racing', onResume);
   button(choices, '', 'Quit race', onQuit);
 }
 
@@ -151,14 +150,11 @@ export function showResults(root, race) {
   element(element(resultsPage(root, race), 'footer'), 'primary', 'A: next race', 'span');
 }
 
-// Returns a function that lets the player choose.
 export function showTouchResults(root, race, next, { onNext, onAgain, onHome }) {
   const choices = element(resultsPage(root, race), 'choices');
-  element(trackPicture(button(choices, 'suggested', '', onNext), next), 'primary', '▶ NEXT', 'span');
+  element(trackPicture(button(choices, 'suggested', '', onNext), next), 'primary go', 'NEXT', 'span');
   button(choices, '', 'Race again', onAgain);
   button(choices, '', 'All tracks', onHome);
-  choices.inert = true;
-  return () => (choices.inert = false);
 }
 
 // Lays the race controls over the HUD. Returns a function that shows the racer's item, or the horn.
@@ -172,9 +168,16 @@ export function showTouchControls(root, pad, onPause) {
   element(hint, 'hand');
   element(hint, '', 'Drag to steer');
   for (const [type, handle] of Object.entries({ pointerdown: 'down', pointermove: 'move', pointerup: 'up', pointercancel: 'cancel' })) {
-    surface.addEventListener(type, ({ pointerId, clientX, clientY, timeStamp }) => pad[handle]({ id: pointerId, x: clientX, y: clientY, time: timeStamp }));
+    surface.addEventListener(type, ({ pointerId, clientX, clientY, timeStamp, target }) =>
+      pad[handle]({ id: pointerId, x: clientX, y: clientY, time: timeStamp, onItem: use.contains(target) }),
+    );
   }
-  button(root, 'pause-button', '❚❚', onPause).ariaLabel = 'Pause';
+  // Without this, a drag from the edge of the screen makes Safari leave the page.
+  surface.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+  const pause = button(root, 'pause-button', '❚❚', onPause);
+  pause.ariaLabel = 'Pause';
+  // A finger sends no click while another one steers.
+  pause.addEventListener('pointerdown', onPause);
   return (item) => {
     hint.hidden = pad.hasDragged();
     use.dataset.item = item ?? 'horn';

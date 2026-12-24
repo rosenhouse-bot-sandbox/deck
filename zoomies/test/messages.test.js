@@ -69,7 +69,7 @@ describe('messages', () => {
 });
 
 describe('item tips', () => {
-  const pickup = (item, human = true) => ({ type: 'pickup', racer: { human, item } });
+  const pickup = (item, human = true) => ({ type: 'pickup', item, racer: { human, item: null } });
 
   it('explain every power-up, once', () => {
     const tips = createItemTips();

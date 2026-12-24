@@ -49,6 +49,27 @@
   --tint: #ffffff;
 }
 
+/* Each track's picture. Set `data-level` on anything that shows one. */
+[data-level='circuit'] {
+  --picture: url('./tracks/circuit.webp');
+}
+
+[data-level='dunes'] {
+  --picture: url('./tracks/dunes.webp');
+}
+
+[data-level='lagoon'] {
+  --picture: url('./tracks/lagoon.webp');
+}
+
+[data-level='peaks'] {
+  --picture: url('./tracks/peaks.webp');
+}
+
+[data-level='stars'] {
+  --picture: url('./tracks/stars.webp');
+}
+
 .icon {
   width: 1.6em;
   height: 1.6em;
@@ -104,12 +125,22 @@ body[data-input='touch'] {
   }
 }
 
-/* What to press next. */
+/* Marks what to press next. */
 .primary {
   padding: 0.3em 1em;
   border-radius: 1em;
   background: #15803d;
   border: 2px solid #fff;
+}
+
+.go::before {
+  content: '';
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  margin-inline-end: 0.35em;
+  display: inline-block;
+  background: currentColor;
+  mask: url('./icons/go.svg') center / contain no-repeat;
 }
 
 canvas,
@@ -139,6 +170,8 @@ canvas,
   align-items: center;
   justify-content: center;
   gap: 2vh;
+  box-sizing: border-box;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
   background: #0b103066;
 }
 
@@ -191,15 +224,13 @@ canvas,
   font-size: 0.9em;
 }
 
-/* A track's picture, with its name below. */
-.track,
-button.track {
+.track {
   display: flex;
   align-items: end;
   justify-content: center;
   overflow: hidden;
   padding: 0.5em;
-  background: #0b1030 50% 65% / cover;
+  background: var(--picture) 50% 65% / cover #0b1030;
   box-shadow: inset 0 -4em 2.5em -2.2em #0b1030f0;
 }
 
@@ -209,7 +240,6 @@ button.track {
 }
 
 .select {
-  box-sizing: border-box;
   padding-block-end: 10vh;
 
   & .tracks {
@@ -236,9 +266,7 @@ button.track {
 }
 
 .home {
-  box-sizing: border-box;
   gap: 0.8em;
-  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
 
   & .bar {
     display: flex;
@@ -280,7 +308,6 @@ button.track {
   }
 }
 
-/* The track to race next, with the button to race it on its picture. */
 button.suggested {
   justify-content: space-between;
   gap: 0.5em;
@@ -300,15 +327,16 @@ button.suggested {
 }
 
 .choices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
   justify-content: center;
   gap: 0.8em;
   font-size: 1.2em;
 
   & .suggested {
-    inline-size: min(22em, 100%);
+    grid-column: span 2;
+    inline-size: 100%;
+    min-inline-size: min(18em, 90vw);
     block-size: 7em;
   }
 
@@ -325,7 +353,7 @@ button.suggested {
 @media (orientation: landscape) {
   .results:has(.choices) {
     display: grid;
-    grid-template-columns: auto minmax(0, 20em);
+    grid-template-columns: repeat(2, auto);
     place-content: center;
     column-gap: 2em;
 
@@ -335,10 +363,11 @@ button.suggested {
     }
 
     & .places {
-      font-size: min(1.5em, 2vw);
+      font-size: max(12px, min(1.5em, 1.8vw));
     }
 
     & .suggested {
+      min-inline-size: 0;
       block-size: min(10em, 28vh);
     }
   }
@@ -387,13 +416,14 @@ button.suggested {
 
 .places {
   display: grid;
+  max-inline-size: 100%;
   gap: 0.8vh;
-  font-size: min(1.5em, 3.5vw);
+  font-size: max(12px, min(1.5em, 3.5vw));
 }
 
 .place {
   display: grid;
-  grid-template-columns: 3em 4em 5em 13em;
+  grid-template-columns: 3em 4em 5em minmax(0, 13em);
   padding: 0.6vh 2vw;
   border-radius: 1vh;
   background: #fff2;
@@ -409,7 +439,7 @@ button.suggested {
 }
 
 .award {
-  margin-inline-start: 1.5em;
+  margin-inline-start: 1em;
   color: #ffe14d;
 
   &::before {
@@ -716,7 +746,6 @@ body[data-input='touch'] {
   background: #0b103099;
   border: 0.2em solid var(--tint);
   color: var(--tint);
-  pointer-events: none;
 
   & .icon {
     font-size: 1.7em;
@@ -745,17 +774,16 @@ body[data-input='touch'] {
   inset-inline: 0;
   inline-size: fit-content;
   margin-inline: auto;
-  bottom: 6%;
+  bottom: calc(var(--edge-bottom) + 0.8em);
+  display: grid;
+  justify-items: center;
+  font-size: 1.4em;
+  pointer-events: none;
 
   /* Clears the item button. */
   @media (orientation: portrait) {
     bottom: calc(var(--edge-bottom) + 5.6em);
   }
-
-  display: grid;
-  justify-items: center;
-  font-size: 1.4em;
-  pointer-events: none;
 
   &[hidden] {
     display: none;
@@ -783,7 +811,7 @@ body[data-input='touch'] {
   }
 }
 
-#ui .pause-button {
+.pause-button {
   position: absolute;
   top: var(--edge-top);
   left: 50%;

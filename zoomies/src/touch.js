@@ -20,8 +20,10 @@ export function createTouchPad() {
   let tapped = false;
   let dragged = false;
   return {
-    down({ id, x, y, time }) {
-      fingers.set(id, { x, from: { x, y, time }, tap: true });
+    // A finger that lands on the item button uses the item at once, and steers like any other.
+    down({ id, x, y, time, onItem = false }) {
+      if (onItem) tapped = true;
+      fingers.set(id, { x, from: { x, y, time }, tap: !onItem });
       steering ??= id;
     },
     move({ id, x, y }) {
@@ -29,10 +31,9 @@ export function createTouchPad() {
       if (!finger) return;
       if (id === steering) slide += (x - finger.x) / ROAD_DRAG;
       finger.x = x;
-      if (Math.hypot(x - finger.from.x, y - finger.from.y) > TAP_REACH) {
-        finger.tap = false;
-        dragged = true;
-      }
+      const across = Math.abs(x - finger.from.x);
+      if (Math.hypot(across, y - finger.from.y) > TAP_REACH) finger.tap = false;
+      if (across > TAP_REACH) dragged = true;
     },
     up({ id, time }) {
       const finger = fingers.get(id);
@@ -49,7 +50,7 @@ export function createTouchPad() {
       slide = 0;
       tapped = false;
     },
-    // Returns whether the player has ever dragged.
+    // Returns whether the player has ever steered.
     hasDragged: () => dragged,
     // Returns what happened since the last read.
     read() {

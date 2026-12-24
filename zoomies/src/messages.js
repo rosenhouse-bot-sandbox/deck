@@ -40,9 +40,9 @@ export const messagesFor = (event, laps) => everyMessage(event, laps).filter(({ 
 // Returns a function like `messagesFor` that explains each power-up to a player who gets it for the first time.
 export function createItemTips() {
   const explained = new Set();
-  return ({ type, racer }) => {
-    if (type !== 'pickup' || !racer.human || explained.has(racer.item)) return [];
-    explained.add(racer.item);
-    return [{ racer, text: ITEM_HELP[racer.item] }];
+  return ({ type, racer, item }) => {
+    if (type !== 'pickup' || !racer.human || explained.has(item)) return [];
+    explained.add(item);
+    return [{ racer, text: ITEM_HELP[item] }];
   };
 }

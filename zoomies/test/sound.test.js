@@ -118,6 +118,11 @@ describe('sound effects', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('plays one sound for every item picked up', () => {
+    for (const item of Object.keys(ITEMS)) expect(soundOf({ type: 'pickup', racer: human, item }, 3)).toBe('pickup');
+    expect(SOUNDS.pickup).toBeDefined();
+  });
+
   it('plays a fanfare for the last lap', () => {
     expect(soundOf({ type: 'lap', lap: 2 }, 3)).toBe('lap');
     expect(soundOf({ type: 'lap', lap: 3 }, 3)).toBe('final-lap');

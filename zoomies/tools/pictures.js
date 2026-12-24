@@ -1,11 +1,11 @@
-// Takes the picture of each track that the menus show, into public/tracks.
+// Takes the picture of each track that the menus show, into src/tracks.
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { openStage, startStage } from '../e2e/stage.js';
 import { LEVELS } from '../src/levels.js';
 
 const SIZE = { width: 640, height: 480 };
-// Where on each track a pack of racers looks best, as a fraction of a lap.
+// A pack of racers looks best here on each track, as a fraction of a lap.
 const SPOTS = { circuit: 0.055, dunes: 0.44, lagoon: 0.06, peaks: 0.44, stars: 0.235 };
 const PACK = [
   { along: 0, across: -1, boost: 2 },
@@ -38,7 +38,7 @@ for (const { id } of LEVELS) {
     },
     [id, SPOTS[id], PACK],
   );
-  await writeFile(new URL(`../public/tracks/${id}.webp`, import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
+  await writeFile(new URL(`../src/tracks/${id}.webp`, import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
 }
 await browser.close();
 await stopStage();

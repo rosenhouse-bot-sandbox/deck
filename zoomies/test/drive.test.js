@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { guidedInput } from '../src/ai.js';
 import { STEP, createDriver } from '../src/drive.js';
 import { LEVELS, trackFor } from '../src/levels.js';
 import { soloEntrants } from '../src/lobby.js';
 import { COUNTDOWN, createRace } from '../src/race.js';
 import { TOUCH } from '../src/touch.js';
+import { pointAt } from '../src/track.js';
+import { seeded } from './driving.js';
 
 const level = LEVELS[0];
 const track = trackFor(level);
@@ -93,18 +96,26 @@ describe('createDriver', () => {
   });
 });
 
+it('a guided racer turns no harder than a player can', () => {
+  const track = trackFor(LEVELS[0]);
+  const { x, z } = pointAt(track, 100, 0);
+  for (const lane of [-1000, 1000]) {
+    const { steer } = guidedInput({ x, z, s: 100, slide: 0, lane }, track);
+    expect(Math.abs(steer)).toBeLessThanOrEqual(1);
+  }
+});
+
 describe.each(LEVELS)('a guided racer on $name', (level) => {
-  const slide = (share) => new Map([[TOUCH, { slide: share, pressed: {} }]]);
+  const slide = (share, x = false) => new Map([[TOUCH, { slide: share, pressed: { x } }]]);
   const race = (entrants = soloEntrants().slice(0, 1), seed = 5) => {
-    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const race = createRace({ track: trackFor(level), level, entrants, rng });
+    const race = createRace({ track: trackFor(level), level, entrants, rng: seeded(seed) });
     const advance = createDriver(race);
     const run = (seconds, share = 0) => {
       advance(slide(share), STEP);
       for (let i = 1; i < seconds * 60; i++) advance(slide(0), STEP);
     };
     run(COUNTDOWN);
-    return { race, racer: race.racers[0], run };
+    return { race, racer: race.racers[0], advance, run };
   };
 
   it('drives itself, and crosses the road within a second of a drag', () => {
@@ -133,12 +144,21 @@ describe.each(LEVELS)('a guided racer on $name', (level) => {
     expect(racer.speed).toBeGreaterThan(level.handling.maxSpeed);
   });
 
-  it('does not win by doing nothing', () => {
-    const places = [1, 2, 3].map((seed) => {
-      const { racer, run } = race(soloEntrants(), seed);
-      for (let i = 0; i < 200 && !racer.finished; i++) run(1);
+  it('keeps to its place on the grid until a finger moves it', () => {
+    const { racer } = race();
+    expect(racer.lane).toBe(racer.offset);
+  });
+
+  const placesOver = (seeds, tapping) =>
+    seeds.map((seed) => {
+      const { racer, advance } = race(soloEntrants(), seed);
+      while (!racer.finished) advance(slide(0, tapping && racer.item !== null), STEP);
       return racer.place;
     });
-    expect(places.reduce((sum, place) => sum + place) / 3).toBeGreaterThan(2);
+
+  it('does well with power-ups, but does not win by doing nothing', () => {
+    const seeds = [1, 2, 3, 4, 5];
+    expect(Math.min(...placesOver(seeds, true))).toBeLessThan(3);
+    expect(placesOver(seeds, false)).not.toContain(1);
   });
 });

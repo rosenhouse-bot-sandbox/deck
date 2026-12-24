@@ -18,8 +18,9 @@ const MAX_LAPS = 5;
 // A is also the throttle, so these screens ignore input at first.
 const RESULTS_HOLD = 3;
 const SELECT_HOLD = 1.5;
-// Keeps a tap meant for a power-up from pressing a button on the results.
-const TAP_HOLD = 0.7;
+// A new menu ignores taps until the player has not tapped for this many milliseconds,
+// so that neither a double tap nor a tap meant for a power-up presses its buttons.
+const TAP_HOLD = 700;
 // Strength from 0 to 1, and milliseconds.
 const RUMBLES = { hit: [0.7, 250], bump: [0.3, 120], land: [0.4, 120], jackpot: [0.3, 200], knock: [0.2, 80] };
 
@@ -35,9 +36,11 @@ const hub = !matchMedia('(display-mode: fullscreen), (display-mode: standalone)'
 
 // `body[data-input]` is `touch` for the one player of a touch screen, and `pad` for players with gamepads.
 const setMode = (mode) => (document.body.dataset.input = mode);
+const screenIs = (name) => document.body.dataset.screen === name;
 const isTouch = () => document.body.dataset.input === 'touch';
-const isRacing = () => ['race', 'pause'].includes(document.body.dataset.screen);
 const touchScreen = matchMedia('(any-pointer: coarse)').matches;
+let lastTouch = -Infinity;
+addEventListener('pointerdown', () => (lastTouch = performance.now()), { capture: true });
 for (const type of ['touchend', 'click']) addEventListener(type, () => audio.unlock(), { capture: true });
 
 const saved = createSaved();
@@ -50,8 +53,10 @@ let update = null;
 // Only touch players need tips, as the level select explains the power-ups to the others.
 const itemTips = createItemTips();
 
+// The gamepads that were there on the last frame.
+let connected = new Set();
+
 const anyPressed = (input, button) => [...input.values()].some((pad) => pad.pressed[button]);
-const nextLevel = () => (levelIndex + 1) % LEVELS.length;
 
 function leaveRace() {
   session?.view.dispose();
@@ -60,20 +65,23 @@ function leaveRace() {
   backdrop = createBackdrop(LEVELS[levelIndex]);
 }
 
-function enterHome() {
-  leaveRace();
-  drawHome();
-  update = () => {};
+function holdTaps() {
+  root.inert = true;
+  update = () => {
+    if (performance.now() - lastTouch > TAP_HOLD) root.inert = false;
+  };
 }
 
-function drawHome() {
+function enterHome() {
+  leaveRace();
+  holdTaps();
   showHome(root, LEVELS, levelIndex, laps, {
     onRace: startAt,
     onLaps() {
       laps = (laps % MAX_LAPS) + 1;
       audio.play('menu');
       saved.write({ levelIndex, laps });
-      drawHome();
+      return laps;
     },
     onHub: hub && (() => (location.href = HUB_URL)),
   });
@@ -82,20 +90,19 @@ function drawHome() {
 function startAt(index) {
   leaveRace();
   levelIndex = index;
-  saved.write({ levelIndex, laps });
   enterRace();
 }
 
 function enterJoin() {
   leaveRace();
-  showJoin(root, slots, { hub });
+  showJoin(root, slots, { hub, touchScreen });
   update = (input) => {
     const outcome = updateLobby(slots, input);
     if (outcome === 'hub' && hub) location.href = HUB_URL;
     if (outcome === 'start') return enterSelect();
     if (outcome === 'changed') {
       audio.play('menu');
-      showJoin(root, slots, { hub });
+      showJoin(root, slots, { hub, touchScreen });
     }
   };
 }
@@ -121,6 +128,7 @@ function enterSelect() {
 
 function enterRace() {
   const level = LEVELS[levelIndex];
+  saved.write({ levelIndex, laps });
   const entrants = isTouch() ? soloEntrants() : entrantsFor(slots);
   const race = createRace({ track: trackFor(level), level, entrants, laps });
   const humans = race.racers.filter((racer) => racer.human);
@@ -187,14 +195,15 @@ function enterTouchPause() {
 function enterTouchResults() {
   session.engines.mute();
   const raced = levelIndex;
-  levelIndex = nextLevel();
+  levelIndex = (levelIndex + 1) % LEVELS.length;
   saved.write({ levelIndex, laps });
-  const accept = showTouchResults(root, session.race, LEVELS[levelIndex], {
+  showTouchResults(root, session.race, LEVELS[levelIndex], {
     onNext: () => startAt(levelIndex),
     onAgain: () => startAt(raced),
     onHome: enterHome,
   });
-  update = after(TAP_HOLD, accept);
+  lastTouch = performance.now();
+  holdTaps();
 }
 
 function enterResults() {
@@ -213,9 +222,11 @@ function frame(now) {
   if (quality.frame(dt)) setSharpness(renderer, quality.scale);
   const input = pads.poll();
   const padUsed = [...input.values()].some((pad) => Object.values(pad.pressed).some(Boolean));
-  if (padUsed && isTouch() && !isRacing()) enterMode('pad');
+  connected = new Set(input.keys());
   if (isTouch()) input.set(TOUCH, touchPad.read());
-  update(input, dt);
+  // The press that opens the join screen does nothing else there.
+  if (padUsed && isTouch() && screenIs('home')) enterMode('pad');
+  else update(input, dt);
   if (session) {
     session.view.update(now / 1000, dt);
     session.view.render(renderer, session.rects);
@@ -230,11 +241,11 @@ function enterMode(mode) {
   else enterJoin();
 }
 
-// A touch takes over only from a join screen that nobody has joined.
+// A touch takes over when nobody plays with a gamepad.
 addEventListener(
   'touchend',
   (event) => {
-    if (isTouch() || document.body.dataset.screen !== 'join' || slots.some((slot) => slot.joined)) return;
+    if (isTouch() || slots.some((slot) => slot.joined && connected.has(slot.pad))) return;
     // The click that follows would press what the home screen puts under the finger.
     event.preventDefault();
     enterMode('touch');
@@ -243,7 +254,7 @@ addEventListener(
 );
 // Nobody steers a game that is out of sight.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && isTouch() && document.body.dataset.screen === 'race') enterTouchPause();
+  if (document.hidden && isTouch() && screenIs('race')) enterTouchPause();
 });
 
 navigator.serviceWorker?.register('./sw.js');

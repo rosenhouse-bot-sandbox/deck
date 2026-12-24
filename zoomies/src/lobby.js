@@ -44,5 +44,5 @@ export function entrantsFor(slots) {
   return [...humans, ...bots(GRID_SIZE - humans.length, 0.86, 0.03)];
 }
 
-// Lists the racers for a touch screen's one player. A guided racer never leaves the road, so the bots are faster.
-export const soloEntrants = () => [{ human: true, name: 'You', color: PLAYER_COLORS[0], pad: TOUCH, guided: true }, ...bots(GRID_SIZE - 1, 0.92, 0.02)];
+// Lists the racers for a touch screen's one player. A guided racer rarely leaves the road, so the bots are faster.
+export const soloEntrants = () => [{ human: true, name: 'You', color: PLAYER_COLORS[0], pad: TOUCH, guided: true }, ...bots(GRID_SIZE - 1, 0.95, 0.02)];
