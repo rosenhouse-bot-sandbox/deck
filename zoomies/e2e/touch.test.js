@@ -345,3 +345,15 @@ test('a mouse click does not switch to touch', async () => {
   await inputIs(page, 'pad');
   await context.close();
 });
+
+// The home screen holds taps for a moment, and the join screen must not inherit that.
+test('the join screen takes taps even when it follows the home screen at once', async () => {
+  const { page, context } = await open();
+  await pressUntil(page, 0, BUTTON.y, 'body[data-screen=join]');
+  await tap(page, '.title');
+  await screenIs(page, 'home');
+  await hold(page, 0, [BUTTON.y]);
+  await screenIs(page, 'join');
+  assert.equal(await page.locator('#ui').evaluate((ui) => ui.inert), false);
+  await context.close();
+});

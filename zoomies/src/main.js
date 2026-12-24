@@ -95,6 +95,8 @@ function startAt(index) {
 
 function enterJoin() {
   leaveRace();
+  // The home screen may still be holding taps.
+  root.inert = false;
   showJoin(root, slots, { hub, touchScreen });
   update = (input) => {
     const outcome = updateLobby(slots, input);
