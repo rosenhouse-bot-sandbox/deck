@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { catalog } from '../catalog.mjs';
 
 const HUB = fileURLToPath(new URL('../site', import.meta.url));
@@ -16,6 +16,9 @@ const A = 0;
 const START = 9;
 const RIGHT = 15;
 const DOWN = 13;
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/18.6 Mobile/15E148 Safari/604.1';
+// An iPad calls itself a Mac, and only its touch points give it away.
+const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.6 Safari/605.1.15';
 
 // A site like the deployed one: the hub at the root and one folder per game.
 function buildSite() {
@@ -54,7 +57,8 @@ before(async () => {
   });
   await new Promise((resolve) => server.listen(0, resolve));
   origin = `http://localhost:${server.address().port}/`;
-  browser = await chromium.launch();
+  // CI also runs this file in WebKit, the engine of every iPad and iPhone browser.
+  browser = await (process.env.E2E_BROWSER === 'webkit' ? webkit : chromium).launch();
 });
 
 after(async () => {
@@ -62,8 +66,10 @@ after(async () => {
   server?.close();
 });
 
-async function open({ held = [], reducedMotion = 'no-preference' } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion });
+async function open({ held = [], reducedMotion = 'no-preference', viewport = { width: 1280, height: 800 }, userAgent, touchPoints, games, unplugged } = {}) {
+  const page = await browser.newPage({ viewport, reducedMotion, userAgent });
+  if (touchPoints) await page.addInitScript((n) => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => n }), touchPoints);
+  if (games) await page.route('**/games.json', (route) => route.fulfill({ json: TITLES.slice(1, games + 1).map((title) => ({ title, url: `${folder(title)}/`, cover: null })) }));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
@@ -73,6 +79,7 @@ async function open({ held = [], reducedMotion = 'no-preference' } = {}) {
     const set = (buttons, axes = [0, 0]) => localStorage.setItem(KEY, JSON.stringify({ buttons, axes }));
     if (!localStorage.getItem(KEY)) set(initial);
     navigator.getGamepads = () => {
+      if (window.unplugged) return [null, null, null, null];
       const { buttons, axes } = JSON.parse(localStorage.getItem(KEY));
       const button = (i) => ({ pressed: buttons.includes(i), value: +buttons.includes(i) });
       return [{ index: 0, connected: true, axes, buttons: Array.from({ length: 17 }, (_, i) => button(i)) }, null, null, null];
@@ -83,19 +90,27 @@ async function open({ held = [], reducedMotion = 'no-preference' } = {}) {
       window.transitioned = (await e.viewTransition?.ready.then(() => true, () => false)) ?? false;
     });
   }, held);
+  // Browsers hide a controller until one of its buttons is pressed.
+  if (unplugged) await page.addInitScript(() => (window.unplugged = true));
   await page.goto(origin);
   await page.waitForSelector('#games a');
   return { page, errors };
 }
 
 const hold = (page, buttons, axes) => page.evaluate(([b, a]) => window.fakePad(b, a), [buttons, axes]);
-// Headless Chromium can draw as few as 25 frames a second, so a press lasts several frames.
+// Waits for the hub to read the pad, however slowly the browser draws.
+// The hub asked for this frame first, and a second frame could repeat a held direction.
+// The hub may have left the page by then.
+const read = (page) => page.evaluate(() => new Promise(requestAnimationFrame)).catch(() => {});
 async function press(page, button, times = 1) {
   for (let i = 1; i < times; i++) await press(page, button);
+  // The hub ignores a button that was already down when it first looked.
+  await read(page);
   await hold(page, [button]);
-  await page.waitForTimeout(150);
-  await hold(page, []);
-  await page.waitForTimeout(150);
+  await read(page);
+  // Leaving the page can interrupt the first try.
+  await hold(page, []).catch(() => hold(page, []));
+  await read(page);
 }
 const selected = (page) =>
   page.evaluate(() => {
@@ -267,4 +282,111 @@ test('an A held when the hub is restored from the back-forward cache does nothin
   await page.waitForTimeout(300);
   assert.equal(page.url(), origin);
   await page.close();
+});
+
+const layout = (page) =>
+  page.evaluate(() => {
+    const main = document.querySelector('main');
+    // Measures the list items, as the selected link grows.
+    const cards = [...document.querySelectorAll('#games li')].map((li) => li.getBoundingClientRect().toJSON());
+    return { cards, main: main.getBoundingClientRect().toJSON(), sideways: main.scrollWidth - main.clientWidth, width: innerWidth };
+  });
+
+test('on a phone every card fits the screen, either way up', async () => {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { width: 750, height: 340 }, { width: 900, height: 320 }]) {
+    for (const games of [2, 13]) {
+      const { page } = await open({ viewport, userAgent: IPHONE, games });
+      const { cards, main, sideways, width } = await layout(page);
+      const where = `${games} games on ${viewport.width}x${viewport.height}`;
+      assert.equal(sideways, 0, where);
+      for (const card of cards) {
+        assert.ok(card.left >= 0 && card.right <= width, `${where}: a card sticks out sideways`);
+        assert.ok(card.height <= main.height, `${where}: a card is taller than the screen`);
+        if (viewport.width < 600) assert.ok(card.width >= width - 48, `${where}: a card is only ${card.width} wide`);
+      }
+      await page.close();
+    }
+  }
+});
+
+test('two games sit large and centred on big screens', async () => {
+  for (const viewport of [{ width: 1194, height: 834 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }]) {
+    const { page } = await open({ viewport, games: 2 });
+    const { cards: [first, second], main, width } = await layout(page);
+    const where = `${viewport.width}x${viewport.height}`;
+    assert.ok(first.width >= 440 && first.width <= 600, `${where}: cards are ${first.width} wide`);
+    assert.equal(first.top, second.top, `${where}: not side by side`);
+    assert.ok(Math.abs(first.left - (width - second.right)) <= 2, `${where}: not centred across`);
+    assert.ok(Math.abs(first.top - main.top - (main.bottom - first.bottom)) <= 2, `${where}: not centred down`);
+    await page.close();
+  }
+});
+
+test('on an upright iPad two games stack, large', async () => {
+  const { page } = await open({ viewport: { width: 834, height: 1194 }, userAgent: IPAD, touchPoints: 5, games: 2 });
+  const { cards: [first, second] } = await layout(page);
+  assert.equal(first.left, second.left);
+  assert.ok(first.width >= 440);
+  await page.close();
+});
+
+const ringed = (page) => page.evaluate(() => document.querySelector('#games a:focus-visible') !== null);
+
+test('iPhones and iPads show no controller hints and no selection ring', async () => {
+  for (const device of [{ userAgent: IPHONE }, { userAgent: IPAD, touchPoints: 5 }]) {
+    const { page } = await open({ ...device, unplugged: true });
+    assert.equal(await page.locator('footer').isVisible(), false);
+    assert.equal(await ringed(page), false);
+    // A keyboard or controller that is really used still gets a ring.
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await ringed(page), true);
+    await page.close();
+  }
+  for (const device of [{}, { userAgent: IPAD }]) {
+    const { page } = await open(device);
+    assert.equal(await page.locator('footer').isVisible(), true);
+    assert.equal(await ringed(page), true);
+    await page.close();
+  }
+});
+
+test('says on screen that the games could not be loaded', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 } });
+  await page.route('**/games.json', (route) => route.fulfill({ status: 500 }));
+  await page.goto(origin);
+  const message = page.getByText('Could not load the list of games.');
+  await message.waitFor();
+  // Measures the words, not the padded box around them.
+  const words = await message.evaluate((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    return range.getBoundingClientRect().toJSON();
+  });
+  const main = await page.locator('main').boundingBox();
+  assert.ok(words.left >= 16 && words.bottom <= main.y + main.height, `the message is at ${words.left}, ${words.top}`);
+  await page.close();
+});
+
+// The press that wakes a controller is not passed on, so it must show what the next one opens.
+test('an iPad rings the selection as soon as a controller appears', async () => {
+  const { page } = await open({ userAgent: IPAD, touchPoints: 5, unplugged: true });
+  await page.waitForTimeout(150);
+  assert.equal(await ringed(page), false);
+  await page.evaluate(() => (window.unplugged = false));
+  await page.waitForTimeout(150);
+  assert.equal(await ringed(page), true);
+  await page.close();
+});
+
+test('the controller hints do not show before the script has hidden them', async () => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto(origin);
+  assert.equal(await page.locator('footer').isVisible(), false);
+  await page.close();
+});
+
+test('a game title sits on its card', async () => {
+  const { page } = await open();
+  const colour = await page.locator('#games a').last().evaluate((a) => getComputedStyle(a).backgroundColor);
+  assert.equal(colour, 'rgb(28, 34, 48)');
 });

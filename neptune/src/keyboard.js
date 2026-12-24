@@ -12,10 +12,10 @@ const STEPS = { [BUTTON.up]: [-1, 0], [BUTTON.down]: [1, 0], [BUTTON.left]: [0, 
 const wrap = (i, length) => (i + length) % length;
 
 // An on-screen keyboard for names and math answers.
-export function createKeyboard(element, type) {
+export function createKeyboard(element, type, ringed) {
   let row = 2;
   let column = 0;
-  const focus = () => buttons[row][column].focus({ focusVisible: true });
+  const focus = () => buttons[row][column].focus({ focusVisible: ringed() });
   const close = () => (element.hidden = true);
   const buttons = ROWS.map((keys, r) => {
     const line = document.createElement('div');

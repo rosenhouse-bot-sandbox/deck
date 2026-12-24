@@ -132,4 +132,8 @@ describe('firstMode', () => {
     expect(firstMode({ touchScreen: true, hover: true })).toBe('pad');
     expect(firstMode({ touchScreen: false, hover: false })).toBe('pad');
   });
+
+  it('starts an iPhone or iPad in touch mode, even with a trackpad', () => {
+    expect(firstMode({ touchScreen: true, hover: true, ios: true })).toBe('touch');
+  });
 });

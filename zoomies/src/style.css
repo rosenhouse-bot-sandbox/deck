@@ -190,6 +190,9 @@ canvas,
   gap: 1.5em;
   font-size: 1.3em;
   white-space: pre;
+
+  /* A button drops the space between a controller button and its word. */
+  & button { gap: 0.35em; }
 }
 
 .slots {
@@ -373,6 +376,35 @@ button.suggested {
   }
 }
 
+/* These match an Xbox controller, in every game. */
+#ui kbd {
+  display: inline-grid;
+  place-content: center;
+  box-sizing: border-box;
+  min-inline-size: 1.5em;
+  block-size: 1.5em;
+  margin-inline-end: 0.15em;
+  padding-inline: 0.25em;
+  border-radius: 1em;
+  background: #3a4252;
+  color: #fff;
+  box-shadow: 0 0 0 0.1em #fff9;
+  font: inherit;
+  font-size: 0.85em;
+  line-height: 1;
+  text-shadow: none;
+  vertical-align: 0.05em;
+
+  &[data-key='A'] { background: #3fb34f; }
+  &[data-key='B'] { background: #d9434e; }
+  &[data-key='X'] { background: #2f7fd9; }
+  &[data-key='Y'] { background: #c99412; }
+}
+
+/* iPhones and iPads are played by touch, so button names would only confuse. */
+.ios #ui kbd,
+.ios .controls { display: none; }
+
 .controls {
   max-inline-size: 90vw;
   text-align: center;
@@ -418,7 +450,7 @@ button.suggested {
   display: grid;
   max-inline-size: 100%;
   gap: 0.8vh;
-  font-size: max(12px, min(1.5em, 3.5vw));
+  font-size: max(14px, min(1.5em, 3.5vw));
 }
 
 .place {

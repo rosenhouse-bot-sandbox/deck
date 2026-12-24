@@ -4,6 +4,11 @@ const list = document.querySelector('#games');
 const status = document.querySelector('#status');
 const SELECTED = 'hub.selected';
 
+// An iPad calls itself a Mac, so it is told apart by its touch screen.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// iPhones and iPads are played by touch, so controller hints would only confuse.
+document.querySelector('footer').hidden = IOS;
+
 const remembered = () => {
   try {
     return sessionStorage.getItem(SELECTED);
@@ -50,8 +55,10 @@ function current() {
 }
 
 // Focusing a card also scrolls it into view.
-function select(link) {
-  link?.focus({ focusVisible: true });
+function select(link, focusVisible = true) {
+  // A card that already has focus would keep its old ring.
+  if (link && link === document.activeElement) link.blur();
+  link?.focus({ focusVisible });
 }
 
 // Returns whether there was a card to move to.
@@ -87,7 +94,11 @@ function poll(now) {
   let dir = null;
   let launcher = null;
   for (const pad of pads) {
-    if (!readers.has(pad.index)) readers.set(pad.index, createButtons());
+    if (!readers.has(pad.index)) {
+      readers.set(pad.index, createButtons());
+      // The press that woke this pad does nothing, so show what the next one opens.
+      select(current());
+    }
     const pressed = readers.get(pad.index)(pad);
     dir ??= direction(pad);
     if (pressed.includes(BUTTON.a) || pressed.includes(BUTTON.start)) launcher ??= pad;
@@ -109,7 +120,7 @@ async function load() {
     if (!response.ok) throw new Error(response.statusText);
     const games = await response.json();
     list.append(...games.map(card));
-    select(current());
+    select(current(), !IOS);
   } catch {
     status.textContent = 'Could not load the list of games.';
   }

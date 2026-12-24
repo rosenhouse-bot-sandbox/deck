@@ -8,7 +8,11 @@ const TAP_TIME = 250;
 const TAP_REACH = 12;
 
 // A Steam Deck has a touch screen too, but it also has trackpads, which hover.
-export const firstMode = ({ touchScreen, hover }) => (touchScreen && !hover ? 'touch' : 'pad');
+// An iPad's trackpad does not make it a Steam Deck.
+export const firstMode = ({ touchScreen, hover, ios }) => (ios || (touchScreen && !hover) ? 'touch' : 'pad');
+
+// An iPad calls itself a Mac, so it is told apart by its touch screen.
+export const isIos = ({ userAgent, maxTouchPoints }) => /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 
 // Turns fingers into what a guided racer's driver reads: `slide`, the share of the road to move right by, and taps.
 // Each finger is { id, x, y, time }.
