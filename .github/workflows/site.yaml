@@ -42,6 +42,7 @@ jobs:
         run: |
           (cd zoomies && npx playwright install --with-deps webkit && npm run e2e:webkit)
           (cd neptune && npx playwright install webkit && npm run e2e:webkit)
+          (cd paint-a-fish && npx playwright install webkit && npm run e2e:webkit)
       - name: Add the hub and its catalog
         run: |
           cp -r hub/site/. _site/
