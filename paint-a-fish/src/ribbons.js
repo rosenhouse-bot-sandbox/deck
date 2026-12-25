@@ -1,4 +1,5 @@
 import { lengthOf } from './school.js';
+import { smooth } from './view.js';
 
 const POINTS = 15;
 // The place of a fish is at this part of its length, counted from its mouth.
@@ -6,7 +7,6 @@ export const PIVOT = 0.4;
 const WAVES = 4;
 const PERSPECTIVE = 0.5;
 
-const smooth = (t) => t * t * (3 - 2 * t);
 const steps = (count) => Array.from({ length: count }, (_, i) => i / (count - 1));
 
 // A ribbon is a picture on a strip that bends along a line. At each point of the line, `nx` and `ny` lead from it to
@@ -63,13 +63,10 @@ export function plantRibbon({ x, y, width, height, sway = 0, phase = 0 }, time) 
 export const flatRibbon = ({ x, y, width, height }) =>
   [0, 1].map((u) => ({ x: x + (u - 0.5) * width, y, nx: 0, ny: height / 2, u, shade: 1 }));
 
-// A pipe is as long as the view needs, and has a bulge where a fish is passing.
-export function pipeRibbon({ from, to, y, radius, bulge }, left, right) {
-  const start = Math.max(from, left);
-  const end = Math.min(to, right);
-  if (start >= end) return [];
+// A pipe has a bulge where a fish is passing.
+export function pipeRibbon({ from, to, y, radius, bulge }) {
   return steps(48).map((t) => {
-    const x = start + t * (end - start);
+    const x = from + t * (to - from);
     const swell = bulge === null ? 0 : 0.28 * Math.exp(-(((x - bulge) / 0.28) ** 2));
     return { x, y, nx: 0, ny: radius * (1 + swell), u: x, shade: 1 + swell * 0.3 };
   });

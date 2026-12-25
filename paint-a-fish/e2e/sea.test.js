@@ -39,8 +39,49 @@ test('a fish swims in the tank, and not in the studio', async () => {
   assert.ok(start.count > 150, `${start.count} pixels of fish`);
   const later = await page.evaluate(() => (run(3), findMagenta()));
   assert.ok(Math.hypot(later.x - start.x, later.y - start.y) > 25, 'it moved');
-  assert.equal(await page.evaluate(() => (sea.lookAt('studio'), run(1.5), findMagenta().count)), 0);
-  assert.ok(await page.evaluate(() => (sea.lookAt('tank'), run(1.5), findMagenta().count > 150)));
+  assert.equal(await page.evaluate(() => (sea.lookAt('studio'), run(1.6), findMagenta().count)), 0);
+  assert.ok(await page.evaluate(() => (sea.lookAt('tank'), run(1.6), findMagenta().count > 150)));
+});
+
+test('the studio is a second tank, with other water, and a room between the two', async () => {
+  const [tank, leaving, both, studio] = await page.evaluate(() => {
+    setSea();
+    const look = () => colorsAt([3, 40], [100, 110], [200, 110], [300, 110]);
+    const tank = look();
+    sea.lookAt('studio');
+    run(0.2);
+    const leaving = colorsAt([200, 4])[0];
+    run(0.48);
+    const both = look();
+    run(1);
+    return [tank, leaving, both, look()];
+  });
+  const isBlue = ([red, green, blue]) => blue > green && green > red + 40;
+  const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
+  const isRoom = ([red, green, blue]) => red > green && green > blue;
+  assert.ok(tank.every(isBlue), `the tank: ${tank.join(' | ')}`);
+  assert.ok(isRoom(leaving), `the room shows as soon as the view pulls back: ${leaving}`);
+  assert.ok(isBlue(both[1]) && isRoom(both[2]) && isLilac(both[3]), `both: ${both.join(' | ')}`);
+  assert.ok(studio.slice(1).every(isLilac) && !isLilac(studio[0]), `the studio and its frame: ${studio.join(' | ')}`);
+});
+
+test('the view tells when it is there', async () => {
+  const arrivals = await page.evaluate(() => {
+    setSea();
+    let count = 0;
+    const arrive = () => count++;
+    const counts = [];
+    sea.lookAt('tank', arrive);
+    counts.push(count);
+    sea.lookAt('studio', arrive);
+    run(1);
+    counts.push(count);
+    run(1);
+    counts.push(count);
+    run(1);
+    return [...counts, count];
+  });
+  assert.deepEqual(arrivals, [1, 1, 2, 2], 'at once when it is there already, and once after a move');
 });
 
 test('the view glides between the tank and the studio, or cuts for people who prefer less motion', async () => {
@@ -50,7 +91,7 @@ test('the view glides between the tank and the studio, or cuts for people who pr
       setSea(options && { reducedMotion: () => true });
       const { fish, picture } = magentaFish();
       sea.release(fish, picture, { x: 0, y: 0, width: 100, height: 54 }, () => {});
-      run(5.5);
+      run(6);
       sea.lookAt('studio');
       return findMagenta().count > 0;
     }, options);
@@ -67,18 +108,18 @@ test('the view turns back from where it is', async () => {
     sea.lookAt('tank');
     return [before, findMagenta().left];
   });
-  assert.ok(Math.abs(before - after) < 15, `${before} to ${after}`);
+  assert.ok(Math.abs(before - after) < 20, `${before} to ${after}`);
 });
 
 test('a painted fish starts where it was, goes through the pipe and lands in the tank', async () => {
   const seen = await page.evaluate(() => {
     setSea();
-    sea.lookAt('studio', true);
+    sea.lookAt('studio', () => {}, true);
     const { fish, picture } = magentaFish();
     window.arrivals = 0;
     sea.release(fish, picture, { x: 130, y: 80, width: 200, height: 108 }, () => window.arrivals++);
     const frames = [{ ...findMagenta(), arrivals: 0 }];
-    for (let i = 0; i < 50; i++) frames.push((run(0.12), { ...findMagenta(), arrivals: window.arrivals }));
+    for (let i = 0; i < 56; i++) frames.push((run(0.12), { ...findMagenta(), arrivals: window.arrivals }));
     return frames;
   });
   for (const [side, at] of Object.entries({ left: 130, right: 330, top: 80, bottom: 188 })) {
@@ -98,7 +139,7 @@ test('a painted fish starts where it was, goes through the pipe and lands in the
 test('the view glides to the studio right after a fish arrives', async () => {
   const counts = await page.evaluate(() => {
     setSea();
-    sea.lookAt('studio', true);
+    sea.lookAt('studio', () => {}, true);
     const { fish, picture } = magentaFish();
     let arrived = false;
     sea.release(fish, picture, { x: 130, y: 80, width: 200, height: 108 }, () => (arrived = true));
@@ -106,7 +147,7 @@ test('the view glides to the studio right after a fish arrives', async () => {
     run(0.3);
     sea.lookAt('studio');
     const early = findMagenta().count;
-    run(1);
+    run(1.6);
     return [early, findMagenta().count];
   });
   assert.ok(counts[0] > 150);

@@ -97,7 +97,24 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
   position: absolute;
   right: calc(var(--edge) + env(safe-area-inset-right));
   bottom: calc(var(--edge) + 6px + env(safe-area-inset-bottom));
+  justify-content: center;
+  width: clamp(88px, 18vmin, 150px);
+  aspect-ratio: 1;
+  padding: 0;
+  svg { width: 62%; height: 62%; }
 }
+#tank[data-fish='0'] .new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ripple 1.8s ease-out infinite;
+  }
+}
+@keyframes ripple { from { opacity: 0.9; } to { opacity: 0; scale: 1.5; } }
 
 #picker {
   display: grid;
@@ -105,9 +122,8 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
   gap: var(--edge);
 
   header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-  .hub, .back { grid-area: 1 / 1; justify-self: start; }
-  &:not([data-fish='0']) .hub, &[data-fish='0'] .back { display: none; }
-  h1 { grid-area: 1 / 2; margin: 0; color: #fff; font-size: clamp(1.6rem, 6vmin, 3rem); text-shadow: 0 2px 8px rgb(16 49 79 / 0.5); }
+  .back { justify-self: start; }
+  h1 { margin: 0; font-size: clamp(1.6rem, 6vmin, 3rem); }
 
   ul {
     display: grid;

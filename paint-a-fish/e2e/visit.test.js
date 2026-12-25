@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SPECIES } from '../src/species/index.js';
 import { engine, launch } from './browser.js';
-import { IPAD, PAINT_ALL, drag, fishInTank, open, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
+import { IPAD, PAINT_ALL, drag, fishInTank, open, openPicker, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
 import { HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -19,7 +19,8 @@ after(async () => {
 
 test('a child picks a fish, paints it, and finds it in the tank on every visit', async () => {
   const { page, errors, context } = await open(browser, { device: { ...IPAD, reducedMotion: 'no-preference' } });
-  await screenIs(page, 'picker');
+  assert.equal(await fishInTank(page), '0 fish in the tank');
+  await openPicker(page);
   assert.equal(await page.locator('#picker li').count(), SPECIES.length);
   await paintAndRelease(page);
   assert.equal(await fishInTank(page), '1 fish in the tank');
@@ -28,11 +29,8 @@ test('a child picks a fish, paints it, and finds it in the tank on every visit',
   await page.reload();
   await screenIs(page, 'tank');
   assert.equal(await fishInTank(page), '1 fish in the tank');
-  await tap(page, 'Paint a fish');
-  await screenIs(page, 'picker');
+  await openPicker(page);
   await tap(page, '‹ Tank');
-  await screenIs(page, 'tank');
-  await tap(page, 'Paint a fish');
   await paintAndRelease(page, 'Tiger Shark');
   await savedFish(page, 2);
   await page.reload();
@@ -105,16 +103,28 @@ test('a double tap goes only one screen on', async () => {
     const { x, y, width, height } = await page.locator(selector).boundingBox();
     for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
   };
-  await screenIs(page, 'picker');
-  await page.getByRole('button', { name: 'Red Drum' }).waitFor();
-  await page.waitForFunction(() => !document.querySelector('#picker').inert);
+  const settled = (name) => page.waitForFunction((name) => document.body.dataset.screen === name && !document.getElementById(name).inert, name);
+  await settled('tank');
+  await doubleTap('.new');
+  await settled('picker');
   await doubleTap('li:nth-child(6)');
-  await screenIs(page, 'easel');
+  await settled('easel');
   assert.equal(await page.locator('.release').evaluate(({ inert }) => inert), true, 'nothing is painted yet');
-  await page.waitForFunction(() => !document.querySelector('#easel').inert);
   await drag(page, PAINT_ALL);
   await doubleTap('#easel .back');
   await screenIs(page, 'picker');
+  await context.close();
+});
+
+test('the buttons of a tank appear when the view is there', async () => {
+  const { page, context } = await open(browser, { device: { ...IPAD, reducedMotion: 'no-preference' } });
+  await screenIs(page, 'tank');
+  const press = (selector) => page.evaluate((selector) => (document.querySelector(selector).click(), document.body.dataset.screen), selector);
+  assert.equal(await press('.new'), 'moving');
+  assert.equal(await page.locator('button').filter({ visible: true }).count(), 0);
+  await screenIs(page, 'picker');
+  assert.equal(await press('#picker .back'), 'moving');
+  await screenIs(page, 'tank');
   await context.close();
 });
 
@@ -139,7 +149,7 @@ test('fish are saved after the system drops the connection to the storage', asyn
       };
     },
   });
-  await screenIs(page, 'picker');
+  await screenIs(page, 'tank');
   assert.ok(await page.evaluate(() => window.connections.map((connection) => connection.close()).length) > 0);
   await paintAndRelease(page);
   await savedFish(page, 1);

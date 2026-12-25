@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { engine, launch } from './browser.js';
-import { PAINT_ALL, RELEASE, choose, drag, open, pick, savedFish, screenIs, tap, touch } from './player.js';
+import { PAINT_ALL, RELEASE, choose, drag, open, openPicker, pick, savedFish, screenIs, tap, touch } from './player.js';
 import { startPreview } from './preview.js';
 
 let stopPreview;
@@ -232,7 +232,7 @@ test('going back keeps the painting, and the picker shows it', async () => {
   assert.ok(isRed(await colorOf(page, CHIN)));
   await tap(page, RELEASE);
   await screenIs(page, 'tank');
-  await tap(page, 'Paint a fish');
+  await openPicker(page);
   assert.deepEqual(await thumbnail(), natural);
   await context.close();
 });

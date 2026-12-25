@@ -56,6 +56,17 @@ export async function openStage(browser, viewport) {
       return { fish, picture: paint() };
     };
 
+    // Draws a frame, and returns the [red, green, blue] at each place on the page.
+    window.colorsAt = (...places) => {
+      run(0.04);
+      const gl = document.querySelector('canvas').getContext('webgl2');
+      return places.map(([x, y]) => {
+        const pixel = new Uint8Array(4);
+        gl.readPixels(x, gl.canvas.height - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return [...pixel.slice(0, 3)];
+      });
+    };
+
     // Draws a frame, and returns how many of its pixels are magenta, their middle, and the box around them.
     window.findMagenta = () => {
       run(0.04);
