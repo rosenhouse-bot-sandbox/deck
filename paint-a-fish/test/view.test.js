@@ -1,36 +1,42 @@
 import { expect, test } from 'vitest';
-import { FRAME, studioAt, studioGlass, tankGlass, viewBetween } from '../src/view.js';
+import { FRAME, VIEWS, studioAt, studioGlass, tankGlass, viewBetween } from '../src/view.js';
 
+const { tank, studio } = VIEWS;
 const SCREENS = [0.6, 1.43, 1.6, 2.2];
-const TANK = { x: 0, zoom: 1 };
 
 test('the view starts and ends right in front of a tank', () => {
   for (const width of SCREENS) {
-    expect(viewBetween(TANK, studioAt(width), 0, width)).toEqual(TANK);
-    expect(viewBetween(TANK, studioAt(width), 1, width)).toEqual({ x: studioAt(width), zoom: 1 });
+    expect(viewBetween(tank, studio, 0, width)).toEqual(tank);
+    expect(viewBetween(tank, studio, 1, width)).toEqual(studio);
   }
 });
 
 test('halfway, the view shows both tanks with their frames', () => {
   for (const width of SCREENS) {
-    const { x, zoom } = viewBetween(TANK, studioAt(width), 0.5, width);
-    const studio = studioGlass(width);
+    const { at, zoom } = viewBetween(tank, studio, 0.5, width);
+    const x = at * studioAt(width);
+    const right = studioGlass(width);
     expect(x - width / zoom).toBeLessThan(-tankGlass(width).width - FRAME);
-    expect(x + width / zoom).toBeGreaterThan(studio.x + studio.width + FRAME);
+    expect(x + width / zoom).toBeGreaterThan(right.x + right.width + FRAME);
   }
 });
 
 test('the frame is out of view at the tank, and in view at the studio', () => {
   for (const width of SCREENS) {
     expect(tankGlass(width).width).toBeGreaterThan(width);
-    expect(studioGlass(width).width).toBeLessThan(width);
-    expect(studioGlass(width).width).toBeGreaterThan(width - FRAME);
+    expect(tankGlass(width).height).toBeGreaterThan(1);
+    const { width: across, height } = studioGlass(width);
+    for (const gap of [width - across, 1 - height]) {
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(FRAME);
+    }
   }
 });
 
-test('a view that turns back starts from where it is', () => {
-  const from = viewBetween(TANK, studioAt(1.43), 0.3, 1.43);
-  const { x, zoom } = viewBetween(from, 0, 0, 1.43);
-  expect(x).toBeCloseTo(from.x);
-  expect(zoom).toBeCloseTo(from.zoom);
+test('a view that turns back starts from where it is, and pulls back less', () => {
+  const from = viewBetween(tank, studio, 0.4, 1.43);
+  const start = viewBetween(from, tank, 0, 1.43);
+  expect(start.at).toBeCloseTo(from.at);
+  expect(start.zoom).toBeCloseTo(from.zoom);
+  expect(viewBetween(from, tank, 0.5, 1.43).zoom).toBeGreaterThan(viewBetween(studio, tank, 0.5, 1.43).zoom);
 });

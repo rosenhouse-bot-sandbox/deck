@@ -1,6 +1,7 @@
 :root {
   --edge: max(16px, 2.4vmin);
   --tool: clamp(44px, 7.4vmin, 68px);
+  --add: clamp(88px, 18vmin, 150px);
   --go: #2fae3c;
   --go-edge: #1c7f28;
   --ink: #10314f;
@@ -98,7 +99,7 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
   right: calc(var(--edge) + env(safe-area-inset-right));
   bottom: calc(var(--edge) + 6px + env(safe-area-inset-bottom));
   justify-content: center;
-  width: clamp(88px, 18vmin, 150px);
+  width: var(--add);
   aspect-ratio: 1;
   padding: 0;
   svg { width: 62%; height: 62%; }
@@ -255,9 +256,10 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
 }
 @keyframes pop { from { scale: 0; } }
 
+/* The notice leaves room for the button at the bottom right. */
 #notice {
   position: fixed;
-  inset-inline: var(--edge);
+  inset-inline: var(--edge) calc(var(--add) + 2 * var(--edge) + env(safe-area-inset-right));
   bottom: calc(var(--edge) + env(safe-area-inset-bottom));
   pointer-events: none;
   width: fit-content;

@@ -147,10 +147,10 @@ function crayon(ctx, [color, paper, tip]) {
 function pot(ctx, [side, shade, paint]) {
   outlined(ctx, new Path2D('M50 150 L78 400 H322 L350 150 Z'), side);
   outlined(ctx, new Path2D('M270 150 L258 400 H322 L350 150 Z'), shade);
-  for (const [ry, fill] of [[44, shade], [34, paint]]) {
+  for (const [rx, ry, fill] of [[156, 44, shade], [140, 34, paint]]) {
     ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.ellipse(200, 150, ry === 44 ? 156 : 140, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(200, 150, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   outlined(ctx, new Path2D('M72 168 C84 186 128 196 160 190 V262 C160 286 128 286 128 262 V230 C128 214 108 214 108 230 V330 C108 354 78 354 77 330 Z'), paint);

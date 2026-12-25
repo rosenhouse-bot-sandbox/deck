@@ -1,4 +1,4 @@
-import { FRAME, during, mix, smooth, studioAt, studioGlass, tankGlass, viewBetween } from './view.js';
+import { FRAME, VIEWS, during, mix, smooth, studioAt, studioGlass, tankGlass, viewBetween } from './view.js';
 
 export const PIPE_RADIUS = 0.33;
 export const PIPE_Y = 0.02;
@@ -26,16 +26,16 @@ export function openPipeAt(width) {
   return { from: tank.width + FRAME, to: studio.x - studio.width - FRAME };
 }
 
-// Returns where everything is, `time` seconds after a painted fish at `from` leaves for the tank.
-// `length` is the fish's length in the tank. The fish swims left from the studio, and the pipe hides it on the way.
+// Returns where everything is, `time` seconds after a painted fish leaves for the tank. The fish starts at `from`, which
+// counts from the middle of the studio. `length` is the fish's length in the tank. The fish swims left from the studio, and the pipe hides it on the way.
 export function journeyAt(time, { from, length, width }) {
   const pipe = pipeAt(width, smooth(during(time, PIPE_OUT)) * (1 - smooth(during(time, PIPE_AWAY))));
   const approach = during(time, TO_PIPE) ** 2;
   const inPipe = during(time, THROUGH);
   const entry = pipe.to - length * 0.75;
-  const x = inPipe ? mix(entry, pipe.from + length * 0.6, inPipe) : mix(from.x, entry, approach);
+  const x = inPipe ? mix(entry, pipe.from + length * 0.6, inPipe) : mix(studioAt(width) + from.x, entry, approach);
   return {
-    view: viewBetween({ x: studioAt(width), zoom: 1 }, 0, during(time, PAN), width),
+    view: viewBetween(VIEWS.studio, VIEWS.tank, during(time, PAN), width),
     pipe: { ...pipe, bulge: time < TO_PIPE[1] || time > ARRIVAL ? null : x },
     fish: {
       x,

@@ -13,14 +13,14 @@ const steps = (count) => Array.from({ length: count }, (_, i) => i / (count - 1)
 // the strip's edge, `u` is the place in the picture, and `shade` is the light. Later points cover earlier ones.
 
 // A fish bends like a swimming one: its tail beats, and in a turn its head leads and its tail follows.
-export function fishRibbon({ x, y, yaw, side = 1, turning = 0, pitch = 0, beat, loop = null }, length, ratio) {
+export function fishRibbon({ x, y, yaw, side = 1, turning = 0, pitch = 0, beat, effort = 1, loop = null }, length, ratio) {
   const spin = loop === null ? 0 : smooth(loop) * Math.PI * 2;
   const roll = -(pitch + spin) * Math.cos(yaw);
   const spine = [];
   let along = 0;
   let depth = 0;
   for (const u of steps(POINTS)) {
-    const bend = (0.05 + 0.5 * u * u) * Math.sin(beat - WAVES * u) - 0.3 * turning * u;
+    const bend = effort * (0.05 + 0.5 * u * u) * Math.sin(beat - WAVES * u) - 0.3 * turning * u;
     const angle = yaw + bend;
     spine.push({ u, along, depth, shade: 1 - 0.3 * Math.sin(angle) ** 2 + 0.25 * Math.sin(bend) });
     along += (Math.cos(angle) * length) / (POINTS - 1);

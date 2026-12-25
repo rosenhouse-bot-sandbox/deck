@@ -52,15 +52,16 @@ uniform vec2 size;
 uniform float camera, zoom, frame;
 uniform vec3 tank, studio;
 out vec4 color;
-float outside(vec2 p, vec3 glass) {
-  vec2 q = abs(p - vec2(glass.x, 0)) - glass.yz + 0.09;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.09;
+const float ROUNDING = 0.09;
+float outside(vec2 p, vec3 glass, float border) {
+  vec2 q = abs(p - vec2(glass.x, 0)) - glass.yz - border + ROUNDING;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ROUNDING;
 }
 void stand(vec2 p, vec3 glass, vec3 tint, float pixel) {
-  float d = outside(p, glass);
-  color.rgb *= 1.0 - 0.3 * smoothstep(0.35, 0.0, outside(p + vec2(0, 0.08), glass));
+  float d = outside(p, glass, 0.0);
+  color.rgb *= 1.0 - 0.3 * smoothstep(0.35, 0.0, outside(p + vec2(0, 0.08), glass, 0.0));
   vec3 rim = tint * (1.0 + 0.35 * smoothstep(0.5, 0.0, abs(d / frame - 0.35)));
-  color.rgb = mix(rim, color.rgb, smoothstep(-pixel, pixel, d - frame));
+  color.rgb = mix(rim, color.rgb, smoothstep(-pixel, pixel, outside(p, glass, frame)));
   color *= smoothstep(-pixel, pixel, d);
 }
 void main() {

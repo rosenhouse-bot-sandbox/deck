@@ -97,6 +97,15 @@ test('fish that the game does not know or cannot read do not keep it from starti
   await context.close();
 });
 
+test('the plus calls for attention only while the tank is empty', async () => {
+  const { page, context } = await open(browser);
+  const ring = () => page.locator('.new').evaluate((button) => getComputedStyle(button, '::after').content);
+  assert.equal(await ring(), '""');
+  await paintAndRelease(page);
+  assert.equal(await ring(), 'none');
+  await context.close();
+});
+
 test('a double tap goes only one screen on', async () => {
   const { page, context } = await open(browser);
   const doubleTap = async (selector) => {

@@ -43,26 +43,76 @@ test('a fish swims in the tank, and not in the studio', async () => {
   assert.ok(await page.evaluate(() => (sea.lookAt('tank'), run(1.6), findMagenta().count > 150)));
 });
 
-test('the studio is a second tank, with other water, and a room between the two', async () => {
-  const [tank, leaving, both, studio] = await page.evaluate(() => {
+const isBlue = ([red, green, blue]) => blue > green && green > red + 40;
+const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
+const isWall = ([red, green, blue]) => red > 240 && red > green && green > blue && blue > 170;
+const isSand = ([red, green, blue]) => red > green && green > blue + 30 && blue > 120;
+const isPipe = ([red, green, blue]) => red > 180 && green > 100 && blue < 110;
+
+test('the studio is a second tank, with other water and its own things', async () => {
+  const [tank, [frame, brush, ...studio]] = await page.evaluate(() => {
     setSea();
-    const look = () => colorsAt([3, 40], [100, 110], [200, 110], [300, 110]);
-    const tank = look();
+    const tank = colorsAt([3, 40], [100, 110], [300, 110]);
+    sea.lookAt('studio');
+    run(1.6);
+    return [tank, colorsAt([2, 40], [55, 172], [100, 110], [300, 110])];
+  });
+  assert.ok(tank.every(isBlue), `the tank: ${tank.join(' | ')}`);
+  assert.ok(studio.every(isLilac), `the studio: ${studio.join(' | ')}`);
+  assert.ok(!isLilac(frame), `its frame: ${frame}`);
+  assert.ok(brush[0] > brush[1] * 2, `its red brush: ${brush}`);
+});
+
+test('on the way, both tanks show in one room, with the pipe between them', async () => {
+  const [leaving, early, wall, left, right, gap, pipe, sand] = await page.evaluate(() => {
+    setSea();
+    run(0.04);
     sea.lookAt('studio');
     run(0.2);
-    const leaving = colorsAt([200, 4])[0];
-    run(0.48);
-    const both = look();
-    run(1);
-    return [tank, leaving, both, look()];
+    const leaving = colorsAt([200, 4]);
+    run(0.24);
+    const early = colorsAt([370, 110]);
+    run(0.2);
+    return [...leaving, ...early, ...colorsAt([4, 4], [100, 100], [300, 110], [200, 110], [200, 137], [98, 185])];
   });
-  const isBlue = ([red, green, blue]) => blue > green && green > red + 40;
-  const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
-  const isRoom = ([red, green, blue]) => red > green && green > blue;
-  assert.ok(tank.every(isBlue), `the tank: ${tank.join(' | ')}`);
-  assert.ok(isRoom(leaving), `the room shows as soon as the view pulls back: ${leaving}`);
-  assert.ok(isBlue(both[1]) && isRoom(both[2]) && isLilac(both[3]), `both: ${both.join(' | ')}`);
-  assert.ok(studio.slice(1).every(isLilac) && !isLilac(studio[0]), `the studio and its frame: ${studio.join(' | ')}`);
+  assert.ok(isWall(leaving) && isWall(wall) && isWall(gap), `walls: ${leaving} | ${wall} | ${gap}`);
+  assert.ok(isBlue(left) && isLilac(right) && isLilac(early), `water: ${left} | ${right} | ${early}`);
+  assert.ok(isPipe(pipe), `pipe: ${pipe}`);
+  assert.ok(isSand(sand), `sand: ${sand}`);
+});
+
+test('things look smaller while the view is further back', async () => {
+  const near = await addFish(TO_THE_LEFT);
+  const far = await page.evaluate(() => (sea.lookAt('studio'), run(0.36), findMagenta()));
+  assert.ok(far.right - far.left < (near.right - near.left) * 0.75, 'in width');
+  assert.ok(far.bottom - far.top < (near.bottom - near.top) * 0.75, 'in height');
+});
+
+test('a fish is a bulge in the pipe between the tanks', async () => {
+  const [bulge, inside] = await page.evaluate(() => {
+    setSea();
+    sea.lookAt('studio');
+    run(1.6);
+    const { fish, picture } = magentaFish();
+    sea.release(fish, picture, { x: 130, y: 80, width: 200, height: 108 }, () => {});
+    run(2.2);
+    return colorsAt([186, 118], [241, 139]);
+  });
+  assert.ok(isPipe(bulge), `the bulge: ${bulge}`);
+  assert.ok(Math.max(...inside) < 110, `the dark inside of the pipe: ${inside}`);
+});
+
+test('the screen can turn while the view moves', async () => {
+  await page.evaluate(() => (setSea(), sea.lookAt('studio'), run(1.6), sea.lookAt('tank'), run(0.5)));
+  const turned = page.evaluate(() => {
+    const canvas = document.querySelector('canvas');
+    return new Promise((resolve) => new ResizeObserver(() => canvas.clientWidth === 280 && resolve()).observe(canvas));
+  });
+  await page.setViewportSize({ width: 280, height: 400 });
+  await turned;
+  const [wall, table] = await page.evaluate(() => colorsAt([140, 10], [140, 390]));
+  assert.ok(isWall(wall), `the wall: ${wall}`);
+  assert.ok(!isWall(table) && table[0] > table[2] + 50, `the table: ${table}`);
 });
 
 test('the view tells when it is there', async () => {
@@ -114,7 +164,8 @@ test('the view turns back from where it is', async () => {
 test('a painted fish starts where it was, goes through the pipe and lands in the tank', async () => {
   const seen = await page.evaluate(() => {
     setSea();
-    sea.lookAt('studio', () => {}, true);
+    sea.lookAt('studio');
+    run(1.6);
     const { fish, picture } = magentaFish();
     window.arrivals = 0;
     sea.release(fish, picture, { x: 130, y: 80, width: 200, height: 108 }, () => window.arrivals++);
@@ -139,7 +190,8 @@ test('a painted fish starts where it was, goes through the pipe and lands in the
 test('the view glides to the studio right after a fish arrives', async () => {
   const counts = await page.evaluate(() => {
     setSea();
-    sea.lookAt('studio', () => {}, true);
+    sea.lookAt('studio');
+    run(1.6);
     const { fish, picture } = magentaFish();
     let arrived = false;
     sea.release(fish, picture, { x: 130, y: 80, width: 200, height: 108 }, () => (arrived = true));
