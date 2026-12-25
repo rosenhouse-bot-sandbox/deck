@@ -17,10 +17,10 @@ test('a fish faces the way of its yaw', () => {
 
 test('a fish at the back of the tank looks less than half as large as one at the glass', () => {
   const lengthAt = (z) => {
-    const points = swimmerRibbon({ fish: { species: { width: 1000, height: 500, length: 1 } }, x: 0, y: 0, z, yaw: LEFT, beat: 0 });
+    const points = swimmerRibbon({ fish: { species: { width: 1000, height: 500, length: 1 } }, x: 0, y: 0, z, growth: 1, yaw: LEFT, beat: 0 });
     return tail(points).x - head(points).x;
   };
-  expect(lengthAt(0)).toBeGreaterThan(0.3);
+  expect(lengthAt(0)).toBeGreaterThan(0.15);
   expect(lengthAt(0)).toBeLessThan(lengthAt(1) / 2);
 });
 

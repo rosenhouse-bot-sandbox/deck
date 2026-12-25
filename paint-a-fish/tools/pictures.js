@@ -6,14 +6,14 @@ import { openStage, startStage } from '../e2e/stage.js';
 const ICONS = { 'icon-512': 512, 'icon-192': 192, 'apple-touch-icon': 180 };
 // Each fish has stripes of paint along it, from its back to its belly.
 const COATS = [
-  { id: 'angelfish', colors: ['purple', 'pink', 'yellow', 'pink', 'purple'], brush: 'spots', dots: 'white', x: -0.6, y: 0.24, z: 0.95, yaw: 0 },
-  { id: 'parrotfish', colors: ['red', 'orange', 'yellow', 'green', 'sky', 'purple'], brush: 'small', dots: 'yellow', x: 0.3, y: 0.02, z: 1, yaw: 0 },
-  { id: 'porcupinefish', colors: ['sky', 'green', 'yellow'], brush: 'spots', dots: 'pink', x: 0.55, y: 0.5, z: 0.45, yaw: Math.PI },
-  { id: 'seahorse', colors: ['pink', 'red', 'orange'], brush: 'stripes', dots: 'yellow', x: -0.2, y: -0.35, z: 0.6, yaw: Math.PI },
-  { id: 'drum', colors: ['blue', 'sky', 'green'], brush: 'scales', dots: 'yellow', x: -0.75, y: -0.3, z: 0.35, yaw: Math.PI },
+  { id: 'angelfish', colors: ['purple', 'pink', 'yellow', 'pink', 'purple'], brush: 'spots', dots: 'white', x: -0.88, y: 0.06, z: 0.95, yaw: 0 },
+  { id: 'parrotfish', colors: ['red', 'orange', 'yellow', 'green', 'sky', 'purple'], brush: 'small', dots: 'yellow', x: -0.08, y: -0.12, z: 1, yaw: 0 },
+  { id: 'porcupinefish', colors: ['sky', 'green', 'yellow'], brush: 'spots', dots: 'pink', x: 0.24, y: 0.18, z: 0.45, yaw: Math.PI },
+  { id: 'seahorse', colors: ['pink', 'red', 'orange'], brush: 'stripes', dots: 'yellow', x: -0.42, y: -0.42, z: 0.6, yaw: Math.PI },
+  { id: 'drum', colors: ['blue', 'sky', 'green'], brush: 'scales', dots: 'yellow', x: 0.26, y: -0.5, z: 0.35, yaw: Math.PI },
 ];
 
-const COVER = { x: 150, y: 90, width: 640, height: 400 };
+const COVER = { x: 0, y: 190, width: 640, height: 400 };
 
 const save = async (name, clip) => writeFile(new URL(`../public/${name}.png`, import.meta.url), await page.screenshot({ clip }));
 

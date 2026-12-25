@@ -1,5 +1,11 @@
-const GAP = 1.2;
-export const FRAME = 0.07;
+const HALL = 0.42;
+const PAINT_ROOM = 0.28;
+const WALL = 0.07;
+const MARGIN = 0.16;
+const LOWEST_ROOM = 1.3;
+// The floor and the ceiling of both rooms, in units of the main tank.
+export const FLOOR = -1.09;
+export const CEILING = 1.16;
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 export const smooth = (t) => t * t * (3 - 2 * t);
@@ -7,20 +13,36 @@ export const mix = (a, b, t) => a + (b - a) * t;
 // Returns how far `time` is between two moments, from 0 to 1.
 export const during = (time, [from, to]) => clamp01((time - from) / (to - from));
 
-// The view is `width` to each side of its middle, and 1 up and down. The studio is this far to the right of the tank.
-export const studioAt = (width) => 2 * width + GAP;
+// The main tank and the studio, a small tank where a child paints, are in two rooms next to each other.
+// In front of either, the view shows `width` to each side of its middle and 1 up and down, in units of that tank.
+// `homesAt` returns the middle of each and the `size` of its unit, in units of the main tank.
+export const homesAt = (width) => {
+  const size = 0.3;
+  return {
+    tank: { x: 0, y: 0, size: 1 },
+    studio: { x: width + HALL + WALL + PAINT_ROOM + width * size, y: -0.36, size },
+  };
+};
 
-// The glass of the tank is just out of view, and the glass of the studio is just in view.
-export const tankGlass = (width) => ({ x: 0, width: width + 0.02, height: 1.02 });
-export const studioGlass = (width) => ({ x: studioAt(width), width: width - 0.04, height: 0.96 });
+// The glass of the main tank is just out of view, and the glass of the studio is just in view. Each is in its own units.
+export const GLASS = {
+  tank: (width) => ({ width: width + 0.02, height: 1.02, frame: 0.045 }),
+  studio: (width) => ({ width: width - 0.04, height: 0.96, frame: 0.07 }),
+};
 
-// A view is `at` 0 in front of the tank, and at 1 in front of the studio.
-export const VIEWS = { tank: { at: 0, zoom: 1 }, studio: { at: 1, zoom: 1 } };
+// Returns the two sides of the wall between the rooms.
+export const wallAt = (width) => [width + HALL, width + HALL + WALL];
 
-// Returns the view on the way from one view to another, `t` from 0 to 1. It pulls back to show the tank and the studio
-// side by side, and then moves in.
-export function viewBetween(from, to, t, width) {
-  const both = width / (studioAt(width) / 2 + width + 0.15);
-  const back = smooth(clamp01(Math.min(t, 1 - t) / 0.4)) * Math.abs(to.at - from.at);
-  return { at: mix(from.at, to.at, smooth(during(t, [0.2, 0.8]))), zoom: mix(from.zoom, to.zoom, smooth(t)) * mix(1, both, back) };
+// The places of the view. Between the tanks, it shows both rooms.
+export const PLACES = { tank: 0, rooms: 1, studio: 2 };
+
+// Returns the middle of the view at a place, and the `size` of half its height. It may be on the way between two places.
+export function viewAt(place, width) {
+  const { tank, studio } = homesAt(width);
+  const [left, right] = [-width - MARGIN, studio.x + width * studio.size + MARGIN];
+  const rooms = { x: (left + right) / 2, y: 0, size: Math.max(LOWEST_ROOM, (right - left) / 2 / width) };
+  const [from, to] = place < PLACES.rooms ? [tank, rooms] : [rooms, studio];
+  const size = from.size * (to.size / from.size) ** smooth(place < PLACES.rooms ? place : place - PLACES.rooms);
+  const t = (size - from.size) / (to.size - from.size);
+  return { x: mix(from.x, to.x, t), y: mix(from.y, to.y, t), size };
 }

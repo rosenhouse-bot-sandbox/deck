@@ -67,7 +67,7 @@ export const flatRibbon = ({ x, y, width, height }) =>
 export function pipeRibbon({ from, to, y, radius, bulge = null }) {
   return steps(48).map((t) => {
     const x = from + t * (to - from);
-    const swell = bulge === null ? 0 : 0.28 * Math.exp(-(((x - bulge) / 0.28) ** 2));
+    const swell = bulge === null ? 0 : 0.45 * Math.exp(-(((x - bulge) / 0.28) ** 2));
     return { x, y, nx: 0, ny: radius * (1 + swell), u: x, shade: 1 + swell * 0.3 };
   });
 }

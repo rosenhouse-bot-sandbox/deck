@@ -1,26 +1,28 @@
 import { expect, test } from 'vitest';
-import { ARRIVAL, JOURNEY_TIME, PIPE_Y, journeyAt, openPipeAt, pipeAt } from '../src/journey.js';
-import { VIEWS, studioAt } from '../src/view.js';
+import { ARRIVAL, JOURNEY_TIME, PIPE_Y, journeyAt, pipeAt, wallsAt } from '../src/journey.js';
+import { PLACES, homesAt, viewAt } from '../src/view.js';
 
 const WIDTH = 1.43;
 const from = { x: 0.1, y: -0.1, length: 1.6 };
 const at = (time) => journeyAt(time, { from, length: 0.6, width: WIDTH });
-const times = Array.from({ length: 571 }, (_, i) => i / 100);
+const times = Array.from({ length: Math.round(JOURNEY_TIME * 100) + 1 }, (_, i) => i / 100);
+const { studio } = homesAt(WIDTH);
+const inTank = (x) => studio.x + x * studio.size;
 
 test('the fish starts where it was painted, and the view with it', () => {
-  expect(at(0)).toMatchObject({ view: VIEWS.studio, fish: { ...from, x: studioAt(WIDTH) + 0.1 } });
+  expect(at(0)).toMatchObject({ place: PLACES.studio, fish: from });
 });
 
-test('the fish ends up in the pipe at the edge of the tank, at its size there', () => {
-  const { view, fish, pipe } = at(ARRIVAL);
-  expect(view).toEqual(VIEWS.tank);
+test('the fish ends up in the pipe at the edge of the main tank, at its size there', () => {
+  const { place, fish, pipe } = at(ARRIVAL);
+  expect(place).toBe(PLACES.tank);
   expect(fish.length).toBeCloseTo(0.6);
   expect(fish.x - 0.3).toBeGreaterThanOrEqual(pipe.from);
-  expect(pipe.from).toBeLessThan(WIDTH);
+  expect(inTank(pipe.from)).toBeLessThan(WIDTH);
 });
 
 test('the pipe hides the fish while the view moves', () => {
-  for (const time of times.filter((time) => time <= ARRIVAL && at(time).view.at < 0.9)) {
+  for (const time of times.filter((time) => time <= ARRIVAL && at(time).place < 1.8)) {
     const { fish, pipe } = at(time);
     expect(fish.x - fish.length / 2).toBeGreaterThanOrEqual(pipe.from);
     expect(fish.x + fish.length / 2).toBeLessThanOrEqual(pipe.to);
@@ -42,23 +44,25 @@ test('the ends of the pipe are out of sight before and after', () => {
   for (const time of [0, JOURNEY_TIME]) {
     const { from, to } = at(time).pipe;
     expect({ from, to }).toEqual(pipeAt(WIDTH));
-    expect(from - 0.11).toBeGreaterThan(WIDTH);
-    expect(to + 0.11).toBeLessThan(studioAt(WIDTH) - WIDTH + 0.04);
+    expect(inTank(from - 0.11)).toBeGreaterThan(WIDTH);
+    expect(to + 0.11).toBeLessThan(-WIDTH + 0.04);
   }
 });
 
-test('the fish crosses the room between the tanks in the pipe', () => {
-  const { from, to } = openPipeAt(WIDTH);
-  expect(to - from).toBeGreaterThan(1);
-  const crossing = times.filter((time) => at(time).pipe.bulge > from && at(time).pipe.bulge < to);
-  expect(crossing.length).toBeGreaterThan(50);
-  expect(at(crossing[Math.floor(crossing.length / 2)]).view.zoom).toBeLessThan(0.5);
+test('the view shows the fish go through the pipe from room to room', () => {
+  const walls = wallsAt(WIDTH);
+  const crossing = times.filter((time) => at(time).pipe.bulge > walls.tank && at(time).pipe.bulge < walls.studio);
+  expect(crossing.length).toBeGreaterThan(100);
+  for (const time of crossing) {
+    const { x, size } = viewAt(at(time).place, WIDTH);
+    expect(Math.abs(inTank(at(time).pipe.bulge) - x)).toBeLessThan(WIDTH * size + 0.05);
+  }
 });
 
 test('nothing jumps', () => {
   for (let i = 1; i < times.length; i++) {
     const [a, b] = [at(times[i - 1]), at(times[i])];
-    expect(Math.abs(a.view.at - b.view.at)).toBeLessThan(0.02);
+    expect(Math.abs(a.place - b.place)).toBeLessThan(0.02);
     if (times[i] > ARRIVAL) continue;
     expect(a.fish.x - b.fish.x).toBeGreaterThanOrEqual(0);
     expect(a.fish.x - b.fish.x).toBeLessThan(0.08);

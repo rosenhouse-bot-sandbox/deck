@@ -1,9 +1,10 @@
-const CROWD = 12;
+const CROWD = 16;
 const SMALLEST_CROWD = 8;
 export const LOOP_TIME = 0.9;
+const GROWTH_TIME = 0.7;
 const TURN_RATE = 2.8;
 const MAX_PITCH = 0.38;
-const LOWEST = -0.62;
+const LOWEST = -0.7;
 const HIGHEST = 0.78;
 const SWAP_TIME = 9;
 const HUNGRY_SPEED = 0.75;
@@ -20,8 +21,10 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // Fish further back look smaller. A fish's `z` is 0 at the back of the tank and 1 at the front.
-export const scaleAt = (z) => 0.4 + 0.6 * z;
-export const lengthOf = ({ fish, z }) => fish.species.length * scaleAt(z);
+export const scaleAt = (z) => 0.2 + 0.48 * z;
+export const lengthOf = ({ fish, z, growth }) => fish.species.length * scaleAt(z) * growth;
+// Fish further back seem to swim more slowly.
+const paceAt = (z) => 0.5 + 0.5 * z;
 
 // Moves the fish in the tank. Positions are in halves of the tank's height, from its middle.
 // `yaw` is 0 for a fish that faces left and π for one that faces right. A fish only ever swims forward.
@@ -54,6 +57,7 @@ export function createSchool(rng = Math.random) {
       speed: fish.species.speed,
       beat: between(0, 6),
       loop: null,
+      growth: 1,
       leaving: false,
       ...start,
     };
@@ -99,9 +103,10 @@ export function createSchool(rng = Math.random) {
 
   function glide(swimmer, speed, z, dt) {
     swimmer.speed = near(swimmer.speed, speed, 1.6, dt);
-    const forward = swimmer.speed * Math.cos(swimmer.pitch) * dt;
+    const way = swimmer.speed * paceAt(swimmer.z) * dt;
+    const forward = way * Math.cos(swimmer.pitch);
     swimmer.x -= Math.cos(swimmer.yaw) * forward;
-    swimmer.y = clamp(swimmer.y + swimmer.speed * Math.sin(swimmer.pitch) * dt, LOWEST, HIGHEST);
+    swimmer.y = clamp(swimmer.y + way * Math.sin(swimmer.pitch), LOWEST, HIGHEST);
     swimmer.z = clamp(near(swimmer.z, z, 0.45, dt) + swimmer.side * Math.sin(swimmer.yaw) * forward * 0.4, 0, 1);
     swimmer.beat += dt * (3 + (9 * swimmer.speed) / Math.sqrt(swimmer.fish.species.length));
   }
@@ -122,6 +127,7 @@ export function createSchool(rng = Math.random) {
       swimmer.loop += dt / LOOP_TIME;
       if (swimmer.loop >= 1) swimmer.loop = null;
     }
+    swimmer.growth = Math.min(1, swimmer.growth + dt / GROWTH_TIME);
     swimmer.patience -= dt;
     const arrived = Math.hypot(dx, dy) < TARGET_SIZE;
     if (!leaving && (arrived || swimmer.patience < 0 || Math.abs(target.x) > width * 1.1)) wander(swimmer);
