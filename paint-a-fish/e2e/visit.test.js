@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { SPECIES } from '../src/species/index.js';
+import { engine, launch } from './browser.js';
+import { IPAD, PAINT_ALL, drag, fishInTank, open, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
+import { HUB, startPreview } from './preview.js';
+
+let stopPreview;
+let browser;
+
+before(async () => {
+  stopPreview = await startPreview();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  stopPreview?.();
+});
+
+test('a child picks a fish, paints it, and finds it in the tank on every visit', async () => {
+  const { page, errors, context } = await open(browser, { device: { ...IPAD, reducedMotion: 'no-preference' } });
+  await screenIs(page, 'picker');
+  assert.equal(await page.locator('#picker li').count(), SPECIES.length);
+  await paintAndRelease(page);
+  assert.equal(await fishInTank(page), '1 fish in the tank');
+
+  await savedFish(page, 1);
+  await page.reload();
+  await screenIs(page, 'tank');
+  assert.equal(await fishInTank(page), '1 fish in the tank');
+  await tap(page, 'Paint a fish');
+  await screenIs(page, 'picker');
+  await tap(page, '‹ Tank');
+  await screenIs(page, 'tank');
+  await tap(page, 'Paint a fish');
+  await paintAndRelease(page, 'Tiger Shark');
+  await savedFish(page, 2);
+  await page.reload();
+  await screenIs(page, 'tank');
+  assert.equal(await fishInTank(page), '2 fish in the tank');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the game goes on when nothing can be saved, and says so', async () => {
+  const { page, context } = await open(browser, {
+    init: () => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException('blocked', 'SecurityError');
+      };
+    },
+  });
+  const notice = page.locator('#notice');
+  assert.match(await notice.textContent(), /cannot be saved/);
+  assert.equal(await notice.isVisible(), true);
+  await paintAndRelease(page);
+  assert.equal(await fishInTank(page), '1 fish in the tank');
+  await notice.filter({ hasText: 'could not be saved' }).waitFor();
+  await context.close();
+});
+
+test('the game says so when a fish does not fit in the storage, and stops saying it after a while', async () => {
+  const { page, context } = await open(browser, {
+    init: () => {
+      const { add } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.add = function (...args) {
+        add.apply(this, args);
+        this.transaction.abort();
+      };
+    },
+  });
+  await page.clock.install();
+  await paintAndRelease(page);
+  const notice = page.locator('#notice');
+  await notice.filter({ hasText: 'could not be saved' }).waitFor();
+  await page.clock.fastForward(8000);
+  assert.equal(await notice.isVisible(), false);
+  await context.close();
+});
+
+test('fish that the game does not know or cannot read do not keep it from starting', async () => {
+  const { page, errors, context } = await open(browser);
+  await paintAndRelease(page);
+  await savedFish(page, 1);
+  await page.evaluate(async () => {
+    const request = indexedDB.open('paint-a-fish');
+    await new Promise((resolve) => (request.onsuccess = resolve));
+    const fish = request.result.transaction('fish', 'readwrite').objectStore('fish');
+    fish.add({ species: 'unicornfish', image: new ArrayBuffer(8) });
+    fish.add({ species: 'drum', image: new ArrayBuffer(8) });
+    await new Promise((resolve) => (fish.transaction.oncomplete = resolve));
+  });
+  const warned = page.waitForEvent('console', (message) => message.type() === 'warning');
+  await page.reload();
+  await screenIs(page, 'tank');
+  assert.equal(await fishInTank(page), '2 fish in the tank');
+  await warned;
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a double tap goes only one screen on', async () => {
+  const { page, context } = await open(browser);
+  const doubleTap = async (selector) => {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+  };
+  await screenIs(page, 'picker');
+  await page.getByRole('button', { name: 'Red Drum' }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('#picker').inert);
+  await doubleTap('li:nth-child(6)');
+  await screenIs(page, 'easel');
+  assert.equal(await page.locator('.release').evaluate(({ inert }) => inert), true, 'nothing is painted yet');
+  await page.waitForFunction(() => !document.querySelector('#easel').inert);
+  await drag(page, PAINT_ALL);
+  await doubleTap('#easel .back');
+  await screenIs(page, 'picker');
+  await context.close();
+});
+
+test('with less motion, the fish is in the tank as soon as it is done', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await drag(page, PAINT_ALL);
+  assert.equal(await page.evaluate(() => (document.querySelector('.release').click(), document.body.dataset.screen)), 'tank');
+  await context.close();
+});
+
+// iPads do this to apps in the background.
+test('fish are saved after the system drops the connection to the storage', async () => {
+  const { page, context } = await open(browser, {
+    init: () => {
+      window.connections = [];
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...args) {
+        const request = open.apply(this, args);
+        request.addEventListener('success', () => window.connections.push(request.result));
+        return request;
+      };
+    },
+  });
+  await screenIs(page, 'picker');
+  assert.ok(await page.evaluate(() => window.connections.map((connection) => connection.close()).length) > 0);
+  await paintAndRelease(page);
+  await savedFish(page, 1);
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  await context.close();
+});
+
+test('the game asks the browser to keep the fish', async () => {
+  const { page, errors, context } = await open(browser, {
+    init: () => {
+      window.asked = 0;
+      StorageManager.prototype.persist = async () => {
+        window.asked++;
+        throw new TypeError('no');
+      };
+    },
+  });
+  assert.equal(await page.evaluate(() => window.asked), 0);
+  await paintAndRelease(page);
+  await page.waitForFunction(() => window.asked === 1);
+  assert.equal(await page.locator('#notice').isVisible(), false, 'the fish is saved even if the browser refuses');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('painting and taps in the tank have sounds', async () => {
+  const { page, context } = await open(browser, {
+    init: () => {
+      window.tones = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.tones++;
+        return start.apply(this, args);
+      };
+    },
+  });
+  await paintAndRelease(page);
+  const before = await page.evaluate(() => window.tones);
+  assert.ok(before > 0, 'the picker, the pipe and the splash');
+  await page.touchscreen.tap(500, 100);
+  assert.ok((await page.evaluate(() => window.tones)) > before);
+  await context.close();
+});
+
+test('the way back to Games is a tap away', async () => {
+  const { page, context } = await open(browser);
+  await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
+  await page.getByRole('link', { name: '‹ Games' }).tap();
+  await page.waitForURL(HUB);
+  await context.close();
+});
+
+const installed = () => {
+  const matchMedia = window.matchMedia;
+  window.matchMedia = (query) => (query.includes('display-mode') ? { matches: true } : matchMedia.call(window, query));
+};
+
+test('the installed game links to Games only when it was opened from there', async () => {
+  for (const [referer, links] of [[undefined, 0], [`${HUB}elsewhere/`, 0], [HUB, 1]]) {
+    const { page, context } = await open(browser, { init: installed, referer });
+    assert.equal(await page.getByRole('link', { name: '‹ Games' }).count(), links);
+    await context.close();
+  }
+});
+
+test('the game installs to the Home Screen', async () => {
+  const { page, errors, context } = await open(browser);
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel=manifest]');
+    const json = await (await fetch(link.href)).json();
+    const pictures = [...json.icons.map(({ src }) => new URL(src, link.href)), document.querySelector('link[rel=apple-touch-icon]').href];
+    return { ...json, picturesLoad: (await Promise.all(pictures.map((url) => fetch(url)))).every(({ ok }) => ok) };
+  });
+  assert.equal(manifest.display, 'fullscreen');
+  assert.ok(manifest.picturesLoad);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// Playwright drives service workers only in Chromium.
+test('the game plays offline, and has its fish', { skip: engine !== 'chromium' }, async () => {
+  const { page, errors, context } = await open(browser);
+  await paintAndRelease(page);
+  await savedFish(page, 1);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await screenIs(page, 'tank');
+  assert.equal(await fishInTank(page), '1 fish in the tank');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
