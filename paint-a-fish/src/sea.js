@@ -276,7 +276,7 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     const { from, to } = openPipeAt(width);
     const ring = { y: PIPE_Y, width: 0.1, height: PIPE_RADIUS * 2.3 };
     const items = [
-      pipeBody({ from, to, bulge: journey?.now.pipe.bulge ?? null }),
+      pipeBody({ from, to, bulge: journey?.now.pipe.bulge }),
       ...[from, to].map((side) => ({ picture: collar, points: flatRibbon({ x: side, ...ring }) })),
     ];
     return items.map((item) => ({ ...item, points: moved(item.points, x) }));

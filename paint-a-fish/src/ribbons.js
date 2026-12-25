@@ -64,7 +64,7 @@ export const flatRibbon = ({ x, y, width, height }) =>
   [0, 1].map((u) => ({ x: x + (u - 0.5) * width, y, nx: 0, ny: height / 2, u, shade: 1 }));
 
 // A pipe has a bulge where a fish is passing.
-export function pipeRibbon({ from, to, y, radius, bulge }) {
+export function pipeRibbon({ from, to, y, radius, bulge = null }) {
   return steps(48).map((t) => {
     const x = from + t * (to - from);
     const swell = bulge === null ? 0 : 0.28 * Math.exp(-(((x - bulge) / 0.28) ** 2));

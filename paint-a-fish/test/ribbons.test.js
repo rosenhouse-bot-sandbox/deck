@@ -87,5 +87,5 @@ test('a pipe bulges around a fish', () => {
   const widest = points.reduce((a, b) => (a.ny > b.ny ? a : b));
   expect(widest.x).toBeCloseTo(5, 1);
   expect(widest.ny).toBeGreaterThan(points[0].ny * 1.2);
-  expect(pipeRibbon({ ...pipe, bulge: null }).every(({ ny }) => ny === 0.3)).toBe(true);
+  expect(pipeRibbon({ ...pipe, bulge: undefined }).every(({ ny }) => ny === 0.3)).toBe(true);
 });
