@@ -1,23 +1,36 @@
 import { createCanvas, drawLines, drawLook, drawPaint, paintOf } from './art.js';
 import { colorAt, createTrail } from './brushes.js';
 
-// Of the longest side, in pixels.
+// The longest side has this many pixels.
 const PAINT_SIZE = 2000;
 const PICTURE_SIZE = 900;
+const LOOSE_STROKES = 10;
 
-// One fish as a child paints it. `paint` holds the colors, and `lines` go on top of it.
+// Holds one fish as a child paints it. `paint` has the colors, and `lines` go on top of it.
 export function createPainting(species) {
   const { width, height } = species;
   const scaleTo = (size) => size / Math.max(width, height);
   const paint = drawPaint(species, scaleTo(PAINT_SIZE));
   const lines = drawLines(species, scaleTo(PAINT_SIZE));
   const strokes = [];
+  // Undo starts from this copy, which has the first strokes, because drawing all of them again takes long.
+  const base = drawPaint(species, scaleTo(PAINT_SIZE));
+  const inBase = new Set();
 
-  function dab({ color, brush }, { x, y, radius, index }) {
-    paint.fillStyle = paintOf(paint, colorAt(color, index), brush.pattern);
-    paint.beginPath();
-    paint.arc(x, y, radius, 0, Math.PI * 2);
-    paint.fill();
+  function draw(ctx, { color, brush }, dabs) {
+    for (const { x, y, radius, index } of dabs) {
+      ctx.fillStyle = paintOf(ctx, colorAt(color, index), brush.pattern);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function growBase() {
+    for (const stroke of strokes.slice(inBase.size, -LOOSE_STROKES)) {
+      draw(base, stroke, stroke.dabs);
+      inBase.add(stroke);
+    }
   }
 
   return {
@@ -32,20 +45,28 @@ export function createPainting(species) {
       const stroke = { color, brush, dabs: [] };
       const trail = createTrail(brush);
       strokes.push(stroke);
+      growBase();
       return (point) => {
-        for (const next of trail(point)) {
-          stroke.dabs.push(next);
-          dab(stroke, next);
-        }
+        const dabs = trail(point);
+        stroke.dabs.push(...dabs);
+        for (const ctx of inBase.has(stroke) ? [paint, base] : [paint]) draw(ctx, stroke, dabs);
       };
     },
     undo() {
-      strokes.pop();
-      paint.clearRect(0, 0, width, height);
-      drawLook(paint, species);
-      for (const stroke of strokes) for (const next of stroke.dabs) dab(stroke, next);
+      if (inBase.has(strokes.pop())) {
+        inBase.clear();
+        base.clearRect(0, 0, width, height);
+        drawLook(base, species);
+        growBase();
+      }
+      paint.save();
+      paint.resetTransform();
+      paint.globalCompositeOperation = 'copy';
+      paint.drawImage(base.canvas, 0, 0);
+      paint.restore();
+      for (const stroke of strokes.slice(inBase.size)) draw(paint, stroke, stroke.dabs);
     },
-    // The finished fish, at the size that the tank needs.
+    // Returns the finished fish, at the size that the tank needs.
     picture() {
       const scale = scaleTo(PICTURE_SIZE);
       const canvas = createCanvas(width * scale, height * scale);

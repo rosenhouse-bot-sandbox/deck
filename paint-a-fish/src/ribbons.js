@@ -1,7 +1,8 @@
 import { lengthOf } from './school.js';
 
 const POINTS = 15;
-const PIVOT = 0.4;
+// The place of a fish is at this part of its length, counted from its mouth.
+export const PIVOT = 0.4;
 const WAVES = 4;
 const PERSPECTIVE = 0.5;
 
@@ -62,7 +63,7 @@ export function plantRibbon({ x, y, width, height, sway = 0, phase = 0 }, time) 
 export const flatRibbon = ({ x, y, width, height }) =>
   [0, 1].map((u) => ({ x: x + (u - 0.5) * width, y, nx: 0, ny: height / 2, u, shade: 1 }));
 
-// The part of a pipe that is in view, with a bulge where a fish is passing.
+// A pipe is as long as the view needs, and has a bulge where a fish is passing.
 export function pipeRibbon({ from, to, y, radius, bulge }, left, right) {
   const start = Math.max(from, left);
   const end = Math.min(to, right);

@@ -1,7 +1,7 @@
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 const smooth = (value) => value * value * (3 - 2 * value);
 const mix = (a, b, t) => a + (b - a) * t;
-// How far `time` is between two moments, from 0 to 1.
+// Returns how far `time` is between two moments, from 0 to 1.
 const during = (time, [from, to]) => clamp01((time - from) / (to - from));
 
 export const PIPE_RADIUS = 0.33;
@@ -19,7 +19,7 @@ export const JOURNEY_TIME = PIPE_AWAY[1];
 // The studio, where fish get painted, is this far to the right of the tank.
 export const studioAt = (width) => 2 * width + 1.4;
 
-// Where everything is, `time` seconds after a painted fish at `from` leaves for the tank.
+// Returns where everything is, `time` seconds after a painted fish at `from` leaves for the tank.
 // `length` is the fish's length in the tank. The fish swims left from the studio, and the pipe hides it on the way.
 export function journeyAt(time, { from, length, width }) {
   const shown = MOUTH_SHOWS * smooth(during(time, PIPE_OUT)) * (1 - smooth(during(time, PIPE_AWAY)));

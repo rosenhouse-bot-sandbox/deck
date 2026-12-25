@@ -29,22 +29,27 @@ export async function pick(page, name = 'Rainbow Parrotfish') {
   await page.locator('.fish').evaluate((fish) => Promise.all(fish.getAnimations().map(({ finished }) => finished)));
 }
 
-// Drags fingers over the fish, each along points given as fractions of the fish's box.
-export const drag = (page, ...paths) =>
-  page.locator('.board').evaluate((board, paths) => {
+// Sends made-up touches, each `[type, finger, ...path]`. The path has fractions of the fish's box, and a move may have
+// several, as when the browser is slower than the finger.
+export const touch = (page, ...touches) =>
+  page.locator('.board').evaluate((board, touches) => {
     const box = document.querySelector('.fish').getBoundingClientRect();
-    const send = (type, i) => ([x, y], pointerId) => {
-      const event = new PointerEvent(type, { pointerId: pointerId + 5, pointerType: 'touch', bubbles: true, clientX: box.x + x * box.width, clientY: box.y + y * box.height });
-      event.getCoalescedEvents = () => [event];
-      board.dispatchEvent(event);
-    };
     // Made-up fingers cannot be captured.
     board.setPointerCapture = () => {};
-    const steps = Math.max(...paths.map((path) => path.length));
-    paths.map((path) => path[0]).forEach(send('pointerdown'));
-    for (let i = 1; i < steps; i++) paths.map((path) => path[i] ?? path.at(-1)).forEach(send('pointermove'));
-    paths.map((path) => path.at(-1)).forEach(send('pointerup'));
-  }, paths);
+    for (const [type, finger, ...path] of touches) {
+      const events = path.map(([x, y]) => new PointerEvent(type, { pointerId: finger + 5, pointerType: 'touch', bubbles: true, clientX: box.x + x * box.width, clientY: box.y + y * box.height }));
+      const last = events.at(-1);
+      last.getCoalescedEvents = () => events;
+      board.dispatchEvent(last);
+    }
+  }, touches);
+
+// Drags fingers over the fish, all at once.
+export function drag(page, ...paths) {
+  const all = (type, i) => paths.map((path, finger) => [type, finger, path.at(i) ?? path.at(-1)]);
+  const longest = Math.max(...paths.map(({ length }) => length));
+  return touch(page, ...all('pointerdown', 0), ...Array.from({ length: longest - 1 }, (_, i) => all('pointermove', i + 1)).flat(), ...all('pointerup', -1));
+}
 
 export async function paintAndRelease(page, name) {
   await pick(page, name);
@@ -53,7 +58,7 @@ export async function paintAndRelease(page, name) {
   await screenIs(page, 'tank');
 }
 
-// The fish in the browser's storage, once there are as many as `count`.
+// Returns the fish in the browser's storage, once there are as many as `count`.
 export const savedFish = (page, count) =>
   page.evaluateHandle(async (count) => {
     const result = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)));

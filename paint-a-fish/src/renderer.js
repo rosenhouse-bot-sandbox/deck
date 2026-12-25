@@ -2,7 +2,7 @@ const SCREEN = `#version 300 es
 void main() { gl_Position = vec4(ivec2(gl_VertexID & 1, gl_VertexID >> 1) * 4 - 1, 0, 1); }`;
 
 const LIGHT = `
-// Bright lines of sunlight, bent by the waves above.
+// The waves above bend the sunlight into bright lines.
 float caustic(vec2 p, float time) {
   float light = 0.0;
   for (float i = 1.0; i < 4.0; i++) {
@@ -123,7 +123,7 @@ export function createRenderer(canvas) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  function bind(picture) {
+  function bind(picture, repeats) {
     if (textures.has(picture)) return gl.bindTexture(gl.TEXTURE_2D, textures.get(picture));
     const texture = gl.createTexture();
     textures.set(picture, texture);
@@ -133,6 +133,7 @@ export function createRenderer(canvas) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeats ? gl.REPEAT : gl.CLAMP_TO_EDGE);
   }
 
   function drawScreen({ linked, set }, values) {
@@ -142,8 +143,8 @@ export function createRenderer(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  // `upright` pictures have their top at the end of the ribbon, and others at its side.
-  function drawRibbon({ picture, points, upright, fog = 0 }, time) {
+  // An `upright` picture has its top at the end of the ribbon. Others have it at the side.
+  function drawRibbon({ picture, points, upright, repeats, fog = 0 }, time) {
     let i = 0;
     for (const { x, y, nx, ny, u, shade } of points) {
       for (const side of [1, -1]) {
@@ -155,7 +156,7 @@ export function createRenderer(canvas) {
     gl.useProgram(ribbon.linked);
     ribbon.set('width', canvas.width / canvas.height);
     ribbon.set('time', time);
-    bind(picture);
+    bind(picture, repeats);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, i);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, points.length * 2);
   }

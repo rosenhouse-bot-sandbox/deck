@@ -189,7 +189,7 @@ const STUDIO = [
   { is: 'grass', edge: 1, x: -0.02, y: -1.06, size: 0.5, z: 0.98, sway: 0.07 },
 ];
 
-// Hills of sand, which hide the roots of what stands behind them.
+// The hills of sand hide the roots of what stands behind them.
 export const DUNES = [
   { z: 0.01, height: -0.5, seed: 4, tint: [0.42, 0.72, 0.84] },
   { z: 0.1, height: -0.66, seed: 1, tint: [0.93, 0.86, 0.62] },
@@ -200,7 +200,7 @@ const pieces = (list, place) =>
   list.map(({ is, edge, x, y, size, z, sway }, i) => ({
     picture: PICTURES[is],
     z,
-    // Where the piece stands when the view is `width` to each side of the middle.
+    // Returns where the piece stands when the view is `width` to each side of the middle.
     at: (width) => ({ x: edge * width + x, y, width: size, height: size, sway, phase: i * 1.7 }),
     place,
   }));

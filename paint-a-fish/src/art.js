@@ -37,7 +37,7 @@ const TILES = {
 
 const tiles = new Map();
 
-// What to fill with: a color, or a repeating pattern in that color with gaps that let older paint show.
+// Returns what to fill with: a color, or a pattern of it with gaps that let older paint show.
 export function paintOf(ctx, color, pattern) {
   if (!pattern) return color;
   const key = `${pattern} ${color}`;
@@ -83,14 +83,13 @@ function layer({ width, height }, scale) {
   return ctx;
 }
 
-// The layer that a child paints on.
 export function drawPaint(species, scale) {
   const ctx = layer(species, scale);
   drawLook(ctx, species);
   return ctx;
 }
 
-// What goes on top of the paint: light from above, the lines and the eye.
+// Draws what goes on top of the paint: light from above, the lines and the eye.
 export function drawLines(species, scale) {
   const { width, height, body, lines, eye } = species;
   const ctx = layer(species, scale);

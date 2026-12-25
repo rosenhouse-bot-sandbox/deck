@@ -9,6 +9,7 @@ import { loadFish, saveFish } from './store.js';
 const HUB = new URL('../', location.href).href;
 const THUMBNAIL = 0.5;
 const NOTICE_TIME = 8000;
+const SETTLE_TIME = 400;
 
 const canvas = document.querySelector('#sea');
 const screens = { tank: document.querySelector('#tank'), picker: document.querySelector('#picker'), easel: document.querySelector('#easel') };
@@ -17,20 +18,27 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const sound = createSound();
 const sea = createSea(canvas, { onEat: () => sound.play('eat'), reducedMotion: () => reducedMotion.matches });
-// By species. Unfinished paintings stay, so that going back loses nothing.
+// Each species keeps its unfinished painting, so that going back loses nothing.
 const paintings = new Map();
 const thumbnails = new Map();
 let fishCount = 0;
+let noticeTimer;
 
 function show(name) {
   for (const [key, section] of Object.entries(screens)) section.hidden = key !== name;
   document.body.dataset.screen = name;
+  // The second tap of a double tap must not press what has just appeared there.
+  const section = screens[name];
+  if (!section) return;
+  section.inert = true;
+  setTimeout(() => (section.inert = false), SETTLE_TIME);
 }
 
 function tell(text) {
   notice.textContent = text;
   notice.hidden = false;
-  setTimeout(() => (notice.hidden = true), NOTICE_TIME);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (notice.hidden = true), NOTICE_TIME);
 }
 
 function countFish(count) {
@@ -78,8 +86,10 @@ async function save({ id }, png) {
     await saveFish(id, await (await png).arrayBuffer());
   } catch (error) {
     console.warn(error);
-    tell('This fish could not be saved. It will be gone after you close the game.');
+    return tell('This fish could not be saved. It will be gone after you close the game.');
   }
+  // Without this, the browser may clear the fish on its own.
+  navigator.storage.persist().catch(console.warn);
 }
 
 function release(painting, rect) {
@@ -106,13 +116,15 @@ async function load() {
     console.warn(error);
     tell('Fish cannot be saved here. They will be gone after you close the game.');
   }
-  for (const { species, image } of saved) sea.add({ species: speciesOf(species), load: () => fromPng(new Blob([image], { type: 'image/png' })) });
-  countFish(saved.length);
-  if (saved.length) openTank(true);
+  const known = saved.filter(({ species }) => speciesOf(species));
+  for (const { species, image } of known) sea.add({ species: speciesOf(species), load: () => fromPng(new Blob([image], { type: 'image/png' })) });
+  countFish(known.length);
+  if (known.length) openTank(true);
   else openPicker(true);
 }
 
 const easel = createEasel(screens.easel, {
+  reducedMotion: () => reducedMotion.matches,
   onColor: (index) => sound.play('color', index),
   onUndo: () => sound.play('undo'),
   onBack({ species, started }) {
@@ -129,7 +141,7 @@ for (const species of SPECIES) {
   thumbnails.set(species, thumbnail);
   drawThumbnail(species);
   const button = Object.assign(document.createElement('button'), { type: 'button' });
-  button.append(thumbnail, species.name);
+  button.append(thumbnail, Object.assign(document.createElement('span'), { textContent: species.name }));
   button.addEventListener('click', () => {
     sound.play('pick');
     openEasel(species, thumbnail.getBoundingClientRect());
@@ -149,6 +161,16 @@ screens.tank.querySelector('.new').addEventListener('click', () => {
 });
 canvas.addEventListener('pointerdown', ({ clientX, clientY }) => {
   if (!screens.tank.hidden) sound.play(sea.touch(clientX, clientY));
+});
+// Browsers make no clicks while another finger or a palm rests on the screen.
+addEventListener('touchend', (event) => {
+  if (!event.touches.length) return;
+  for (const { target, clientX, clientY } of event.changedTouches) {
+    const control = target.closest('a, button, input');
+    if (!control?.contains(document.elementFromPoint(clientX, clientY))) continue;
+    event.preventDefault();
+    control.click();
+  }
 });
 for (const type of ['touchend', 'click']) addEventListener(type, () => sound.unlock(), { capture: true });
 

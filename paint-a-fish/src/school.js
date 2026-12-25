@@ -8,13 +8,18 @@ const HIGHEST = 0.78;
 const SWAP_TIME = 9;
 const HUNGRY_SPEED = 0.75;
 const BITE = 0.1;
+const FOOD_Z = 0.8;
+// The mouth is this far from the middle of the fish, in lengths of the fish.
+const MOUTH = 0.4;
+const RUN_UP = 0.1;
+const TARGET_SIZE = 0.2;
 const MAX_FLAKES = 30;
 const SINK = 0.16;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
-// Fish further back look smaller. `z` is 0 at the back of the tank and 1 at the front.
+// Fish further back look smaller. A fish's `z` is 0 at the back of the tank and 1 at the front.
 export const scaleAt = (z) => 0.4 + 0.6 * z;
 export const lengthOf = ({ fish, z }) => fish.species.length * scaleAt(z);
 
@@ -52,6 +57,7 @@ export function createSchool(rng = Math.random) {
       leaving: false,
       ...start,
     };
+    swimmer.heading = swimmer.yaw;
     wander(swimmer);
     Object.assign(swimmer.target, start?.target);
     swimmers.push(swimmer);
@@ -71,45 +77,54 @@ export function createSchool(rng = Math.random) {
     swimmer.target.x = (swimmer.x < 0 ? -1 : 1) * (width + 2);
   }
 
-  const mouthOf = (swimmer) => swimmer.x - Math.cos(swimmer.yaw) * lengthOf(swimmer) * 0.4;
+  const mouthOf = (swimmer) => swimmer.x - Math.cos(swimmer.yaw) * lengthOf(swimmer) * MOUTH;
 
   function nearestFlake(swimmer) {
     const distance = (flake) => Math.hypot(flake.x - swimmer.x, flake.y - swimmer.y);
     return flakes.reduce((best, flake) => (best && distance(best) <= distance(flake) ? best : flake), null);
   }
 
-  function swim(swimmer, dt) {
-    const { species } = swimmer.fish;
-    const flake = swimmer.leaving ? null : nearestFlake(swimmer);
-    const goal = flake ? { ...flake, z: 0.8 } : swimmer.target;
-    const dx = goal.x - (flake ? mouthOf(swimmer) : swimmer.x);
-    const dy = goal.y - swimmer.y;
-
-    // A goal just above or below is no reason to turn around.
-    if (Math.abs(dx) > (flake ? 0.04 : 0.15)) swimmer.heading = dx < 0 ? 0 : Math.PI;
-    swimmer.heading ??= swimmer.yaw;
+  // A fish turns around only when its goal is so far behind that the turn brings the goal in front of its mouth.
+  function steer(swimmer, dx, dy, room, dt) {
+    const ahead = -Math.cos(swimmer.heading) * dx;
+    if (ahead < -room) swimmer.heading = Math.PI - swimmer.heading;
     const turn = clamp(swimmer.heading - swimmer.yaw, -TURN_RATE * dt, TURN_RATE * dt);
-    // A turn starts away from the glass or towards it, whichever has more room.
+    // The turn starts away from the glass or towards it, whichever has more water.
     if (turn && !swimmer.turning) swimmer.side = swimmer.z > 0.5 ? -1 : 1;
     swimmer.yaw += turn;
     swimmer.turning = near(swimmer.turning, turn / dt, 8, dt);
     if (Math.abs(swimmer.turning) < 0.01) swimmer.turning = 0;
-
     swimmer.pitch = near(swimmer.pitch, clamp(Math.atan2(dy, Math.max(Math.abs(dx), 0.4)), -MAX_PITCH, MAX_PITCH), 2.5, dt);
-    swimmer.speed = near(swimmer.speed, flake ? Math.max(HUNGRY_SPEED, species.speed) : species.speed, 1.6, dt);
+  }
+
+  function glide(swimmer, speed, z, dt) {
+    swimmer.speed = near(swimmer.speed, speed, 1.6, dt);
     const forward = swimmer.speed * Math.cos(swimmer.pitch) * dt;
     swimmer.x -= Math.cos(swimmer.yaw) * forward;
     swimmer.y = clamp(swimmer.y + swimmer.speed * Math.sin(swimmer.pitch) * dt, LOWEST, HIGHEST);
-    swimmer.z = clamp(near(swimmer.z, goal.z, 0.45, dt) + swimmer.side * Math.sin(swimmer.yaw) * forward * 0.4, 0, 1);
-    swimmer.beat += dt * (3 + (9 * swimmer.speed) / Math.sqrt(species.length));
+    swimmer.z = clamp(near(swimmer.z, z, 0.45, dt) + swimmer.side * Math.sin(swimmer.yaw) * forward * 0.4, 0, 1);
+    swimmer.beat += dt * (3 + (9 * swimmer.speed) / Math.sqrt(swimmer.fish.species.length));
+  }
 
+  function swim(swimmer, dt) {
+    const { target, leaving, fish } = swimmer;
+    const flake = leaving ? null : nearestFlake(swimmer);
+    const goal = flake ?? target;
+    const [dx, dy] = [goal.x - swimmer.x, goal.y - swimmer.y];
+    if (flake) {
+      steer(swimmer, dx, dy, lengthOf(swimmer) * MOUTH + RUN_UP, dt);
+      glide(swimmer, Math.max(HUNGRY_SPEED, fish.species.speed), FOOD_Z, dt);
+    } else {
+      steer(swimmer, dx, dy, TARGET_SIZE, dt);
+      glide(swimmer, fish.species.speed, target.z, dt);
+    }
     if (swimmer.loop !== null) {
       swimmer.loop += dt / LOOP_TIME;
       if (swimmer.loop >= 1) swimmer.loop = null;
     }
     swimmer.patience -= dt;
-    const arrived = Math.hypot(goal.x - swimmer.x, dy) < 0.2;
-    if (!swimmer.leaving && (arrived || swimmer.patience < 0 || Math.abs(swimmer.target.x) > width * 1.1)) wander(swimmer);
+    const arrived = Math.hypot(dx, dy) < TARGET_SIZE;
+    if (!leaving && (arrived || swimmer.patience < 0 || Math.abs(target.x) > width * 1.1)) wander(swimmer);
   }
 
   function eat() {
@@ -144,6 +159,9 @@ export function createSchool(rng = Math.random) {
       if (start || staying().length < room()) return enter(fish, start);
       waiting.push(fish);
     },
+    remove(fish) {
+      swimmers.splice(0, swimmers.length, ...swimmers.filter((swimmer) => swimmer.fish !== fish));
+    },
     resize(newWidth) {
       width = newWidth;
     },
@@ -152,7 +170,7 @@ export function createSchool(rng = Math.random) {
         flakes.push({ x: x + between(-0.08, 0.08), y: y + between(-0.05, 0.05), hue: Math.floor(rng() * 4) });
       }
     },
-    // The front fish at a point, if any.
+    // Returns the front fish at a point, or null.
     at(x, y) {
       const hit = swimmers.filter((swimmer) => {
         const { width: w, height: h } = swimmer.fish.species;

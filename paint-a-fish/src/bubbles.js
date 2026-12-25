@@ -1,7 +1,6 @@
 const RISE = 0.35;
 const TOP = 1.1;
 
-// Bubbles that rise and wiggle.
 export function createBubbles(rng = Math.random) {
   const bubbles = [];
   return {

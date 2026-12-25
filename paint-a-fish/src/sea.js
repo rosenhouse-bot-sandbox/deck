@@ -2,7 +2,7 @@ import { createCanvas } from './art.js';
 import { createBubbles } from './bubbles.js';
 import { ARRIVAL, JOURNEY_TIME, PIPE_RADIUS, PIPE_Y, journeyAt, studioAt } from './journey.js';
 import { createRenderer } from './renderer.js';
-import { fishRibbon, flatRibbon, pipeRibbon, plantRibbon, swimmerRibbon } from './ribbons.js';
+import { PIVOT, fishRibbon, flatRibbon, pipeRibbon, plantRibbon, swimmerRibbon } from './ribbons.js';
 import { DUNES, SCENERY, pipePicture } from './scenery.js';
 import { createSchool } from './school.js';
 
@@ -42,7 +42,7 @@ const flakePictures = FLAKES.map((color) =>
   }),
 );
 
-// The end of the pipe: `back` is the dark inside, which a fish covers, and `front` is the rim that covers the fish.
+// Draws the end of the pipe: `back` is the dark inside, which a fish covers, and `front` is the rim, which covers the fish.
 function mouthPictures() {
   const [width, height] = [160, 512];
   const draw = (paint) => {
@@ -73,7 +73,7 @@ function mouthPictures() {
     // The pipe itself covers the fish up to this half of the rim.
     front: draw((ctx) => {
       const pipe = pipePicture();
-      ctx.drawImage(pipe, 0, 0, 8, pipe.height, 0, 14, width / 2, height - 28);
+      ctx.drawImage(pipe, 0, 0, 8, pipe.height, 0, 19, width / 2, height - 38);
       ctx.globalCompositeOperation = 'destination-out';
       oval(ctx, 16, 0, Math.PI * 2);
       ctx.fill();
@@ -83,7 +83,7 @@ function mouthPictures() {
   };
 }
 
-// The view of the sea: the tank with its fish, and next to it the studio, where fish get painted.
+// Runs the view of the sea: the tank with its fish, and next to it the studio, where a child paints them.
 export function createSea(canvas, { onEat = () => {}, reducedMotion = () => false } = {}) {
   const renderer = createRenderer(canvas);
   const school = createSchool();
@@ -92,24 +92,30 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
   let width = 1;
   let time = 0;
   let vent = 0;
-  // The place in view, `tank` or `studio`, and the way there.
   let here = 'tank';
   let pan = { from: 0, t: 1 };
-  // The painted fish on its way to the tank.
   let journey = null;
+  let resized = false;
 
-  // Only the fish that are in the tank keep their pictures, as those of all fish could fill the memory.
+  // Only the fish in the tank keep their pictures, because the pictures of all fish could fill the memory.
   const pictures = new Map();
-  function pictureOf(fish) {
-    if (!pictures.has(fish)) {
-      pictures.set(fish, null);
-      fish.load().then((picture) => pictures.has(fish) && pictures.set(fish, picture));
+  async function load(fish) {
+    const entry = { picture: null };
+    pictures.set(fish, entry);
+    try {
+      entry.picture = await fish.load();
+    } catch (error) {
+      console.warn(error);
+      school.remove(fish);
     }
-    return pictures.get(fish);
+  }
+  function pictureOf(fish) {
+    if (!pictures.has(fish)) load(fish);
+    return pictures.get(fish).picture;
   }
   function forgetAbsentFish() {
     const present = new Set(school.swimmers.map(({ fish }) => fish)).add(journey?.fish);
-    for (const [fish, picture] of pictures) {
+    for (const [fish, { picture }] of pictures) {
       if (present.has(fish)) continue;
       renderer.forget(picture);
       pictures.delete(fish);
@@ -119,21 +125,23 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
   const place = (name) => (name === 'studio' ? studioAt(width) : 0);
 
   const camera = () => {
-    if (journey) return journey.now.camera;
+    if (journey && !journey.arrived) return journey.now.camera;
     return pan.t < 1 ? pan.from + (place(here) - pan.from) * smooth(pan.t) : place(here);
   };
 
   function resize() {
+    if (!canvas.clientHeight) return;
     const sharpness = Math.min(devicePixelRatio, MAX_SHARPNESS);
     canvas.width = Math.round(canvas.clientWidth * sharpness);
     canvas.height = Math.round(canvas.clientHeight * sharpness);
     width = canvas.width / canvas.height;
     school.resize(width);
   }
-  new ResizeObserver(resize).observe(canvas);
   resize();
+  // A new size clears the canvas, so it waits for the next frame.
+  new ResizeObserver(() => (resized = true)).observe(canvas);
 
-  // From pixels on the page to a place in the sea in front of the camera.
+  // Turns pixels on the page into a place in the sea in front of the camera.
   function toSea(x, y) {
     const half = canvas.clientHeight / 2;
     return { x: (x - canvas.clientWidth / 2) / half, y: 1 - y / half };
@@ -174,7 +182,26 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     }
   }
 
-  // Everything in view, from back to front.
+  function showJourney(show, at) {
+    const { pipe, fish } = journey.now;
+    const end = { y: PIPE_Y, width: PIPE_RADIUS * 0.66, height: PIPE_RADIUS * 2.16 };
+    const showEnds = (z, picture) => {
+      show(z, { picture, points: flatRibbon({ x: pipe.to, ...end }) });
+      show(z, { picture, points: flatRibbon({ x: pipe.from, ...end }).map((point) => ({ ...point, u: 1 - point.u })) });
+    };
+    showEnds(1.05, mouth.back);
+    if (!journey.arrived) {
+      const { species } = journey.fish;
+      const swimming = { x: fish.x, y: fish.y, yaw: 0, beat: time * 14 };
+      show(1.07, { picture: pictureOf(journey.fish), points: fishRibbon(swimming, fish.length, species.height / species.width) });
+    }
+    const body = { from: pipe.from + end.width * 0.48, to: pipe.to - end.width * 0.48, y: PIPE_Y, radius: PIPE_RADIUS, bulge: pipe.bulge };
+    const points = pipeRibbon(body, at - width - 0.1, at + width + 0.1);
+    if (points.length) show(PIPE_Z, { picture: pipePicture(), points, repeats: true });
+    showEnds(PIPE_Z, mouth.front);
+  }
+
+  // Lists what is in view, from back to front.
   function layers() {
     const at = camera();
     const list = [];
@@ -197,31 +224,15 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     for (const { x, y, hue } of school.flakes) show(0.9, { picture: flakePictures[hue], points: flatRibbon({ x, y, width: 0.035, height: 0.035 }) });
     for (const { x, y, size } of bubbles) show(0.97, { picture: bubblePicture, points: flatRibbon({ x, y, width: size, height: size }) });
 
-    if (journey) {
-      const { pipe, fish } = journey.now;
-      const end = { y: PIPE_Y, width: PIPE_RADIUS * 0.66, height: PIPE_RADIUS * 2.16 };
-      const flip = ({ points }) => points.map((point) => ({ ...point, u: 1 - point.u }));
-      const studioEnd = () => flatRibbon({ x: pipe.to, ...end });
-      const tankEnd = () => flip({ points: flatRibbon({ x: pipe.from, ...end }) });
-      show(1.05, { picture: mouth.back, points: studioEnd() });
-      show(1.05, { picture: mouth.back, points: tankEnd() });
-      if (!journey.arrived) {
-        const { species } = journey.fish;
-        const swimming = { x: fish.x, y: fish.y, yaw: 0, beat: time * 14 };
-        show(1.07, { picture: pictureOf(journey.fish), points: fishRibbon(swimming, fish.length, species.height / species.width) });
-      }
-      const body = { from: pipe.from + end.width * 0.48, to: pipe.to - end.width * 0.48, y: PIPE_Y, radius: PIPE_RADIUS, bulge: pipe.bulge };
-      const points = pipeRibbon(body, at - width - 0.1, at + width + 0.1);
-      if (points.length) show(PIPE_Z, { picture: pipePicture(), points });
-      show(PIPE_Z, { picture: mouth.front, points: studioEnd() });
-      show(PIPE_Z, { picture: mouth.front, points: tankEnd() });
-    }
+    if (journey) showJourney(show, at);
     return list.sort((a, b) => a.z - b.z);
   }
 
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
+    if (resized) resize();
+    resized = false;
     step(Math.min(0.05, (now - last) / 1000));
     last = now;
     renderer.draw({ camera: camera(), time, layers: layers() });
@@ -229,19 +240,18 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
   requestAnimationFrame(frame);
 
   return {
-    // A fish has a `species`, and `load` returns a promise of its picture, a canvas. It may have a `start`.
+    // Takes a fish, `{ species, load }`, where `load` returns a promise of its picture, a canvas.
     add: school.add,
     lookAt(name, atOnce = reducedMotion()) {
       pan = { from: camera(), t: atOnce ? 1 : 0 };
       here = name;
     },
-    // Sends a painted fish with its `picture` through the pipe, from its place on the page, `rect`. Calls back when it is in the tank.
+    // Sends a painted fish through the pipe, from its place on the page, `rect`. Calls back when it is in the tank.
     release(fish, picture, rect, onArrive) {
-      pictures.set(fish, picture);
-      const { x, y } = toSea(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      pictures.set(fish, { picture });
+      const { x, y } = toSea(rect.x + rect.width * PIVOT, rect.y + rect.height / 2);
       const from = { x: x + studioAt(width), y, length: (rect.width / canvas.clientHeight) * 2 };
       here = 'tank';
-      pan.t = 1;
       if (reducedMotion()) {
         school.add(fish, { x: 0, y: 0, z: 1 });
         return onArrive();

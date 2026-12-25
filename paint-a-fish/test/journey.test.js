@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ARRIVAL, JOURNEY_TIME, journeyAt, studioAt } from '../src/journey.js';
+import { ARRIVAL, JOURNEY_TIME, PIPE_Y, journeyAt, studioAt } from '../src/journey.js';
 
 const WIDTH = 1.43;
 const from = { x: studioAt(WIDTH) + 0.1, y: -0.1, length: 1.6 };
@@ -30,6 +30,11 @@ test('the pipe bulges where the fish is, but not before it is inside', () => {
   expect(at(1).pipe.bulge).toBe(null);
   expect(at(2).pipe.bulge).toBe(at(2).fish.x);
   expect(at(ARRIVAL + 0.1).pipe.bulge).toBe(null);
+});
+
+test('the fish is level with the pipe before it goes in', () => {
+  expect(at(0).fish.y).not.toBe(PIPE_Y);
+  expect(at(1.45).fish.y).toBeCloseTo(PIPE_Y);
 });
 
 test('the pipe is out of sight before and after', () => {

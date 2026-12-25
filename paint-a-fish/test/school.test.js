@@ -80,6 +80,39 @@ test('a fish leaves and enters out of sight', () => {
   });
 });
 
+test('the fish that has been in the tank longest leaves, by the nearer side and past any food', () => {
+  const all = fishes(40);
+  school.add(all[0], { x: 0.4, y: 0, yaw: 0 });
+  for (const fish of all.slice(1)) school.add(fish);
+  const [oldest] = school.swimmers;
+  run(10, () => {
+    if (!oldest.leaving) oldest.x = 0.4;
+  });
+  expect(oldest.fish).toBe(all[0]);
+  let least = oldest.x;
+  run(8, () => {
+    school.feed(-0.5, 0);
+    least = Math.min(least, oldest.x);
+  });
+  expect(least).toBeGreaterThan(-0.2);
+  expect(school.swimmers).not.toContain(oldest);
+});
+
+test('a fish that enters faces into the tank', () => {
+  for (const fish of fishes(40)) school.add(fish);
+  const present = new Set(school.swimmers);
+  let entered = 0;
+  run(100, () => {
+    for (const swimmer of school.swimmers) {
+      if (present.has(swimmer)) continue;
+      present.add(swimmer);
+      entered++;
+      expect(Math.cos(swimmer.yaw)).toBe(Math.sign(swimmer.x));
+    }
+  });
+  expect(entered).toBeGreaterThan(5);
+});
+
 test('few fish never leave', () => {
   for (const fish of fishes(5)) school.add(fish);
   run(60, () => expect(school.swimmers).toHaveLength(5));
@@ -90,6 +123,55 @@ test('a narrower tank holds fewer fish', () => {
   school.resize(0.7);
   run(60);
   expect(school.swimmers.length).toBeLessThanOrEqual(9);
+});
+
+test('a very narrow tank still holds eight fish', () => {
+  school.resize(0.4);
+  for (const fish of fishes(20)) school.add(fish);
+  expect(school.swimmers).toHaveLength(8);
+});
+
+test('fish come back into a tank that got narrower', () => {
+  school.resize(3);
+  const swimmer = school.add(fishes(1)[0], { x: 2.8, target: { x: 3 } });
+  swimmer.patience = 60;
+  school.resize(1);
+  run(12);
+  expect(swimmer.x).toBeLessThan(1.3);
+});
+
+test('a fish that cannot reach its goal looks for another', () => {
+  const swimmer = school.add(fishes(1)[0], { x: 0, y: 0, target: { x: 1, y: 0.5 } });
+  const { target } = swimmer;
+  school.step(swimmer.patience + 0.01);
+  expect(swimmer.target).not.toBe(target);
+});
+
+test('a fish that reaches its goal looks for another', () => {
+  const swimmer = school.add(fishes(1)[0], { x: 0, y: 0, yaw: 0, target: { x: -0.5, y: 0 } });
+  const { target } = swimmer;
+  run(0.5);
+  expect(swimmer.target).toBe(target);
+  run(1.5);
+  expect(swimmer.target).not.toBe(target);
+});
+
+test('a turn swings away from the nearer wall, the glass or the back', () => {
+  for (const [z, away] of [[0.9, -1], [0.1, 1]]) {
+    const swimmer = school.add(fishes(1)[0], { x: 0, y: 0, z, yaw: 0, target: { x: 1, z } });
+    run(0.6);
+    expect(Math.sign(swimmer.z - z)).toBe(away);
+  }
+});
+
+test('a faster fish beats its tail faster', () => {
+  const beats = ['nurse-shark', 'pompano'].map((id) => {
+    const swimmer = school.add({ species: SPECIES.find((species) => species.id === id) }, { beat: 0 });
+    run(1);
+    return swimmer.beat;
+  });
+  expect(beats[0]).toBeGreaterThan(3);
+  expect(beats[1]).toBeGreaterThan(beats[0] * 1.2);
 });
 
 test('a painted fish goes into a full tank where it was let go', () => {
@@ -110,6 +192,35 @@ test('a fish swims to food and eats it', () => {
   expect(eaten).toBe(3);
   expect(school.flakes).toHaveLength(0);
   expect(swimmer.x).toBeGreaterThan(0);
+});
+
+test('a fish does not dither around its food', () => {
+  for (const species of SPECIES) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const rng = seeded(seed * 31);
+      school = createSchool(rng);
+      school.resize(WIDTH);
+      const swimmer = school.add({ species });
+      run(2);
+      school.feed((rng() - 0.5) * 2.4, rng() * 1.3 - 0.6);
+      let turns = 0;
+      let { heading } = swimmer;
+      run(25, () => {
+        if (school.flakes.length && swimmer.heading !== heading) turns++;
+        heading = swimmer.heading;
+      });
+      expect(school.flakes).toHaveLength(0);
+      expect(turns).toBeLessThanOrEqual(4);
+    }
+  }
+});
+
+test('a fish goes for the nearest food', () => {
+  const swimmer = school.add(fishes(1)[0], { x: 0, y: 0, yaw: 0 });
+  school.feed(1.2, 0);
+  school.feed(-0.8, 0);
+  run(1.5);
+  expect(swimmer.x).toBeLessThan(-0.3);
 });
 
 test('food sinks to the sand and stays there', () => {

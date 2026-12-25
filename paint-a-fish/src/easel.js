@@ -1,7 +1,7 @@
 import { BRUSHES, COLORS, colorAt, createTrail } from './brushes.js';
 import { createCanvas, paintOf } from './art.js';
 
-// The side of a brush's sample, in the same units as the brush, and in pixels.
+// A sample of a brush is this wide, in the units of the brush and in pixels.
 const SAMPLE = 130;
 const SAMPLE_PIXELS = 136;
 const SAMPLE_STROKE = [[45, 85], [85, 45]];
@@ -15,8 +15,8 @@ const choice = (name, { id }, label, checked) => {
 };
 const capitalized = (word) => word[0].toUpperCase() + word.slice(1);
 
-// The screen where a child paints. Every finger paints, and strokes may start next to the fish.
-export function createEasel(section, { onColor, onUndo, onBack, onRelease }) {
+// Runs the screen where a child paints. Every finger paints, and strokes may start next to the fish.
+export function createEasel(section, { reducedMotion, onColor, onUndo, onBack, onRelease }) {
   const form = section.querySelector('form');
   const board = section.querySelector('.board');
   const release = section.querySelector('.release');
@@ -112,7 +112,7 @@ export function createEasel(section, { onColor, onUndo, onBack, onRelease }) {
       showProgress();
       const to = stack.getBoundingClientRect();
       const [dx, dy] = [from.x + from.width / 2 - to.x - to.width / 2, from.y + from.height / 2 - to.y - to.height / 2];
-      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      if (!reducedMotion()) {
         stack.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, {}], { duration: 450, easing: 'cubic-bezier(0.3, 1.4, 0.5, 1)' });
       }
     },

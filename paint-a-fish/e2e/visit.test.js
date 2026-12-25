@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SPECIES } from '../src/species/index.js';
 import { engine, launch } from './browser.js';
-import { IPAD, fishInTank, open, paintAndRelease, savedFish, screenIs, tap } from './player.js';
+import { IPAD, PAINT_ALL, drag, fishInTank, open, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
 import { HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -59,6 +59,73 @@ test('the game goes on when nothing can be saved, and says so', async () => {
   await context.close();
 });
 
+test('the game says so when a fish does not fit in the storage, and stops saying it after a while', async () => {
+  const { page, context } = await open(browser, {
+    init: () => {
+      const { add } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.add = function (...args) {
+        add.apply(this, args);
+        this.transaction.abort();
+      };
+    },
+  });
+  await page.clock.install();
+  await paintAndRelease(page);
+  const notice = page.locator('#notice');
+  await notice.filter({ hasText: 'could not be saved' }).waitFor();
+  await page.clock.fastForward(8000);
+  assert.equal(await notice.isVisible(), false);
+  await context.close();
+});
+
+test('fish that the game does not know or cannot read do not keep it from starting', async () => {
+  const { page, errors, context } = await open(browser);
+  await paintAndRelease(page);
+  await savedFish(page, 1);
+  await page.evaluate(async () => {
+    const request = indexedDB.open('paint-a-fish');
+    await new Promise((resolve) => (request.onsuccess = resolve));
+    const fish = request.result.transaction('fish', 'readwrite').objectStore('fish');
+    fish.add({ species: 'unicornfish', image: new ArrayBuffer(8) });
+    fish.add({ species: 'drum', image: new ArrayBuffer(8) });
+    await new Promise((resolve) => (fish.transaction.oncomplete = resolve));
+  });
+  const warned = page.waitForEvent('console', (message) => message.type() === 'warning');
+  await page.reload();
+  await screenIs(page, 'tank');
+  assert.equal(await fishInTank(page), '2 fish in the tank');
+  await warned;
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a double tap goes only one screen on', async () => {
+  const { page, context } = await open(browser);
+  const doubleTap = async (selector) => {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+  };
+  await screenIs(page, 'picker');
+  await page.getByRole('button', { name: 'Red Drum' }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('#picker').inert);
+  await doubleTap('li:nth-child(6)');
+  await screenIs(page, 'easel');
+  assert.equal(await page.locator('.release').evaluate(({ inert }) => inert), true, 'nothing is painted yet');
+  await page.waitForFunction(() => !document.querySelector('#easel').inert);
+  await drag(page, PAINT_ALL);
+  await doubleTap('#easel .back');
+  await screenIs(page, 'picker');
+  await context.close();
+});
+
+test('with less motion, the fish is in the tank as soon as it is done', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await drag(page, PAINT_ALL);
+  assert.equal(await page.evaluate(() => (document.querySelector('.release').click(), document.body.dataset.screen)), 'tank');
+  await context.close();
+});
+
 // iPads do this to apps in the background.
 test('fish are saved after the system drops the connection to the storage', async () => {
   const { page, context } = await open(browser, {
@@ -81,19 +148,24 @@ test('fish are saved after the system drops the connection to the storage', asyn
 });
 
 test('the game asks the browser to keep the fish', async () => {
-  const { page, context } = await open(browser, {
+  const { page, errors, context } = await open(browser, {
     init: () => {
       window.asked = 0;
-      StorageManager.prototype.persist = async () => (window.asked++, true);
+      StorageManager.prototype.persist = async () => {
+        window.asked++;
+        throw new TypeError('no');
+      };
     },
   });
   assert.equal(await page.evaluate(() => window.asked), 0);
   await paintAndRelease(page);
   await page.waitForFunction(() => window.asked === 1);
+  assert.equal(await page.locator('#notice').isVisible(), false, 'the fish is saved even if the browser refuses');
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
-test('taps in the tank reach the fish and the water, and have sounds', async () => {
+test('painting and taps in the tank have sounds', async () => {
   const { page, context } = await open(browser, {
     init: () => {
       window.tones = 0;

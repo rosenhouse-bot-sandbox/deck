@@ -4,7 +4,7 @@ import { launch } from '../e2e/browser.js';
 import { openStage, startStage } from '../e2e/stage.js';
 
 const ICONS = { 'icon-512': 512, 'icon-192': 192, 'apple-touch-icon': 180 };
-// Stripes of paint along each fish, from its back to its belly.
+// Each fish has stripes of paint along it, from its back to its belly.
 const COATS = [
   { id: 'angelfish', colors: ['purple', 'pink', 'yellow', 'pink', 'purple'], brush: 'spots', dots: 'white', x: -0.6, y: 0.24, z: 0.95, yaw: 0 },
   { id: 'parrotfish', colors: ['red', 'orange', 'yellow', 'green', 'sky', 'purple'], brush: 'small', dots: 'yellow', x: 0.3, y: 0.02, z: 1, yaw: 0 },

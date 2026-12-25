@@ -131,8 +131,8 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
     height: 100%;
     padding: 2%;
     background: none;
-    text-shadow: 0 0 8px rgb(255 255 255 / 0.7);
   }
+  li span { padding: 0.15em 0.7em; border-radius: 99px; background: rgb(255 255 255 / 0.7); }
   canvas {
     min-height: 0;
     max-width: 100%;
@@ -242,7 +242,8 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
 #notice {
   position: fixed;
   inset-inline: var(--edge);
-  top: calc(var(--edge) + env(safe-area-inset-top));
+  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  pointer-events: none;
   width: fit-content;
   max-width: 40ch;
   margin: 0 auto;

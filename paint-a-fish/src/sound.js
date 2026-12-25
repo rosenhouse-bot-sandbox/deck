@@ -1,4 +1,4 @@
-// Notes of a scale with no wrong notes, one for each color.
+// Each color has its own note. Any of them sound good together.
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28];
 const noteOf = (step) => 261.63 * 2 ** (SCALE[step] / 12);
 
@@ -30,7 +30,7 @@ export function createSound() {
     // Browsers allow sound only after a tap.
     unlock() {
       context ??= new AudioContext();
-      if (context.state !== 'running') context.resume();
+      if (context.state !== 'running') context.resume().catch(console.warn);
     },
     play(name, ...details) {
       if (!context) return;

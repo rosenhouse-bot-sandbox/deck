@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { launch } from './browser.js';
-import { PAINT_ALL, RELEASE, choose, drag, open, pick, savedFish, screenIs, tap } from './player.js';
+import { engine, launch } from './browser.js';
+import { PAINT_ALL, RELEASE, choose, drag, open, pick, savedFish, screenIs, tap, touch } from './player.js';
 import { startPreview } from './preview.js';
 
 let stopPreview;
@@ -16,7 +16,7 @@ after(async () => {
   stopPreview?.();
 });
 
-// The color of the fish at a place, with or without the lines on top, as [red, green, blue, alpha].
+// Returns [red, green, blue, alpha] at a place of the fish. The first layer is the paint, and the second has the lines.
 const colorOf = (page, [x, y], layer = 0) =>
   page.locator('.fish canvas').nth(layer).evaluate(
     (canvas, [x, y]) => [...canvas.getContext('2d').getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data],
@@ -88,6 +88,70 @@ test('two fingers paint at once', async () => {
   await context.close();
 });
 
+test('a quick finger paints its whole path', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await choose(page, 'Red');
+  await touch(page, ['pointerdown', 0, BACK], ['pointermove', 0, CHIN, BACK]);
+  assert.ok(isRed(await colorOf(page, CHIN)));
+  await context.close();
+});
+
+test('a mouse stops painting where it lets go, even outside the board', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await choose(page, 'Red');
+  const box = await page.locator('.fish').boundingBox();
+  const move = ([x, y]) => page.mouse.move(box.x + x * box.width, box.y + y * box.height, { steps: 4 });
+  await move(BACK);
+  await page.mouse.down();
+  await page.mouse.move(3, 3);
+  await page.mouse.up();
+  await move(CHIN);
+  assert.ok(isRed(await colorOf(page, BACK)));
+  assert.ok(!isRed(await colorOf(page, CHIN)));
+  await context.close();
+});
+
+test('a finger paints no more after undo, or after the system takes the touch away', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await choose(page, 'Red');
+  await touch(page, ['pointerdown', 0, BACK]);
+  await tap(page, 'Undo');
+  await touch(page, ['pointermove', 0, CHIN]);
+  assert.ok(!isRed(await colorOf(page, CHIN)));
+  await touch(page, ['pointerdown', 0, BACK], ['pointercancel', 0, BACK], ['pointermove', 0, CHIN]);
+  assert.ok(!isRed(await colorOf(page, CHIN)));
+  await context.close();
+});
+
+// Playwright holds two fingers down only in Chromium.
+test('buttons work while a palm rests on the fish', { skip: engine !== 'chromium' }, async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  const devtools = await context.newCDPSession(page);
+  const send = (type, ...touchPoints) => devtools.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const middleOf = async (selector) => {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const palm = { id: 1, ...(await middleOf('.board')) };
+  await send('touchStart', palm);
+  const press = async (selector) => {
+    const finger = { id: 2, ...(await middleOf(selector)) };
+    await send('touchStart', palm, finger);
+    await send('touchEnd', finger);
+  };
+  await press('[value=blue]');
+  assert.equal(await page.getByRole('radio', { name: 'Blue' }).isChecked(), true);
+  await press('.undo');
+  assert.equal(await page.locator('.undo').evaluate(({ inert }) => inert), true);
+  await press('#easel .back');
+  await screenIs(page, 'picker');
+  await context.close();
+});
+
 test('undo takes back one stroke at a time, down to the fish as it was', async () => {
   const { page, context } = await open(browser);
   await pick(page);
@@ -103,6 +167,51 @@ test('undo takes back one stroke at a time, down to the fish as it was', async (
   await tap(page, 'Undo');
   assert.deepEqual([await colorOf(page, BACK), await colorOf(page, CHIN)], before);
   assert.equal(await usable(), false);
+  await context.close();
+});
+
+test('undo stays quick and right after many strokes', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  const places = Array.from({ length: 24 }, (_, i) => [0.35 + (i % 6) * 0.06, 0.35 + Math.floor(i / 6) * 0.1]);
+  const colors = async () => Promise.all(places.map((place) => colorOf(page, place)));
+  const natural = await colors();
+  await choose(page, 'Red');
+  await choose(page, 'Small brush');
+  for (const [x, y] of places) await drag(page, [[x, y], [x + 0.001, y]]);
+  const dabsOf = (work) =>
+    page.evaluate((selector) => {
+      let dabs = 0;
+      const { arc } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.arc = function (...args) {
+        dabs++;
+        return arc.apply(this, args);
+      };
+      document.querySelector(selector).click();
+      CanvasRenderingContext2D.prototype.arc = arc;
+      return dabs;
+    }, work);
+  assert.ok((await dabsOf('.undo')) < places.length / 2);
+  for (let left = places.length - 1; left > 0; left--) {
+    if (left % 5 === 0) {
+      const now = await colors();
+      assert.deepEqual(now.map(isRed), places.map((_, i) => i < left), `${left} strokes are left`);
+    }
+    await page.locator('.undo').evaluate((button) => button.click());
+  }
+  assert.deepEqual(await colors(), natural);
+  await context.close();
+});
+
+test('undo keeps the paint of a finger that stays down for many strokes', async () => {
+  const { page, context } = await open(browser);
+  await pick(page);
+  await choose(page, 'Red');
+  await touch(page, ['pointerdown', 0, BACK]);
+  for (let i = 0; i < 12; i++) await touch(page, ['pointerdown', 1, [0.7, 0.5]], ['pointerup', 1, [0.7, 0.5]]);
+  await touch(page, ['pointermove', 0, CHIN]);
+  await tap(page, 'Undo');
+  assert.ok(isRed(await colorOf(page, CHIN)));
   await context.close();
 });
 
