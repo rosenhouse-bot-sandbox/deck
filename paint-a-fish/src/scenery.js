@@ -1,5 +1,5 @@
 import { createCanvas } from './art.js';
-import { FLOOR, GLASS, homesAt, wallAt } from './view.js';
+import { FLOOR, GLASS, homesAt, mix, wallAt } from './view.js';
 
 const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -254,7 +254,7 @@ const PICTURES = {
   pebbles: picture(pebbles, ['#ff9ad5', '#ffd76a', '#8fe0d0', '#ffffff', '#b89cf5']),
 };
 
-// `x` counts from the middle, where `edge` 1 is the right side of the screen. `z` is the depth, from 0 at the back.
+// `x` counts from the middle of the tank, where `edge` 1 is its right side. `z` is the depth, from 0 at the back.
 // A piece is as wide as its `size`, and `tall` times as high.
 const TANK = [
   { is: 'farTower', edge: -0.42, x: 0, y: -0.8, size: 0.5, tall: 3, z: 0.01 },
@@ -297,14 +297,14 @@ const STUDIO = [
   { is: 'farCrayon', edge: -0.3, x: 0, y: -0.85, size: 0.8, z: 0.02 },
   { is: 'farCrayon', edge: 0.4, x: 0, y: -0.85, size: 0.95, z: 0.02 },
   { is: 'farBrush', edge: 0.72, x: 0, y: -0.8, size: 1.3, z: 0.02 },
-  { is: 'greenCrayon', edge: -1, x: 0.86, y: -1, size: 0.62, z: 0.45 },
-  { is: 'tealPot', edge: -1, x: 0.62, y: -1.02, size: 0.46, z: 0.7 },
+  { is: 'greenCrayon', edge: -1, x: 0.18, y: -1, size: 0.62, z: 0.45 },
+  { is: 'pinkPot', edge: -1, x: 0.66, y: -1.02, size: 0.46, z: 0.7 },
   { is: 'redBrush', edge: -1, x: 0.4, y: -1.04, size: 0.95, z: 0.6 },
   { is: 'pebbles', edge: -0.2, x: 0, y: -1, size: 0.4, z: 0.7 },
   { is: 'blueBrush', edge: 1, x: -0.58, y: -1.02, size: 0.9, z: 0.45 },
   { is: 'orangeCrayon', edge: 1, x: -0.12, y: -1.02, size: 0.75, z: 0.5 },
   { is: 'yellowPot', edge: 1, x: -0.34, y: -1.04, size: 0.5, z: 0.7 },
-  { is: 'pinkPot', edge: 0.3, x: 0, y: -1, size: 0.3, z: 0.6 },
+  { is: 'tealPot', edge: 0.3, x: 0, y: -1, size: 0.3, z: 0.6 },
   { is: 'pebbles', edge: 0.55, x: 0, y: -1.02, size: 0.4, z: 0.75 },
 ];
 
@@ -312,8 +312,8 @@ const pieces = (list) =>
   list.map(({ is, edge, x, y, size, tall = 1, z, sway }, i) => ({
     picture: PICTURES[is],
     z,
-    // Returns where the piece stands when the view is `width` to each side of the middle.
-    at: (width) => ({ x: edge * width + x, y, width: size, height: size * tall, sway, phase: i * 1.7 }),
+    // Returns where the piece stands in a tank with its glass from `left` to `right`.
+    at: ({ left, right }) => ({ x: mix(left, right, (edge + 1) / 2) + x, y, width: size, height: size * tall, sway, phase: i * 1.7 }),
   }));
 
 // The hills of sand hide the roots of what stands behind them.
@@ -351,8 +351,8 @@ export const FURNITURE = [
 
 function tableTopAt(width) {
   const { x, y, size } = homesAt(width).studio;
-  const { height, frame } = GLASS.studio(width);
-  return { x, y: y - (height + frame) * size - 0.045, width: 2 * size * width + 0.1, height: 0.045 };
+  const { left, right, height, frame } = GLASS.studio(width);
+  return { x: x + ((left + right) / 2) * size, y: y - (height + frame) * size - 0.045, width: (right - left) * size + 0.13, height: 0.045 };
 }
 
 function tableLegAt(width, side) {

@@ -18,7 +18,7 @@ export const JOURNEY_TIME = PIPE_AWAY[1];
 // Returns where the pipe goes through the glass of each tank.
 function holesAt(width) {
   const { studio } = homesAt(width);
-  return { tank: (GLASS.tank(width).width - studio.x) / studio.size, studio: -GLASS.studio(width).width };
+  return { tank: (GLASS.tank(width).right - studio.x) / studio.size, studio: GLASS.studio(width).left };
 }
 
 // Returns the ends of the pipe. They reach inside, by `shown` from 0 to 1, only while a fish needs them.

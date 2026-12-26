@@ -1,11 +1,12 @@
 import { createCanvas } from './art.js';
 import { createBubbles } from './bubbles.js';
 import { ARRIVAL, JOURNEY_TIME, PIPE_RADIUS, PIPE_Y, journeyAt, pipeAt } from './journey.js';
+import { createLook } from './look.js';
 import { createRenderer } from './renderer.js';
 import { PIVOT, fishRibbon, flatRibbon, pipeRibbon, plantRibbon, swellAt, swimmerRibbon } from './ribbons.js';
 import { FURNITURE, SCENES, pipePicture } from './scenery.js';
 import { createSchool, scaleAt } from './school.js';
-import { GLASS, PLACES, homesAt, mix, viewAt, wallAt } from './view.js';
+import { GLASS, PLACES, homesAt, mix, reachOf, viewAt, wallAt } from './view.js';
 
 const MAX_SHARPNESS = 2;
 const PAN_TIME = 2;
@@ -103,6 +104,7 @@ function mouthPictures() {
 export function createSea(canvas, { onEat = () => {}, reducedMotion = () => false } = {}) {
   const renderer = createRenderer(canvas);
   const school = createSchool();
+  const look = createLook({ reducedMotion });
   const tankBubbles = createBubbles();
   const studioBubbles = createBubbles();
   const mouth = mouthPictures();
@@ -148,14 +150,15 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     canvas.width = Math.round(canvas.clientWidth * sharpness);
     canvas.height = Math.round(canvas.clientHeight * sharpness);
     width = canvas.width / canvas.height;
-    school.resize(width);
+    school.resize(reachOf(width) + width);
+    look.resize(reachOf(width));
   }
   resize();
   // A new size clears the canvas, so it waits for the next frame.
   new ResizeObserver(() => (resized = true)).observe(canvas);
 
-  // Turns pixels on the page into a place in the tank in front of the camera.
-  function toSea(x, y) {
+  // Turns pixels on the page into units of the tank in front of the camera, counted from the middle of the view.
+  function toView(x, y) {
     const half = canvas.clientHeight / 2;
     return { x: (x - canvas.clientWidth / 2) / half, y: 1 - y / half };
   }
@@ -167,7 +170,8 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     journey.arrived = true;
     const swimmer = school.add(fish, { x, y, z: 1, yaw: 0, speed: 1.1, growth: home.size / scaleAt(1), target: { x: -width * 0.4, y: 0.1, z: 0.8 } });
     swimmer.patience = 4;
-    tankBubbles.blow(width - 0.2, y, 26, 0.12);
+    look.follow(swimmer);
+    tankBubbles.blow(GLASS.tank(width).right - 0.2, y, 26, 0.12);
     journey.onArrive();
   }
 
@@ -185,6 +189,9 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
       if (pan.t === 1) pan.onArrive();
     }
     if (journey) stepJourney(dt);
+    if (place() === PLACES.tank) look.step(dt);
+    // Out of sight, the view goes back to the end with the pipe.
+    if (place() >= PLACES.rooms) look.reset();
     for (const flake of school.step(dt)) {
       tankBubbles.blow(flake.x, flake.y, 3, 0.02);
       onEat();
@@ -195,8 +202,9 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     vent -= dt;
     if (vent < 0) {
       vent = VENT_TIME;
-      tankBubbles.blow(-width + 0.5, -0.55, 4, 0.03);
-      tankBubbles.blow(width * 0.35, -0.62, 3, 0.03);
+      const { left, right } = GLASS.tank(width);
+      tankBubbles.blow(left + 0.5, -0.55, 4, 0.03);
+      tankBubbles.blow(right * 0.35, -0.62, 3, 0.03);
       studioBubbles.blow(width - 0.35, -0.6, 3, 0.03);
     }
   }
@@ -247,18 +255,22 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     return items.map((item) => ({ ...item, points: item.points.map(toRooms) }));
   }
 
-  const standing = ({ picture, z, at }) => ({ z, picture: picture(), points: plantRibbon(at(width), time), upright: true });
-  const sceneryItems = ({ dunes, pieces }) => [
+  const standing = ({ picture, z, at }, room) => ({ z, picture: picture(), points: plantRibbon(at(room), time), upright: true });
+  const sceneryItems = ({ dunes, pieces }, glass) => [
     ...dunes.map(({ z, ...dune }) => ({ z, away: 1 - z, dune })),
-    ...pieces.map((piece) => ({ ...standing(piece), away: 1 - piece.z, fog: SCENERY_FOG * (1 - piece.z) })),
+    ...pieces.map((piece) => ({ ...standing(piece, glass), away: 1 - piece.z, fog: SCENERY_FOG * (1 - piece.z) })),
   ];
+
+  const nearness = (away) => 1 - PARALLAX * away;
+  // Returns what is in the middle of the view along the main tank, at a depth `z`.
+  const middleAt = (z) => look.x * nearness(1 - z);
 
   // Returns what the renderer needs to draw one of the tanks. An item is `away` from the glass by 0 to 1.
   function sceneOf(name, items, view) {
     const { x, y, size } = homesAt(width)[name];
     const camera = [(view.x - x) / size, (view.y - y) / size];
     const zoom = size / view.size;
-    const layers = [...sceneryItems(SCENES[name]), ...items].map(({ away = 0, ...item }) => ({ ...item, camera: [camera[0] * (1 - PARALLAX * size * away), camera[1]] }));
+    const layers = [...sceneryItems(SCENES[name], GLASS[name](width)), ...items].map(({ away = 0, ...item }) => ({ ...item, camera: [camera[0] * nearness(size * away), camera[1]] }));
     const isInView = ({ dune, points, camera }) => dune || points.some(({ x }) => Math.abs(x - camera[0]) < width / zoom + 0.6);
     return { camera, zoom, water: SCENES[name].water, layers: layers.filter(isInView).sort((a, b) => a.z - b.z) };
   }
@@ -271,8 +283,8 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     const [tank, studio] = [GLASS.tank(width), GLASS.studio(width)];
     const [left, right] = wallAt(width);
     const pieces = [
-      { from: toStudio(tank.width + tank.frame), to: toStudio(left) },
-      { from: toStudio(right), to: -studio.width - studio.frame },
+      { from: toStudio(tank.right + tank.frame), to: toStudio(left) },
+      { from: toStudio(right), to: studio.left - studio.frame },
     ];
     const ring = (x) => ({ picture: collar, points: flatRibbon({ x, y: PIPE_Y, width: RING_WIDTH, height: RING_HEIGHT * swellAt(x, bulge) }) });
     return pieces.flatMap(({ from, to }) => [pipeBody({ from, to, bulge }), ring(from + RING_WIDTH / 2), ring(to - RING_WIDTH / 2)]);
@@ -283,11 +295,11 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     const homes = homesAt(width);
     const [tank, studio] = names.map((name) => {
       const { x, y, size } = homes[name];
-      const glass = GLASS[name](width);
-      return [x, y, glass.width * size, glass.height * size];
+      const { left, right, height } = GLASS[name](width);
+      return [x + ((left + right) / 2) * size, y, ((right - left) / 2) * size, height * size];
     });
     const camera = [view.x, view.y];
-    const items = [...FURNITURE.map(standing), ...studioToRooms(openPipeItems())];
+    const items = [...FURNITURE.map((piece) => standing(piece, width)), ...studioToRooms(openPipeItems())];
     return {
       camera,
       zoom: 1 / view.size,
@@ -301,7 +313,7 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
 
   function draw() {
     const at = place();
-    const view = viewAt(at, width);
+    const view = viewAt(at, width, look.x);
     // The wall between the rooms covers the line between the scenes.
     const middle = Math.max(-1, Math.min(1, (wallAt(width)[0] - view.x) / view.size / width));
     const scenes = [];
@@ -334,25 +346,30 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     // Sends a painted fish through the pipe, from its place on the page, `rect`. Calls back when it is in the tank.
     release(fish, picture, rect, onArrive) {
       pictures.set(fish, { picture });
-      const { x, y } = toSea(rect.x + rect.width * PIVOT, rect.y + rect.height / 2);
+      const { x, y } = toView(rect.x + rect.width * PIVOT, rect.y + rect.height / 2);
       const from = { x, y, length: (rect.width / canvas.clientHeight) * 2 };
       here = 'tank';
       if (reducedMotion()) {
-        school.add(fish, { x: 0, y: 0, z: 1 });
+        school.add(fish, { x: look.x, y: 0, z: 1 });
         return onArrive();
       }
       journey = { fish, from, onArrive, time: 0, now: journeyAt(0, { from, length: fish.species.length, width }) };
     },
+    // Tells if the main tank is wider than the view, so that a finger can drag it.
+    canLookAround: () => reachOf(width) > 0,
+    grab: look.grab,
+    drag: (pixels) => look.drag((-pixels * 2) / canvas.clientHeight),
+    letGo: look.letGo,
     // Plays with whatever is at a point of the tank on the page. Returns `fish` or `food`.
     touch(pageX, pageY) {
-      const { x, y } = toSea(pageX, pageY);
-      const swimmer = school.at(x, y);
+      const { x, y } = toView(pageX, pageY);
+      const swimmer = school.at((z) => x + middleAt(z), y);
       if (!swimmer) {
-        school.feed(x, y);
+        school.feed(x + look.x, y);
         return 'food';
       }
       school.loop(swimmer);
-      tankBubbles.blow(swimmer.x, swimmer.y, 8, 0.12);
+      tankBubbles.blow(look.x + swimmer.x - middleAt(swimmer.z), swimmer.y, 8, 0.12);
       return 'fish';
     },
   };

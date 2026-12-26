@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SPECIES } from '../src/species/index.js';
 import { engine, launch } from './browser.js';
-import { IPAD, PAINT_ALL, drag, fishInTank, open, openPicker, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
+import { IPAD, PAINT_ALL, drag, fishInTank, greenPart, open, openPicker, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
 import { HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -184,22 +184,100 @@ test('the game asks the browser to keep the fish', async () => {
   await context.close();
 });
 
+const countTones = () => {
+  window.tones = 0;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    window.tones++;
+    return start.apply(this, args);
+  };
+};
+
 test('painting and taps in the tank have sounds', async () => {
-  const { page, context } = await open(browser, {
-    init: () => {
-      window.tones = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        window.tones++;
-        return start.apply(this, args);
-      };
-    },
-  });
+  const { page, context } = await open(browser, { init: countTones });
   await paintAndRelease(page);
   const before = await page.evaluate(() => window.tones);
   assert.ok(before > 0, 'the picker, the pipe and the splash');
   await page.touchscreen.tap(500, 100);
-  assert.ok((await page.evaluate(() => window.tones)) > before);
+  const after = await page.evaluate(() => window.tones);
+  assert.ok(after > before);
+  await page.mouse.move(500, 100);
+  await page.mouse.down();
+  assert.ok((await page.evaluate(() => window.tones)) > after, 'before the finger lifts');
+  await context.close();
+});
+
+// Where the kelp is on the screen of a phone at first.
+const KELP = 140;
+async function kelpIsAt(page, x) {
+  const deadline = Date.now() + 30000;
+  while ((await greenPart(page, { x: x - 20, y: 250, width: 40, height: 200 })) < 0.15) assert.ok(Date.now() < deadline, `the kelp comes to ${x}`);
+}
+const PHONE = { ...IPAD, viewport: { width: 390, height: 664 }, screen: { width: 390, height: 664 } };
+
+test('on an upright screen, a finger drags the tank, and a tap still plays with it', async () => {
+  const { page, context } = await open(browser, { device: PHONE, init: countTones });
+  await screenIs(page, 'tank');
+  // The first tap turns the sound on.
+  await page.touchscreen.tap(200, 100);
+  await page.touchscreen.tap(200, 100);
+  const tones = await page.evaluate(() => window.tones);
+  assert.ok(tones > 0, 'a tap has a sound');
+
+  await kelpIsAt(page, KELP);
+  await page.mouse.move(100, 200);
+  await page.mouse.down();
+  await page.mouse.move(250, 210, { steps: 5 });
+  await kelpIsAt(page, KELP + 150);
+  await page.mouse.up();
+  await page.mouse.down();
+  await page.mouse.move(250, 300);
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => window.tones), tones, 'a drag is not a tap');
+  await context.close();
+});
+
+// Sends made-up touches to the tank, each `[type, finger, x, y]`. Returns how many tones have played.
+const touchTank = (page, ...touches) =>
+  page.evaluate((touches) => {
+    for (const [type, pointerId, clientX, clientY = 200] of touches) {
+      document.querySelector('#sea').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true }));
+    }
+    return window.tones;
+  }, touches);
+
+test('on an upright screen, fingers share the tank', async () => {
+  const { page, context } = await open(browser, { device: PHONE, init: countTones });
+  await screenIs(page, 'tank');
+  await page.touchscreen.tap(200, 100);
+  const silent = await touchTank(page, ['pointerdown', 5, 100], ['pointerdown', 6, 200], ['pointermove', 5, 250], ['pointermove', 6, 350]);
+  await kelpIsAt(page, KELP + 150);
+  await touchTank(page, ['pointerup', 5, 250], ['pointermove', 6, 200]);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointercancel', 6, 200], ['pointerdown', 7, 100], ['pointercancel', 7, 100]);
+  assert.equal(await touchTank(page, ['pointerdown', 8, 100], ['pointermove', 8, 250]), silent, 'no finger has tapped');
+  await kelpIsAt(page, KELP + 150);
+
+  const tapped = await touchTank(page, ['pointerup', 8, 250], ['pointerdown', 9, 100], ['pointermove', 9, 106, 206], ['pointerup', 9, 106, 206]);
+  assert.ok(tapped > silent, 'a finger that hardly moves taps');
+  await touchTank(page, ['pointerdown', 10, 100]);
+  await tap(page, 'Add a fish');
+  await screenIs(page, 'picker');
+  const picking = await touchTank(page);
+  assert.equal(await touchTank(page, ['pointerup', 10, 100]), picking, 'the tank is out of reach');
+  await context.close();
+});
+
+test('on an upright screen, the view drifts on after the last finger lifts', async () => {
+  const { page, context } = await open(browser, { device: { ...PHONE, reducedMotion: 'no-preference' } });
+  await screenIs(page, 'tank');
+  await touchTank(page, ['pointerdown', 5, 380], ['pointermove', 5, 0], ['pointerdown', 6, 200]);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointerup', 5, 0]);
+  await page.waitForTimeout(4000);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointerup', 6, 200]);
+  await kelpIsAt(page, KELP + 80);
   await context.close();
 });
 

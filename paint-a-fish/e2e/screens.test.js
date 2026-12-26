@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launch } from './browser.js';
-import { IPAD, open, openPicker, pick, screenIs, tap } from './player.js';
+import { IPAD, greenPart, open, openPicker, pick, screenIs, tap } from './player.js';
 import { startPreview } from './preview.js';
 
 let stopPreview;
@@ -38,19 +38,8 @@ async function looksOf(page, selector) {
   const { width, height } = page.viewportSize();
   const clip = { x: box.x - MARGIN, y: box.y - MARGIN, width: Math.min(box.width + 2 * MARGIN, width - box.x + MARGIN), height: Math.min(box.height + 2 * MARGIN, height - box.y + MARGIN) };
   await button.evaluate((node) => (node.style.visibility = 'hidden'));
-  const picture = await page.screenshot({ clip });
+  const green = await greenPart(page, clip);
   await button.evaluate((node) => (node.style.visibility = ''));
-  const eye = await page.context().newPage();
-  const green = await eye.evaluate(async (base64) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-    ctx.drawImage(bitmap, 0, 0);
-    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-    let count = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i + 1] > data[i] + 30 && data[i + 1] > data[i + 2] + 8) count++;
-    return (count * 4) / data.length;
-  }, picture.toString('base64'));
-  await eye.close();
   const brightness = (color) => {
     const [red, green, blue] = color.match(/\d+/g).map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
