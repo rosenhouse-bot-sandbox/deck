@@ -14,7 +14,9 @@ export const ARRIVAL = THROUGH[1];
 export const JOURNEY_TIME = PIPE_AWAY[1];
 
 // The pipe leads from the studio to the main tank. All places here count from the middle of the studio, in its units.
-export function wallsAt(width) {
+
+// Returns where the pipe goes through the glass of each tank.
+function holesAt(width) {
   const { studio } = homesAt(width);
   return { tank: (GLASS.tank(width).width - studio.x) / studio.size, studio: -GLASS.studio(width).width };
 }
@@ -22,8 +24,8 @@ export function wallsAt(width) {
 // Returns the ends of the pipe. They reach inside, by `shown` from 0 to 1, only while a fish needs them.
 export function pipeAt(width, shown = 0) {
   const inside = mix(-MOUTH_HIDES, MOUTH_SHOWS, shown);
-  const walls = wallsAt(width);
-  return { from: walls.tank - inside, to: walls.studio + inside };
+  const { tank, studio } = holesAt(width);
+  return { from: tank - inside, to: studio + inside };
 }
 
 // Returns where everything is, `time` seconds after a painted fish at `from` leaves for the main tank.

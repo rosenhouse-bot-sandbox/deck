@@ -22,11 +22,11 @@ uniform float zoom, time;
 uniform vec3 low, middle, high;
 out vec4 color;
 void main() {
-  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y / zoom + vec2(0, camera.y);
+  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y / zoom + camera;
   float up = p.y * 0.5 + 0.5;
   color = vec4(mix(low, middle, smoothstep(0.0, 0.6, up)), 1);
   color.rgb = mix(color.rgb, high, smoothstep(0.55, 1.15, up));
-  float slant = (p.x + camera.x * 0.2 + (1.4 - p.y) * 0.35) * 2.4;
+  float slant = (p.x + (1.4 - p.y) * 0.35) * 2.4;
   float rays = sin(slant * 2.0 + time * 0.11) * sin(slant * 3.7 - time * 0.17) + 0.5 * sin(slant * 7.0 + time * 0.23);
   color.rgb += vec3(0.16, 0.17, 0.12) * smoothstep(0.1, 1.4, rays) * smoothstep(-0.6, 1.0, p.y);
 }`;

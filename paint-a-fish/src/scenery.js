@@ -336,15 +336,16 @@ export const SCENES = {
 
 const LADDER = picture(ladder, ['#c9d3ea', '#8f9dc0'], 12);
 const CAT = picture(cat, ['#f0913a', '#c9661c']);
-const WOOD = picture(wood, ['#d99a5b', '#b87840']);
+const TABLE_TOP = picture(wood, ['#d99a5b', '#b87840']);
+const TABLE_LEG = picture(wood, ['#b87840', '#b87840']);
 const HOUSEPLANT = picture(houseplant, ['#3fae74', '#7fd6a0', '#e2654a', '#f38a6c']);
 
 // Things in the two rooms. They show how big the main tank is, and how small the studio.
 export const FURNITURE = [
   { picture: LADDER, at: (width) => ({ x: wallAt(width)[0] - 0.12, y: FLOOR - 0.03, width: 0.15, height: 1.9 }) },
   { picture: CAT, at: (width) => ({ x: wallAt(width)[0] - 0.25, y: FLOOR - 0.09, width: 0.2, height: 0.2 }) },
-  ...[-1, 1].map((side) => ({ picture: WOOD, at: (width) => tableLegAt(width, side) })),
-  { picture: WOOD, at: tableTopAt },
+  ...[-1, 1].map((side) => ({ picture: TABLE_LEG, at: (width) => tableLegAt(width, side) })),
+  { picture: TABLE_TOP, at: tableTopAt },
   { picture: HOUSEPLANT, at: (width) => ({ x: wallAt(width)[1] + 0.12, y: FLOOR - 0.05, width: 0.24, height: 0.3 }) },
 ];
 

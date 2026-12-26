@@ -23,7 +23,6 @@ const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * 
 // Fish further back look smaller. A fish's `z` is 0 at the back of the tank and 1 at the front.
 export const scaleAt = (z) => 0.2 + 0.48 * z;
 export const lengthOf = ({ fish, z, growth }) => fish.species.length * scaleAt(z) * growth;
-// Fish further back seem to swim more slowly.
 const paceAt = (z) => 0.5 + 0.5 * z;
 
 // Moves the fish in the tank. Positions are in halves of the tank's height, from its middle.

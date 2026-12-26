@@ -7,6 +7,7 @@ import { speciesOf } from '../src/species/index.js';
 import { FLOOR, PLACES, homesAt, viewAt, wallAt } from '../src/view.js';
 
 const SIZE = { width: 400, height: 280 };
+const BIG = { width: 800, height: 560 };
 let stopStage;
 let browser;
 let page;
@@ -58,6 +59,8 @@ const isBlue = ([red, green, blue]) => blue > green && green > red + 40;
 const isDark = (color) => Math.max(...color) < 150;
 const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
 const isWall = ([red, green, blue]) => red > 240 && red > green && green > blue && blue > 170;
+const isMetal = ([red, green, blue]) => red > 100 && blue > red + 5 && green > red - 5;
+const isRed = ([red, green]) => red > green * 2;
 const isWood = ([red, green, blue]) => red > green + 30 && green > blue + 20;
 const isWhite = (color) => Math.min(...color) > 220;
 const isPipe = ([red, green, blue]) => red > 180 && green > 100 && blue < 110;
@@ -73,7 +76,7 @@ test('the studio is a second tank, with other water and its own things', async (
   assert.ok(tank.every(isBlue), `the tank: ${tank.join(' | ')}`);
   assert.ok(studio.every(isLilac), `the studio: ${studio.join(' | ')}`);
   assert.ok(!isLilac(frame), `its frame: ${frame}`);
-  assert.ok(brush[0] > brush[1] * 2, `its red brush: ${brush}`);
+  assert.ok(isRed(brush), `its red brush: ${brush}`);
 });
 
 test('on the way, the big tank shows in its hall, and the studio on a table in the room next to it', async () => {
@@ -89,7 +92,12 @@ test('on the way, the big tank shows in its hall, and the studio on a table in t
     table: [studio.x, studio.y - 0.33],
     underTable: [studio.x, studio.y - 0.5],
     floor: [studio.x, FLOOR - 0.3],
-    pipe: [right + 0.1, studio.y],
+    pipe: [right + 0.12, studio.y],
+    hallPipe: [left - 0.12, studio.y],
+    ring: [right + 0.018, studio.y + 0.02],
+    hole: [(left + right) / 2, studio.y],
+    ladder: [left - 0.18, 0.4],
+    tableLeg: [studio.x + studio.size * WIDTH - 0.02, FLOOR + 0.2],
   };
   const colors = await page.evaluate((places) => {
     setSea();
@@ -98,7 +106,7 @@ test('on the way, the big tank shows in its hall, and the studio on a table in t
     return colorsAt(...places);
   }, Object.values(places).map((place) => onPage(PLACES.rooms, place)));
   const seen = Object.fromEntries(Object.keys(places).map((name, i) => [name, colors[i]]));
-  const looks = { tank: isBlue, hall: isDark, hallFloor: isDark, wall: isWhite, room: isWall, studio: isLilac, table: isWood, underTable: isWall, floor: isWood, pipe: isPipe };
+  const looks = { tank: isBlue, hall: isDark, hallFloor: isDark, wall: isWhite, room: isWall, studio: isLilac, table: isWood, underTable: isWall, floor: isWood, pipe: isPipe, hallPipe: isPipe, ring: isMetal, hole: isWhite, ladder: isMetal, tableLeg: isWood };
   for (const [name, looksRight] of Object.entries(looks)) assert.ok(looksRight(seen[name]), `${name}: ${seen[name]}`);
 });
 
@@ -115,14 +123,28 @@ test('things look smaller while the view is further back', async () => {
   assert.ok(far.bottom - far.top < (near.bottom - near.top) * 0.75, 'in height');
 });
 
+test('things stay in the studio while the view moves', async () => {
+  await page.setViewportSize(BIG);
+  const { studio } = homesAt(WIDTH);
+  const redBrush = [studio.x + studio.size * (0.35 - WIDTH), studio.y - studio.size * 0.25];
+  const [color] = await page.evaluate((place) => {
+    setSea();
+    sea.lookAt('studio');
+    run(2.2);
+    sea.lookAt('tank');
+    run(0.56);
+    return colorsAt(place);
+  }, onPage(1.4, redBrush, BIG));
+  assert.ok(isRed(color), `${color}`);
+});
+
 test('a fish is a bulge in the pipe between the tanks', async () => {
-  const big = { width: 800, height: 560 };
-  await page.setViewportSize(big);
-  const time = 2.5;
+  await page.setViewportSize(BIG);
+  const time = 2;
   const { length } = speciesOf('parrotfish');
   const { place, pipe } = journeyAt(time, { from: { x: 0, y: 0, length: 1 }, length, width: WIDTH });
   const { studio } = homesAt(WIDTH);
-  const places = [[pipe.bulge, 0.42], [pipe.bulge - 0.8, 0.42], [pipe.to - 0.01, 0.02]].map(([x, y]) => onPage(place, [studio.x + x * studio.size, studio.y + y * studio.size], big));
+  const places = [[pipe.bulge, 0.42], [pipe.bulge - 0.8, 0.42], [pipe.to - 0.01, 0.02]].map(([x, y]) => onPage(place, [studio.x + x * studio.size, studio.y + y * studio.size], BIG));
   const [bulge, beside, inside] = await page.evaluate(
     ([places, time]) => {
       setSea();
@@ -225,6 +247,10 @@ test('a painted fish starts where it was, goes through the pipe and lands in the
   const back = seen.findIndex(({ count }, i) => i > hidden && count > 0);
   assert.ok(back > hidden, 'it comes out');
   assert.ok(seen[back].x > 230, 'the pipe ends at the right of the tank');
+  const heightOf = ({ top, bottom }) => bottom - top;
+  const [, pipeY] = onPage(PLACES.tank, [0, homesAt(WIDTH).studio.y]);
+  assert.ok(Math.abs((seen[back].top + seen[back].bottom) / 2 - pipeY) < 12, 'it comes out where the pipe is');
+  assert.ok(heightOf(seen[back]) < heightOf(seen[back + 6]) * 0.75, `it grows: ${heightOf(seen[back])} to ${heightOf(seen[back + 6])}`);
   assert.equal(seen.at(-1).arrivals, 1);
   assert.ok(seen.at(-1).x < 270, 'it swims on');
 });

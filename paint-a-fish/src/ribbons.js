@@ -63,11 +63,13 @@ export function plantRibbon({ x, y, width, height, sway = 0, phase = 0 }, time) 
 export const flatRibbon = ({ x, y, width, height }) =>
   [0, 1].map((u) => ({ x: x + (u - 0.5) * width, y, nx: 0, ny: height / 2, u, shade: 1 }));
 
-// A pipe has a bulge where a fish is passing.
-export function pipeRibbon({ from, to, y, radius, bulge = null }) {
+// Returns how much wider the pipe is where a fish is passing.
+export const swellAt = (x, bulge = null) => (bulge === null ? 1 : 1 + 0.45 * Math.exp(-(((x - bulge) / 0.28) ** 2)));
+
+export function pipeRibbon({ from, to, y, radius, bulge }) {
   return steps(48).map((t) => {
     const x = from + t * (to - from);
-    const swell = bulge === null ? 0 : 0.45 * Math.exp(-(((x - bulge) / 0.28) ** 2));
-    return { x, y, nx: 0, ny: radius * (1 + swell), u: x, shade: 1 + swell * 0.3 };
+    const swell = swellAt(x, bulge);
+    return { x, y, nx: 0, ny: radius * swell, u: x, shade: 0.7 + 0.3 * swell };
   });
 }

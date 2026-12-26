@@ -40,13 +40,22 @@ test('a wall is between the tanks', () => {
   }
 });
 
-test('halfway, the view shows both rooms, from floor to ceiling', () => {
+test('halfway, the view shows the studio and the main tank, from floor to ceiling', () => {
   for (const width of SCREENS) {
     const { x, y, size } = viewAt(PLACES.rooms, width);
-    expect(x - width * size).toBeLessThan(boxOf('tank', width).left);
     expect(x + width * size).toBeGreaterThan(boxOf('studio', width).right);
     expect(y - size).toBeLessThan(FLOOR);
     expect(y + size).toBeGreaterThan(CEILING);
+    const { left, bottom, top } = boxOf('tank', width);
+    expect(top - bottom).toBeGreaterThan(size);
+    if (width > 1) expect(x - width * size).toBeLessThan(left);
+  }
+});
+
+test('the view moves in as fast from far as from near', () => {
+  for (const [from, to] of [[PLACES.tank, PLACES.rooms], [PLACES.rooms, PLACES.studio]]) {
+    const [start, middle, end] = [from, (from + to) / 2, to].map((place) => viewAt(place, 1.43).size);
+    expect(middle / start).toBeCloseTo(end / middle);
   }
 });
 

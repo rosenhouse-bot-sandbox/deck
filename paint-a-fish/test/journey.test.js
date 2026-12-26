@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { ARRIVAL, JOURNEY_TIME, PIPE_Y, journeyAt, pipeAt, wallsAt } from '../src/journey.js';
-import { PLACES, homesAt, viewAt } from '../src/view.js';
+import { ARRIVAL, JOURNEY_TIME, PIPE_Y, journeyAt, pipeAt } from '../src/journey.js';
+import { GLASS, PLACES, homesAt, viewAt } from '../src/view.js';
 
 const WIDTH = 1.43;
 const from = { x: 0.1, y: -0.1, length: 1.6 };
@@ -50,12 +50,17 @@ test('the ends of the pipe are out of sight before and after', () => {
 });
 
 test('the view shows the fish go through the pipe from room to room', () => {
-  const walls = wallsAt(WIDTH);
-  const crossing = times.filter((time) => at(time).pipe.bulge > walls.tank && at(time).pipe.bulge < walls.studio);
-  expect(crossing.length).toBeGreaterThan(100);
-  for (const time of crossing) {
-    const { x, size } = viewAt(at(time).place, WIDTH);
-    expect(Math.abs(inTank(at(time).pipe.bulge) - x)).toBeLessThan(WIDTH * size + 0.05);
+  for (const width of [0.7, 1.43, 2.2]) {
+    const { x: middle, size } = homesAt(width).studio;
+    const seen = times.filter((time) => {
+      const { place, pipe } = journeyAt(time, { from, length: 0.6, width });
+      const x = middle + pipe.bulge * size;
+      if (pipe.bulge === null || x < GLASS.tank(width).width || pipe.bulge > -GLASS.studio(width).width) return false;
+      const view = viewAt(place, width);
+      expect(Math.abs(x - view.x)).toBeLessThan(width * view.size + 0.05);
+      return true;
+    });
+    expect(seen.length).toBeGreaterThan(100);
   }
 });
 
