@@ -55,7 +55,7 @@ test('the view shows the fish go through the pipe from room to room', () => {
     const seen = times.filter((time) => {
       const { place, pipe } = journeyAt(time, { from, length: 0.6, width });
       const x = middle + pipe.bulge * size;
-      if (pipe.bulge === null || x < GLASS.tank(width).width || pipe.bulge > -GLASS.studio(width).width) return false;
+      if (pipe.bulge === null || x < GLASS.tank(width).right || pipe.bulge > GLASS.studio(width).left) return false;
       const view = viewAt(place, width);
       expect(Math.abs(x - view.x)).toBeLessThan(width * view.size + 0.05);
       return true;

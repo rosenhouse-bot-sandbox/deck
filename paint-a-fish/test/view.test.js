@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CEILING, FLOOR, GLASS, PLACES, homesAt, viewAt, wallAt } from '../src/view.js';
+import { CEILING, FLOOR, GLASS, PLACES, homesAt, reachOf, viewAt, wallAt } from '../src/view.js';
 
 const SCREENS = [0.46, 0.75, 1.43, 1.6, 2.2];
 const NAMES = ['tank', 'studio'];
@@ -8,17 +8,38 @@ const NAMES = ['tank', 'studio'];
 function boxOf(name, width) {
   const { x, y, size } = homesAt(width)[name];
   const glass = GLASS[name](width);
-  const [across, up] = [glass.width, glass.height].map((half) => (half + glass.frame) * size);
-  return { left: x - across, right: x + across, bottom: y - up, top: y + up };
+  const up = (glass.height + glass.frame) * size;
+  return { left: x + (glass.left - glass.frame) * size, right: x + (glass.right + glass.frame) * size, bottom: y - up, top: y + up };
 }
 
-test('the view at a tank is right in front of it', () => {
+test('the view at the main tank is as far along it as the look, and starts at the end with the pipe', () => {
+  for (const width of SCREENS) {
+    expect(viewAt(PLACES.tank, width, 0.3)).toEqual({ x: 0.3, y: 0, size: 1 });
+    expect(viewAt(PLACES.tank, width).x + width).toBeCloseTo(GLASS.tank(width).right - 0.02);
+  }
+});
+
+test('the view at the studio is right in front of it', () => {
+  for (const width of SCREENS) {
+    const { studio } = homesAt(width);
+    expect(viewAt(PLACES.studio, width, 0.3)).toEqual({ x: expect.closeTo(studio.x), y: expect.closeTo(studio.y), size: expect.closeTo(studio.size) });
+  }
+});
+
+test('both tanks are wider than they are high', () => {
   for (const width of SCREENS) {
     for (const name of NAMES) {
-      const { x, y, size } = viewAt(PLACES[name], width);
-      const home = homesAt(width)[name];
-      expect([x, y, size]).toEqual([home.x, home.y, home.size].map((value) => expect.closeTo(value)));
+      const { left, right, bottom, top } = boxOf(name, width);
+      expect(right - left).toBeGreaterThan(1.15 * (top - bottom));
     }
+  }
+});
+
+test('the view can move along the main tank on an upright screen, and shows all of it on others', () => {
+  for (const width of SCREENS) {
+    const { left, right } = GLASS.tank(width);
+    expect(2 * (reachOf(width) + width)).toBeCloseTo(right - left - 0.04);
+    if (width > 1.4) expect(reachOf(width)).toBe(0);
   }
 });
 
@@ -62,10 +83,11 @@ test('the view moves in as fast from far as from near', () => {
 test('the frame is out of view at the main tank, and in view at the studio', () => {
   for (const width of SCREENS) {
     const tank = GLASS.tank(width);
-    expect(tank.width).toBeGreaterThan(width);
+    expect(tank.right).toBeGreaterThan(reachOf(width) + width);
+    expect(tank.left).toBeLessThan(-reachOf(width) - width);
     expect(tank.height).toBeGreaterThan(1);
     const studio = GLASS.studio(width);
-    for (const gap of [width - studio.width, 1 - studio.height]) {
+    for (const gap of [width + studio.left, 1 - studio.height]) {
       expect(gap).toBeGreaterThan(0);
       expect(gap).toBeLessThan(studio.frame);
     }

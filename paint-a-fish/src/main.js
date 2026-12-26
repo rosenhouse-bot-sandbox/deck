@@ -10,6 +10,8 @@ const HUB = new URL('../', location.href).href;
 const THUMBNAIL = 0.5;
 const NOTICE_TIME = 8000;
 const SETTLE_TIME = 400;
+// A finger that moves less than this many pixels taps.
+const TAP_SLOP = 16;
 
 const canvas = document.querySelector('#sea');
 const screens = { tank: document.querySelector('#tank'), picker: document.querySelector('#picker'), easel: document.querySelector('#easel') };
@@ -156,9 +158,30 @@ screens.tank.querySelector('.new').addEventListener('click', () => {
   sound.play('pick');
   openPicker();
 });
-canvas.addEventListener('pointerdown', ({ clientX, clientY }) => {
-  if (!screens.tank.hidden) sound.play(sea.touch(clientX, clientY));
+// A finger on the tank plays with it. Where the tank is wider than the screen, the finger can also drag it.
+const fingers = new Map();
+const play = (x, y) => sound.play(sea.touch(x, y));
+canvas.addEventListener('pointerdown', ({ pointerId, clientX, clientY }) => {
+  if (screens.tank.hidden) return;
+  if (!sea.canLookAround()) return play(clientX, clientY);
+  fingers.set(pointerId, { start: clientX, x: clientX, drags: false });
+  sea.grab();
 });
+addEventListener('pointermove', ({ pointerId, clientX }) => {
+  const finger = fingers.get(pointerId);
+  if (!finger) return;
+  finger.drags ||= Math.abs(clientX - finger.start) > TAP_SLOP;
+  sea.drag((clientX - finger.x) / fingers.size);
+  finger.x = clientX;
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  addEventListener(type, ({ pointerId, clientX, clientY }) => {
+    const finger = fingers.get(pointerId);
+    if (!fingers.delete(pointerId)) return;
+    if (!fingers.size) sea.letGo();
+    if (type === 'pointerup' && !finger.drags && !screens.tank.hidden) play(clientX, clientY);
+  });
+}
 // Browsers make no clicks while another finger or a palm rests on the screen.
 addEventListener('touchend', (event) => {
   if (!event.touches.length) return;

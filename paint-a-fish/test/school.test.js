@@ -262,10 +262,16 @@ test('a touch finds the fish in front, or none', () => {
   const [fish, other] = fishes(2);
   const front = school.add(fish, { x: 0, y: 0, z: 0.9 });
   school.add(other, { x: 0.05, y: 0, z: 0.2 });
-  expect(school.at(0.02, 0.01)).toBe(front);
-  expect(school.at(lengthOf(front) * 0.45, 0)).toBe(front);
-  expect(school.at(0, 0.5)).toBe(null);
-  expect(school.at(0.8, 0)).toBe(null);
+  expect(school.at(() => 0.02, 0.01)).toBe(front);
+  expect(school.at(() => lengthOf(front) * 0.45, 0)).toBe(front);
+  expect(school.at(() => 0, 0.5)).toBe(null);
+  expect(school.at(() => 0.8, 0)).toBe(null);
+});
+
+test('a touch finds a fish where it shows at its depth', () => {
+  const swimmer = school.add(fishes(1)[0], { x: 0.5, y: 0, z: 0 });
+  expect(school.at((z) => 0.5 + z, 0)).toBe(swimmer);
+  expect(school.at((z) => 1.5 - z, 0)).toBe(null);
 });
 
 test('a loop ends, and a second touch does not start it over', () => {

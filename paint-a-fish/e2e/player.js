@@ -77,3 +77,20 @@ export const savedFish = (page, count) =>
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }, count);
+
+// Returns how much of a part of the page is green, from 0 to 1.
+export async function greenPart(page, clip) {
+  const picture = await page.screenshot({ clip });
+  const eye = await page.context().newPage();
+  const part = await eye.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] > data[i] + 30 && data[i + 1] > data[i + 2] + 8) count++;
+    return (count * 4) / data.length;
+  }, picture.toString('base64'));
+  await eye.close();
+  return part;
+}

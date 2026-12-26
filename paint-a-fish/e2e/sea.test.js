@@ -61,6 +61,7 @@ const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
 const isWall = ([red, green, blue]) => red > 240 && red > green && green > blue && blue > 170;
 const isMetal = ([red, green, blue]) => red > 100 && blue > red + 5 && green > red - 5;
 const isRed = ([red, green]) => red > green * 2;
+const isPurple = ([red, green, blue]) => blue > green + 60 && red > green + 10;
 const isWood = ([red, green, blue]) => red > green + 30 && green > blue + 20;
 const isWhite = (color) => Math.min(...color) > 220;
 const isPipe = ([red, green, blue]) => red > 180 && green > 100 && blue < 110;
@@ -94,7 +95,7 @@ test('on the way, the big tank shows in its hall, and the studio on a table in t
     floor: [studio.x, FLOOR - 0.3],
     pipe: [right + 0.12, studio.y],
     hallPipe: [left - 0.12, studio.y],
-    ring: [right + 0.018, studio.y + 0.02],
+    ring: [right + 0.018, studio.y - 0.02],
     hole: [(left + right) / 2, studio.y],
     ladder: [left - 0.18, 0.4],
     tableLeg: [studio.x + studio.size * WIDTH - 0.02, FLOOR + 0.2],
@@ -300,6 +301,84 @@ test('a touch on a fish makes it loop, and one on the water feeds the fish', asy
   assert.ok(Math.max(...heights) > (bottom - top) * 1.4, `it stands on its tail: ${bottom - top}, then ${heights}`);
   assert.equal(await page.evaluate(([x, y]) => sea.touch(x, y), [x < 200 ? 330 : 70, y]), 'food');
   assert.ok(await page.evaluate(() => (run(12), window.eaten)) > 0);
+});
+
+const UPRIGHT = { width: 140, height: 280 };
+
+test('on an upright screen, the view drifts along the tank, and starts over after a visit to the studio', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const [start, later, again] = await page.evaluate(() => {
+    setSea();
+    const tubes = [112, 250];
+    const start = colorsAt(tubes);
+    run(12);
+    const later = colorsAt(tubes);
+    sea.lookAt('studio');
+    run(2.2);
+    sea.lookAt('tank');
+    run(2.2);
+    return [start, later, colorsAt(tubes)].flat();
+  });
+  assert.ok(isPurple(start), `${start}`);
+  assert.ok(!isPurple(later), `${later}`);
+  assert.ok(isPurple(again), `${again}`);
+});
+
+test('on an upright screen, the view follows a painted fish into the tank', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const seen = await page.evaluate(() => {
+    setSea();
+    sea.lookAt('studio');
+    run(2.2);
+    const { fish, picture } = magentaFish();
+    let arrived = false;
+    sea.release(fish, picture, { x: 20, y: 100, width: 100, height: 54 }, () => (arrived = true));
+    while (!arrived) run(0.04);
+    run(2);
+    return Array.from({ length: 12 }, () => (run(0.4), findMagenta().x));
+  });
+  for (const x of seen) assert.ok(Math.abs(x - UPRIGHT.width / 2) < 30, `${seen}`);
+});
+
+test('on an upright screen, a painted fish shows at once for people who prefer less motion', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const { x } = await page.evaluate(() => {
+    setSea({ reducedMotion: () => true });
+    const { fish, picture } = magentaFish();
+    sea.release(fish, picture, { x: 20, y: 100, width: 100, height: 54 }, () => {});
+    return findMagenta();
+  });
+  assert.ok(Math.abs(x - UPRIGHT.width / 2) < 12, `${x}`);
+});
+
+test('on an upright screen, food drops where the finger is', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const changes = await page.evaluate(() => {
+    setSea();
+    sea.grab();
+    const water = Array.from({ length: 900 }, (_, i) => [80 + (i % 30), 50 + Math.floor(i / 30)]);
+    const before = colorsAt(...water);
+    sea.touch(95, 65);
+    return colorsAt(...water).filter((color, i) => color.some((value, j) => Math.abs(value - before[i][j]) > 60)).length;
+  });
+  assert.ok(changes > 5, `${changes} pixels of food`);
+});
+
+test('on an upright screen, a finger moves the view, and finds a fish at any depth', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const far = { x: 0.6, y: 0, z: 0, yaw: 0, target: { x: -1, y: 0, z: 0 } };
+  const start = await addFish(far);
+  const [moved, touched] = await page.evaluate(() => {
+    sea.grab();
+    sea.drag(40);
+    const moved = findMagenta();
+    sea.drag(-40);
+    const { x, y } = findMagenta();
+    return [moved, sea.touch(x, y)];
+  });
+  const FAR = 0.8;
+  assert.ok(Math.abs(moved.x - start.x - 40 * FAR) < 4, `${start.x} to ${moved.x}`);
+  assert.equal(touched, 'fish');
 });
 
 test('a near fish covers a far one', async () => {

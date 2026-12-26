@@ -175,9 +175,10 @@ export function createSchool(rng = Math.random) {
         flakes.push({ x: x + between(-0.08, 0.08), y: y + between(-0.05, 0.05), hue: Math.floor(rng() * 4) });
       }
     },
-    // Returns the front fish at a point, or null.
-    at(x, y) {
+    // Returns the front fish at a point, or null. `xAt` returns where the point is at a depth `z`.
+    at(xAt, y) {
       const hit = swimmers.filter((swimmer) => {
+        const x = xAt(swimmer.z);
         const { width: w, height: h } = swimmer.fish.species;
         const half = lengthOf(swimmer) / 2;
         return Math.abs(x - swimmer.x) < Math.max(half, 0.12) && Math.abs(y - swimmer.y) < Math.max((half * h) / w, 0.12);

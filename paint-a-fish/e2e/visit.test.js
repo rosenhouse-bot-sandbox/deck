@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SPECIES } from '../src/species/index.js';
 import { engine, launch } from './browser.js';
-import { IPAD, PAINT_ALL, drag, fishInTank, open, openPicker, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
+import { IPAD, PAINT_ALL, drag, fishInTank, greenPart, open, openPicker, paintAndRelease, pick, savedFish, screenIs, tap } from './player.js';
 import { HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -184,22 +184,60 @@ test('the game asks the browser to keep the fish', async () => {
   await context.close();
 });
 
+const countTones = () => {
+  window.tones = 0;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    window.tones++;
+    return start.apply(this, args);
+  };
+};
+
 test('painting and taps in the tank have sounds', async () => {
-  const { page, context } = await open(browser, {
-    init: () => {
-      window.tones = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        window.tones++;
-        return start.apply(this, args);
-      };
-    },
-  });
+  const { page, context } = await open(browser, { init: countTones });
   await paintAndRelease(page);
   const before = await page.evaluate(() => window.tones);
   assert.ok(before > 0, 'the picker, the pipe and the splash');
   await page.touchscreen.tap(500, 100);
-  assert.ok((await page.evaluate(() => window.tones)) > before);
+  const after = await page.evaluate(() => window.tones);
+  assert.ok(after > before);
+  await page.mouse.move(500, 100);
+  await page.mouse.down();
+  assert.ok((await page.evaluate(() => window.tones)) > after, 'before the finger lifts');
+  await context.close();
+});
+
+const PHONE = { ...IPAD, viewport: { width: 390, height: 664 }, screen: { width: 390, height: 664 } };
+
+test('on an upright screen, a finger drags the tank, and a tap still plays with it', async () => {
+  const { page, context } = await open(browser, { device: PHONE, init: countTones });
+  await screenIs(page, 'tank');
+  // The first tap turns the sound on.
+  await page.touchscreen.tap(200, 100);
+  await page.touchscreen.tap(200, 100);
+  const tones = await page.evaluate(() => window.tones);
+  assert.ok(tones > 0, 'a tap has a sound');
+
+  const kelp = { x: 80, y: 250, width: 90, height: 200 };
+  assert.ok((await greenPart(page, kelp)) > 0.1);
+  await page.mouse.move(100, 200);
+  await page.mouse.down();
+  await page.mouse.move(250, 210, { steps: 5 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  assert.ok((await greenPart(page, kelp)) < 0.03, 'the kelp has moved away');
+  assert.equal(await page.evaluate(() => window.tones), tones, 'a drag is not a tap');
+  await context.close();
+});
+
+test('on an upright screen, the view drifts on after a touch', async () => {
+  const { page, context } = await open(browser, { device: { ...PHONE, reducedMotion: 'no-preference' } });
+  await screenIs(page, 'tank');
+  const besideKelp = { x: 230, y: 250, width: 40, height: 200 };
+  assert.ok((await greenPart(page, besideKelp)) < 0.1);
+  await page.touchscreen.tap(200, 100);
+  const deadline = Date.now() + 40000;
+  while ((await greenPart(page, besideKelp)) < 0.1) assert.ok(Date.now() < deadline, 'the kelp comes');
   await context.close();
 });
 
