@@ -45,6 +45,7 @@ Here are some possible reviewer personas to use, depending on context:
 - An exploratory tester, who tries to use the software (not just reading code) and looks for surprising behavior
 - A senior engineer who will be maintaining the code going forward.  They value clean, self-documenting code and meaningful tests.
   They also demand clear, minimal prose and enforce the writing style rules above.
+- A designer of casual games, for anything a player sees or touches.  They follow the `design-review` skill.
 
 
 ## Web platform guidance
@@ -52,8 +53,8 @@ Here are some possible reviewer personas to use, depending on context:
 Before writing HTML, CSS or client-side JS, read the relevant guides in
 https://github.com/GoogleChrome/modern-web-guidance and follow them.
 
-Browser support: games run in current stable Chrome on a Steam Deck and in
-current Safari on an iPad. The hub runs in both, and in Safari on an iPhone.
+Browser support: the hub and games run in current stable Chrome on a Steam
+Deck, and in current Safari on an iPad and an iPhone.
 Features the target browsers support need no fallbacks.
 
 
