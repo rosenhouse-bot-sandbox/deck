@@ -23,7 +23,15 @@ export const tap = (page, name, role = 'button') => page.getByRole(role, { name,
 export const choose = (page, name) => tap(page, name, 'radio');
 export const fishInTank = (page) => page.getByRole('status').textContent();
 
+export async function openPicker(page) {
+  await screenIs(page, 'tank');
+  await tap(page, 'Add a fish');
+  await screenIs(page, 'picker');
+}
+
+// Picks a fish, from the tank or from the picker.
 export async function pick(page, name = 'Rainbow Parrotfish') {
+  if ((await page.evaluate(() => document.body.dataset.screen)) !== 'picker') await openPicker(page);
   await tap(page, name);
   await screenIs(page, 'easel');
   await page.locator('.fish').evaluate((fish) => Promise.all(fish.getAnimations().map(({ finished }) => finished)));

@@ -44,18 +44,16 @@ function tell(text) {
 function countFish(count) {
   fishCount = count;
   screens.tank.querySelector('[role=status]').textContent = `${count} fish in the tank`;
-  screens.picker.dataset.fish = count;
+  screens.tank.dataset.fish = count;
 }
 
-function openTank(atOnce) {
-  sea.lookAt('tank', atOnce);
-  show('tank');
+// Hides the buttons until the view has moved to where they belong.
+function goTo(name, place) {
+  show('moving');
+  sea.lookAt(place, () => show(name));
 }
-
-function openPicker(atOnce) {
-  sea.lookAt('studio', atOnce);
-  show('picker');
-}
+const openTank = () => goTo('tank', 'tank');
+const openPicker = () => goTo('picker', 'studio');
 
 function drawThumbnail(species) {
   const thumbnail = thumbnails.get(species);
@@ -119,8 +117,7 @@ async function load() {
   const known = saved.filter(({ species }) => speciesOf(species));
   for (const { species, image } of known) sea.add({ species: speciesOf(species), load: () => fromPng(new Blob([image], { type: 'image/png' })) });
   countFish(known.length);
-  if (known.length) openTank(true);
-  else openPicker(true);
+  openTank();
 }
 
 const easel = createEasel(screens.easel, {

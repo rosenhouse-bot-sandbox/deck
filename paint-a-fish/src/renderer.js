@@ -15,13 +15,14 @@ float caustic(vec2 p, float time) {
 const WATER = `#version 300 es
 precision highp float;
 uniform vec2 size;
-uniform float camera, time;
+uniform float camera, zoom, time;
+uniform vec3 low, middle, high;
 out vec4 color;
 void main() {
-  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y;
+  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y / zoom;
   float up = p.y * 0.5 + 0.5;
-  color = vec4(mix(vec3(0.10, 0.47, 0.80), vec3(0.24, 0.72, 0.95), smoothstep(0.0, 0.6, up)), 1);
-  color.rgb = mix(color.rgb, vec3(0.62, 0.93, 1.0), smoothstep(0.55, 1.15, up));
+  color = vec4(mix(low, middle, smoothstep(0.0, 0.6, up)), 1);
+  color.rgb = mix(color.rgb, high, smoothstep(0.55, 1.15, up));
   float slant = (p.x + camera * 0.2 + (1.4 - p.y) * 0.35) * 2.4;
   float rays = sin(slant * 2.0 + time * 0.11) * sin(slant * 3.7 - time * 0.17) + 0.5 * sin(slant * 7.0 + time * 0.23);
   color.rgb += vec3(0.16, 0.17, 0.12) * smoothstep(0.1, 1.4, rays) * smoothstep(-0.6, 1.0, p.y);
@@ -30,12 +31,12 @@ void main() {
 const DUNE = `#version 300 es
 precision highp float;
 uniform vec2 size;
-uniform float camera, time, height, seed;
+uniform float camera, zoom, time, height, seed;
 uniform vec3 tint;
 out vec4 color;
 ${LIGHT}
 void main() {
-  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y;
+  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y / zoom;
   float x = p.x + camera;
   float down = height + sin(x * 1.1 + seed) * 0.06 + sin(x * 2.3 + seed * 2.7) * 0.025 - p.y;
   if (down < -0.01) discard;
@@ -44,14 +45,45 @@ void main() {
   color = vec4(sand, 1) * smoothstep(-0.004, 0.004, down);
 }`;
 
+// The room is around the glass of the tank and the studio, which stand on a table.
+const ROOM = `#version 300 es
+precision highp float;
+uniform vec2 size;
+uniform float camera, zoom, frame;
+uniform vec3 tank, studio;
+out vec4 color;
+const float ROUNDING = 0.09;
+float outside(vec2 p, vec3 glass, float border) {
+  vec2 q = abs(p - vec2(glass.x, 0)) - glass.yz - border + ROUNDING;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ROUNDING;
+}
+void stand(vec2 p, vec3 glass, vec3 tint, float pixel) {
+  float d = outside(p, glass, 0.0);
+  color.rgb *= 1.0 - 0.3 * smoothstep(0.35, 0.0, outside(p + vec2(0, 0.08), glass, 0.0));
+  vec3 rim = tint * (1.0 + 0.35 * smoothstep(0.5, 0.0, abs(d / frame - 0.35)));
+  color.rgb = mix(rim, color.rgb, smoothstep(-pixel, pixel, outside(p, glass, frame)));
+  color *= smoothstep(-pixel, pixel, d);
+}
+void main() {
+  vec2 p = (gl_FragCoord.xy * 2.0 - size) / size.y / zoom + vec2(camera, 0);
+  float pixel = 2.0 / size.y / zoom;
+  float stripe = smoothstep(-0.02, 0.02, abs(fract(p.x * 1.6) - 0.5) - 0.25);
+  color = vec4(mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.89, 0.73), stripe), 1);
+  float table = -0.86 - p.y;
+  color.rgb = mix(color.rgb, vec3(0.80, 0.55, 0.36) * (1.0 - 0.25 * smoothstep(0.0, 1.2, table)), smoothstep(-pixel, pixel, table));
+  color.rgb += 0.12 * smoothstep(0.03, 0.0, abs(table - 0.03));
+  if (p.x < (tank.x + studio.x) * 0.5) stand(p, tank, vec3(0.13, 0.33, 0.62), pixel);
+  else stand(p, studio, vec3(0.10, 0.70, 0.62), pixel);
+}`;
+
 const RIBBON_VERTEX = `#version 300 es
 in vec4 place;
 in vec2 look;
-uniform float width;
+uniform float width, zoom;
 out vec2 at, spot;
 out float shade, fog;
 void main() {
-  gl_Position = vec4(place.x / width, place.y, 0, 1);
+  gl_Position = vec4(place.x / width * zoom, place.y * zoom, 0, 1);
   spot = place.xy;
   at = place.zw;
   shade = look.x;
@@ -62,6 +94,7 @@ const RIBBON = `#version 300 es
 precision highp float;
 uniform sampler2D picture;
 uniform float time;
+uniform vec3 haze;
 in vec2 at, spot;
 in float shade, fog;
 out vec4 color;
@@ -70,7 +103,7 @@ void main() {
   color = texture(picture, at);
   float light = shade * (0.97 + 0.35 * caustic(spot * 4.0, time) * smoothstep(-1.0, 1.0, spot.y));
   color.rgb = min(color.rgb * light, color.a);
-  color.rgb = mix(color.rgb, vec3(0.22, 0.62, 0.88) * color.a, fog);
+  color.rgb = mix(color.rgb, haze * color.a, fog);
 }`;
 
 const FLOATS = 6;
@@ -82,6 +115,7 @@ export function createRenderer(canvas) {
   const vertices = new Float32Array(MAX_POINTS * 2 * FLOATS);
   let water;
   let dune;
+  let room;
   let ribbon;
   let textures;
 
@@ -109,6 +143,7 @@ export function createRenderer(canvas) {
     textures = new Map();
     water = program(SCREEN, WATER);
     dune = program(SCREEN, DUNE);
+    room = program(SCREEN, ROOM);
     ribbon = program(RIBBON_VERTEX, RIBBON);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
@@ -144,7 +179,7 @@ export function createRenderer(canvas) {
   }
 
   // An `upright` picture has its top at the end of the ribbon. Others have it at the side.
-  function drawRibbon({ picture, points, upright, repeats, fog = 0 }, time) {
+  function drawRibbon({ picture, points, upright, repeats, fog = 0 }) {
     let i = 0;
     for (const { x, y, nx, ny, u, shade } of points) {
       for (const side of [1, -1]) {
@@ -154,8 +189,6 @@ export function createRenderer(canvas) {
       }
     }
     gl.useProgram(ribbon.linked);
-    ribbon.set('width', canvas.width / canvas.height);
-    ribbon.set('time', time);
     bind(picture, repeats);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, i);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, points.length * 2);
@@ -166,15 +199,32 @@ export function createRenderer(canvas) {
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', start);
 
+  function drawLayers(layers, { width, zoom, time, haze }) {
+    gl.useProgram(ribbon.linked);
+    for (const [name, value] of Object.entries({ width, zoom, time, haze })) ribbon.set(name, ...[value].flat());
+    for (const { dune: hills, ...layer } of layers) {
+      if (hills) drawScreen(dune, { ...hills, zoom, time });
+      else drawRibbon(layer);
+    }
+  }
+
   return {
-    // Draws the water and then the `layers`, each a ribbon or a `dune` of sand.
-    draw({ camera, time, layers }) {
+    // Draws each scene, `{ from, to, camera, water, layers }`, between two sides of the canvas, counted from -1 to 1.
+    // A layer is a ribbon or a `dune` of sand. The room, `{ camera, tank, studio, frame, layers }`, covers the scenes.
+    draw({ width, zoom, time, scenes, room: around }) {
       gl.viewport(0, 0, canvas.width, canvas.height);
-      drawScreen(water, { camera, time });
-      for (const layer of layers) {
-        if (layer.dune) drawScreen(dune, { ...layer.dune, time });
-        else drawRibbon(layer, time);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const { from, to, camera, water: { haze, ...colors }, layers } of scenes) {
+        const [left, right] = [from, to].map((side) => Math.round(((side + 1) / 2) * canvas.width));
+        gl.scissor(left, 0, right - left, canvas.height);
+        drawScreen(water, { camera, zoom, time, ...colors });
+        drawLayers(layers, { width, zoom, time, haze });
       }
+      gl.disable(gl.SCISSOR_TEST);
+      if (!around) return;
+      const { layers, ...values } = around;
+      drawScreen(room, { zoom, ...values });
+      drawLayers(layers, { width, zoom, time, haze: [0, 0, 0] });
     },
     // Frees the memory of a picture that is not shown any more.
     forget(picture) {

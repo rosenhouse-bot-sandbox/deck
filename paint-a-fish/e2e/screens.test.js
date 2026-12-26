@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launch } from './browser.js';
-import { IPAD, open, pick, screenIs, tap } from './player.js';
+import { IPAD, open, openPicker, pick, screenIs, tap } from './player.js';
 import { startPreview } from './preview.js';
 
 let stopPreview;
@@ -45,6 +45,8 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
         }
       }
     };
+    check(await boxes('#tank .button'), 40);
+    await openPicker(page);
     check(await boxes('#picker .button, #picker h1, #picker li button'), 25);
     for (const fish of ['Tiger Shark', 'Lined Seahorse']) {
       await pick(page, fish);

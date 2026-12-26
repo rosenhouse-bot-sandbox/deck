@@ -10,7 +10,7 @@ export const SOUNDS = {
   undo: () => [{ from: 300, to: 520, length: 0.14, level: 0.22 }],
   pipe: () => [
     { from: 520, to: 180, at: 1.1, length: 0.35, level: 0.35 },
-    ...[0, 1, 2, 3, 4].map((i) => ({ from: 150 + (i % 2) * 40, to: 210 + (i % 2) * 40, at: 1.45 + i * 0.26, length: 0.2, level: 0.3 })),
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => ({ from: 150 + (i % 2) * 40, to: 210 + (i % 2) * 40, at: 1.45 + i * 0.26, length: 0.2, level: 0.3 })),
   ],
   splash: () => [
     { from: 180, to: 900, length: 0.18, level: 0.4 },

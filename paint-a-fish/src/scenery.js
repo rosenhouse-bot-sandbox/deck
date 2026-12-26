@@ -128,6 +128,44 @@ function star(ctx, [color, dot]) {
   }
 }
 
+function brush(ctx, [handle, shine, bristle, paint]) {
+  outlined(ctx, new Path2D('M186 400 C184 330 172 280 178 200 H222 C228 280 216 330 214 400 Z'), handle);
+  outlined(ctx, new Path2D('M190 380 C188 320 182 280 186 214 H196 C194 290 198 330 198 380 Z'), shine);
+  outlined(ctx, new Path2D('M170 138 H230 L224 204 H176 Z'), '#b9c2d8');
+  outlined(ctx, new Path2D('M176 160 H224 V170 H176 Z'), '#8f9ab8');
+  outlined(ctx, new Path2D('M170 140 C150 100 168 60 204 14 C214 56 250 96 230 140 Z'), bristle);
+  outlined(ctx, new Path2D('M160 92 C168 62 184 40 204 14 C212 50 236 74 239 104 C226 90 216 108 200 98 C186 88 176 106 160 92 Z'), paint);
+}
+
+function crayon(ctx, [color, paper, tip]) {
+  outlined(ctx, new Path2D('M150 400 V130 H250 V400 Z'), color);
+  outlined(ctx, new Path2D('M150 400 V170 H250 V400 Z'), paper);
+  outlined(ctx, new Path2D('M150 196 H250 V210 H150 Z M150 224 H250 V232 H150 Z'), color);
+  outlined(ctx, new Path2D('M160 130 L186 40 Q200 26 214 40 L240 130 Z'), tip);
+}
+
+function pot(ctx, [side, shade, paint]) {
+  outlined(ctx, new Path2D('M50 150 L78 400 H322 L350 150 Z'), side);
+  outlined(ctx, new Path2D('M270 150 L258 400 H322 L350 150 Z'), shade);
+  for (const [rx, ry, fill] of [[156, 44, shade], [140, 34, paint]]) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(200, 150, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  outlined(ctx, new Path2D('M72 168 C84 186 128 196 160 190 V262 C160 286 128 286 128 262 V230 C128 214 108 214 108 230 V330 C108 354 78 354 77 330 Z'), paint);
+}
+
+function pebbles(ctx, colors) {
+  const rng = seeded(3);
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.ellipse(30 + (340 * ((i * 7) % 16)) / 15, 372 - rng() * 50, 20 + rng() * 12, 14 + rng() * 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 const picture = (draw, colors) => {
   let canvas;
   return () => {
@@ -155,6 +193,16 @@ const PICTURES = {
   farRocks: picture(rocks, ['#4a86c4', '#5a97d2', '#74aade']),
   kelp: picture(kelp, ['#2f7d4f', '#46b36a', '#ffd257']),
   star: picture(star, ['#ff6a5e', '#ffc3a6']),
+  redBrush: picture(brush, ['#f6b73c', '#ffdf94', '#6b4a36', '#f0323c']),
+  blueBrush: picture(brush, ['#e2564a', '#ff9d85', '#6b4a36', '#2f7df0']),
+  farBrush: picture(brush, ['#a78fe0', '#b6a0e8', '#9a80d6', '#c3aff0']),
+  greenCrayon: picture(crayon, ['#2f9e55', '#5fd07f', '#3cc26a']),
+  orangeCrayon: picture(crayon, ['#e8772a', '#ffa95c', '#ff8a1f']),
+  farCrayon: picture(crayon, ['#a78fe0', '#b6a0e8', '#a78fe0']),
+  yellowPot: picture(pot, ['#f7f3ff', '#d9d0f2', '#ffd23d']),
+  pinkPot: picture(pot, ['#f7f3ff', '#d9d0f2', '#ff6fb5']),
+  tealPot: picture(pot, ['#f7f3ff', '#d9d0f2', '#2cc4b8']),
+  pebbles: picture(pebbles, ['#ff9ad5', '#ffd76a', '#8fe0d0', '#ffffff', '#b89cf5']),
 };
 
 // `x` counts from the middle, where `edge` 1 is the right side of the screen. `z` is the depth, from 0 at the back.
@@ -178,34 +226,46 @@ const TANK = [
 ];
 
 const STUDIO = [
-  { is: 'farRocks', edge: -0.8, x: 0, y: -0.85, size: 1, z: 0.02 },
-  { is: 'farRocks', edge: 0.75, x: 0, y: -0.85, size: 1.15, z: 0.02 },
-  { is: 'goldFan', edge: -1, x: 0.28, y: -1, size: 0.8, z: 0.45, sway: 0.025 },
-  { is: 'grass', edge: -1, x: 0.08, y: -1.06, size: 0.66, z: 0.98, sway: 0.07 },
-  { is: 'purpleTubes', edge: -1, x: 0.54, y: -1.08, size: 0.42, z: 0.95 },
-  { is: 'kelp', edge: 1, x: -0.42, y: -1.02, size: 0.95, z: 0.45, sway: 0.06 },
-  { is: 'pinkFan', edge: 1, x: -0.02, y: -1.04, size: 0.9, z: 0.6, sway: 0.03 },
-  { is: 'greenTubes', edge: 1, x: -0.24, y: -1.08, size: 0.52, z: 0.95 },
-  { is: 'grass', edge: 1, x: -0.02, y: -1.06, size: 0.5, z: 0.98, sway: 0.07 },
+  { is: 'farBrush', edge: -0.62, x: 0, y: -0.8, size: 1.15, z: 0.02 },
+  { is: 'farCrayon', edge: -0.3, x: 0, y: -0.85, size: 0.8, z: 0.02 },
+  { is: 'farCrayon', edge: 0.4, x: 0, y: -0.85, size: 0.95, z: 0.02 },
+  { is: 'farBrush', edge: 0.72, x: 0, y: -0.8, size: 1.3, z: 0.02 },
+  { is: 'orangeCrayon', edge: -1, x: 0.86, y: -1, size: 0.62, z: 0.45 },
+  { is: 'tealPot', edge: -1, x: 0.62, y: -1.02, size: 0.46, z: 0.7 },
+  { is: 'redBrush', edge: -1, x: 0.4, y: -1.04, size: 0.95, z: 0.6 },
+  { is: 'pebbles', edge: -0.2, x: 0, y: -1, size: 0.4, z: 0.7 },
+  { is: 'blueBrush', edge: 1, x: -0.58, y: -1.02, size: 0.9, z: 0.45 },
+  { is: 'greenCrayon', edge: 1, x: -0.12, y: -1.02, size: 0.75, z: 0.5 },
+  { is: 'yellowPot', edge: 1, x: -0.34, y: -1.04, size: 0.5, z: 0.7 },
+  { is: 'pinkPot', edge: 0.3, x: 0, y: -1, size: 0.3, z: 0.6 },
+  { is: 'pebbles', edge: 0.55, x: 0, y: -1.02, size: 0.4, z: 0.75 },
 ];
 
-// The hills of sand hide the roots of what stands behind them.
-export const DUNES = [
-  { z: 0.01, height: -0.5, seed: 4, tint: [0.42, 0.72, 0.84] },
-  { z: 0.1, height: -0.66, seed: 1, tint: [0.93, 0.86, 0.62] },
-  { z: 0.5, height: -0.85, seed: 6, tint: [1, 0.9, 0.66] },
-];
-
-const pieces = (list, place) =>
+const pieces = (list) =>
   list.map(({ is, edge, x, y, size, z, sway }, i) => ({
     picture: PICTURES[is],
     z,
     // Returns where the piece stands when the view is `width` to each side of the middle.
     at: (width) => ({ x: edge * width + x, y, width: size, height: size, sway, phase: i * 1.7 }),
-    place,
   }));
 
-export const SCENERY = [...pieces(TANK, 'tank'), ...pieces(STUDIO, 'studio')];
+// The hills of sand hide the roots of what stands behind them.
+export const SCENES = {
+  tank: {
+    water: { low: [0.1, 0.47, 0.8], middle: [0.24, 0.72, 0.95], high: [0.62, 0.93, 1], haze: [0.22, 0.62, 0.88] },
+    dunes: [
+      { z: 0.01, height: -0.5, seed: 4, tint: [0.42, 0.72, 0.84] },
+      { z: 0.1, height: -0.66, seed: 1, tint: [0.93, 0.86, 0.62] },
+      { z: 0.5, height: -0.85, seed: 6, tint: [1, 0.9, 0.66] },
+    ],
+    pieces: pieces(TANK),
+  },
+  studio: {
+    water: { low: [0.6, 0.48, 0.88], middle: [0.77, 0.66, 0.96], high: [0.95, 0.88, 1], haze: [0.72, 0.6, 0.94] },
+    dunes: [{ z: 0.1, height: -0.72, seed: 2, tint: [0.98, 0.9, 0.97] }],
+    pieces: pieces(STUDIO),
+  },
+};
 
 export const pipePicture = picturePipe();
 function picturePipe() {

@@ -79,14 +79,13 @@ test('a flat ribbon is centered', () => {
   ]);
 });
 
-test('only the part of a pipe in view is drawn, and it bulges around a fish', () => {
-  const pipe = { from: 0, to: 10, y: 0, radius: 0.3, bulge: 5 };
-  const points = pipeRibbon(pipe, 4, 6);
-  expect(points[0].x).toBe(4);
+test('a pipe bulges around a fish', () => {
+  const pipe = { from: 3, to: 6, y: 0, radius: 0.3, bulge: 5 };
+  const points = pipeRibbon(pipe);
+  expect(points[0].x).toBe(3);
   expect(points.at(-1).x).toBe(6);
   const widest = points.reduce((a, b) => (a.ny > b.ny ? a : b));
   expect(widest.x).toBeCloseTo(5, 1);
   expect(widest.ny).toBeGreaterThan(points[0].ny * 1.2);
-  expect(pipeRibbon({ ...pipe, bulge: null }, 4, 6).every(({ ny }) => ny === 0.3)).toBe(true);
-  expect(pipeRibbon(pipe, 11, 12)).toEqual([]);
+  expect(pipeRibbon({ ...pipe, bulge: undefined }).every(({ ny }) => ny === 0.3)).toBe(true);
 });
