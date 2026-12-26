@@ -59,6 +59,7 @@ export function createLook({ reducedMotion = () => false } = {}) {
     grab() {
       held = true;
       followed = null;
+      lonely = 0;
     },
     drag(distance) {
       pulled += distance;
@@ -79,8 +80,10 @@ export function createLook({ reducedMotion = () => false } = {}) {
       if (patience < 0) followed = null;
       if (reducedMotion()) return;
       findFish(swimmers, dt);
-      if (followed) speed = near(speed, clamp((followed.x - look.x) * 2, -FOLLOW_SPEED, FOLLOW_SPEED), FOLLOW_EASE, dt);
-      else speed = near(speed, way * DRIFT * reach, EASE, dt);
+      if (followed) {
+        const distance = clamp(followed.x, -reach, reach) - look.x;
+        speed = near(speed, clamp(distance * 2, -FOLLOW_SPEED, FOLLOW_SPEED), FOLLOW_EASE, dt);
+      } else speed = near(speed, way * DRIFT * reach, EASE, dt);
       move(speed * dt);
     },
   };

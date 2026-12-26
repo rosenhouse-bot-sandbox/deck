@@ -343,7 +343,7 @@ test('on an upright screen, the view follows a painted fish into the tank', asyn
 
 test('on an upright screen, the view finds a fish that swims alone', async () => {
   await page.setViewportSize(UPRIGHT);
-  const { count } = await addFish({ x: -1.1, y: 0, z: 1, target: { x: -1, y: 0, z: 1 } });
+  const { count } = await addFish({ x: -0.2, y: 0, z: 1, target: { x: -0.3, y: 0, z: 1 } });
   assert.equal(count, 0);
   assert.ok((await page.evaluate(() => (run(4), findMagenta().count))) > 100);
 });

@@ -111,6 +111,37 @@ test('the view drifts while a fish is on the screen', () => {
   expect(look.x).toBeGreaterThan(REACH - 0.25);
 });
 
+test('the view starts to follow and stops at the end of the tank without a jerk', () => {
+  look.follow({ x: -REACH - WIDTH });
+  let { x } = look;
+  let speed = 0;
+  run(5, () => {
+    const newSpeed = (look.x - x) / STEP;
+    expect(Math.abs(newSpeed - speed)).toBeLessThan(0.25);
+    [x, speed] = [look.x, newSpeed];
+  });
+  expect(look.x).toBeCloseTo(-REACH, 1);
+});
+
+test('a fish that comes by keeps the view from looking for others', () => {
+  for (let i = 0; i < 4; i++) {
+    swimmers = [{ x: -0.3 }];
+    run(1);
+    swimmers = [{ x: look.x }];
+    run(0.2);
+  }
+  expect(look.x).toBeGreaterThan(REACH - 0.25);
+});
+
+test('the view waits after a finger lifts before it looks for a fish', () => {
+  swimmers = [{ x: -0.3 }];
+  run(1.4);
+  look.grab();
+  look.letGo();
+  run(1);
+  expect(look.x).toBeGreaterThan(REACH - 0.15);
+});
+
 test('a finger ends following', () => {
   look.follow({ x: -REACH });
   look.grab();
