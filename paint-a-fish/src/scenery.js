@@ -1,4 +1,5 @@
 import { createCanvas } from './art.js';
+import { FLOOR, GLASS, homesAt, wallAt } from './view.js';
 
 const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -156,6 +157,49 @@ function pot(ctx, [side, shade, paint]) {
   outlined(ctx, new Path2D('M72 168 C84 186 128 196 160 190 V262 C160 286 128 286 128 262 V230 C128 214 108 214 108 230 V330 C108 354 78 354 77 330 Z'), paint);
 }
 
+// A tower of rock, much taller than it is wide.
+function tower(ctx, [dark, mid, light]) {
+  outlined(ctx, new Path2D('M20 400 C50 330 40 280 80 240 C70 190 110 170 112 120 C120 60 160 14 214 12 C268 14 280 60 276 100 C316 130 300 180 326 210 C360 250 340 320 384 400 Z'), mid);
+  outlined(ctx, new Path2D('M20 400 C50 330 40 280 80 240 C70 190 110 170 112 120 C120 60 160 14 214 12 C170 60 176 110 150 150 C160 200 120 230 130 290 C104 330 120 370 110 400 Z'), light);
+  outlined(ctx, new Path2D('M276 100 C316 130 300 180 326 210 C360 250 340 320 384 400 H270 C300 340 256 290 276 240 C240 200 270 150 276 100 Z'), dark);
+}
+
+function ladder(ctx, [rail, rung]) {
+  outlined(ctx, new Path2D(Array.from({ length: 20 }, (_, i) => `M70 ${8 + i * 20} H330 V${14 + i * 20} H70 Z`).join('')), rung);
+  outlined(ctx, new Path2D('M50 0 H100 V400 H50 Z M300 0 H350 V400 H300 Z'), rail);
+}
+
+// A cat that sits with its back to us and looks up.
+function cat(ctx, [fur, stripe]) {
+  ctx.strokeStyle = fur;
+  ctx.lineWidth = 34;
+  ctx.lineCap = 'round';
+  ctx.stroke(new Path2D('M270 376 C370 390 390 320 340 290'));
+  outlined(ctx, new Path2D('M90 400 C70 290 120 200 190 190 C270 190 320 290 300 400 Z'), fur);
+  outlined(ctx, new Path2D('M92 140 C80 100 84 50 96 24 C116 36 134 54 142 70 C160 64 184 64 202 70 C214 52 232 36 252 26 C264 60 264 110 250 144 C236 190 210 214 172 214 C132 212 104 186 92 140 Z'), fur);
+  ctx.strokeStyle = stripe;
+  ctx.lineWidth = 14;
+  ctx.stroke(new Path2D('M172 78 V112 M140 84 V106 M204 84 V106 M150 250 H236 M140 294 H250 M136 338 H258'));
+}
+
+function wood(ctx, [top, side]) {
+  outlined(ctx, new Path2D('M0 0 H400 V400 H0 Z'), side);
+  outlined(ctx, new Path2D('M0 0 H400 V130 H0 Z'), top);
+}
+
+function houseplant(ctx, [leaf, vein, side, rim]) {
+  for (const [angle, length] of [[-1.15, 190], [1.15, 190], [-0.62, 240], [0.62, 240], [0, 262]]) {
+    ctx.save();
+    ctx.translate(200, 282);
+    ctx.rotate(angle);
+    outlined(ctx, new Path2D(`M0 0 C-64 ${-length * 0.4} -46 ${-length * 0.8} 0 ${-length} C46 ${-length * 0.8} 64 ${-length * 0.4} 0 0 Z`), leaf);
+    outlined(ctx, new Path2D(`M-5 0 L0 ${-length * 0.85} L5 0 Z`), vein);
+    ctx.restore();
+  }
+  outlined(ctx, new Path2D('M110 290 H290 L266 400 H134 Z'), side);
+  outlined(ctx, new Path2D('M98 270 H302 V306 H98 Z'), rim);
+}
+
 function pebbles(ctx, colors) {
   const rng = seeded(3);
   for (let i = 0; i < 16; i++) {
@@ -166,13 +210,15 @@ function pebbles(ctx, colors) {
   }
 }
 
-const picture = (draw, colors) => {
+// The picture is `tall` times as high as it is wide.
+const picture = (draw, colors, tall = 1) => {
   let canvas;
   return () => {
     if (!canvas) {
-      canvas = createCanvas(SIZE * 1.5, SIZE * 1.5);
+      const [across, up] = [1.5 / Math.sqrt(tall), 1.5 * Math.sqrt(tall)];
+      canvas = createCanvas(Math.round(SIZE * across), Math.round(SIZE * up));
       const ctx = canvas.getContext('2d');
-      ctx.scale(1.5, 1.5);
+      ctx.scale(across, up);
       draw(ctx, colors);
     }
     return canvas;
@@ -191,7 +237,10 @@ const PICTURES = {
   greenBrain: picture(brain, ['#8fd17b', '#5aa65d']),
   rocks: picture(rocks, ['#5b5f9e', '#7377b8', '#9a9cd6']),
   farRocks: picture(rocks, ['#4a86c4', '#5a97d2', '#74aade']),
-  kelp: picture(kelp, ['#2f7d4f', '#46b36a', '#ffd257']),
+  tower: picture(tower, ['#2f69ae', '#3878bd', '#4b8fd0'], 2),
+  farTower: picture(tower, ['#6cc0f0', '#76c8f4', '#88d2f8'], 3),
+  kelp: picture(kelp, ['#2f7d4f', '#46b36a', '#ffd257'], 6),
+  farKelp: picture(kelp, ['#2a78a8', '#3a8cb8', '#4a9cc4'], 6),
   star: picture(star, ['#ff6a5e', '#ffc3a6']),
   redBrush: picture(brush, ['#f6b73c', '#ffdf94', '#6b4a36', '#f0323c']),
   blueBrush: picture(brush, ['#e2564a', '#ff9d85', '#6b4a36', '#2f7df0']),
@@ -206,23 +255,41 @@ const PICTURES = {
 };
 
 // `x` counts from the middle, where `edge` 1 is the right side of the screen. `z` is the depth, from 0 at the back.
+// A piece is as wide as its `size`, and `tall` times as high.
 const TANK = [
-  { is: 'farRocks', edge: -0.62, x: 0, y: -0.85, size: 1.2, z: 0.02 },
-  { is: 'farRocks', edge: 0.5, x: 0.1, y: -0.85, size: 0.95, z: 0.02 },
-  { is: 'darkGrass', edge: 0.2, x: 0, y: -0.8, size: 0.6, z: 0.06, sway: 0.05 },
-  { is: 'rocks', edge: -1, x: 0.3, y: -1, size: 1, z: 0.3 },
-  { is: 'purpleTubes', edge: -1, x: 0.8, y: -0.98, size: 0.7, z: 0.35 },
-  { is: 'goldFan', edge: 1, x: -0.72, y: -1, size: 0.95, z: 0.4, sway: 0.025 },
-  { is: 'greenBrain', edge: 1, x: -1.2, y: -0.96, size: 0.46, z: 0.45 },
-  { is: 'kelp', edge: -1, x: 0.22, y: -1.02, size: 1.35, z: 0.55, sway: 0.09 },
-  { is: 'grass', edge: -0.16, x: 0, y: -1.02, size: 0.5, z: 0.6, sway: 0.05 },
-  { is: 'star', edge: 0.18, x: 0, y: -0.93, size: 0.2, z: 0.62 },
-  { is: 'brain', edge: -0.5, x: 0, y: -1.06, size: 0.5, z: 0.7 },
-  { is: 'pinkFan', edge: -1, x: 0.42, y: -1.06, size: 0.8, z: 0.96, sway: 0.03 },
-  { is: 'grass', edge: -1, x: 0.08, y: -1.06, size: 0.66, z: 0.98, sway: 0.07 },
-  { is: 'greenTubes', edge: 1, x: -0.3, y: -1.08, size: 0.74, z: 0.95 },
-  { is: 'redFan', edge: 1, x: -0.02, y: -1.08, size: 0.8, z: 0.97, sway: 0.03 },
-  { is: 'grass', edge: 0.62, x: 0, y: -1.08, size: 0.5, z: 0.98, sway: 0.07 },
+  { is: 'farTower', edge: -0.42, x: 0, y: -0.8, size: 0.5, tall: 3, z: 0.01 },
+  { is: 'farTower', edge: 0.22, x: 0, y: -0.8, size: 0.62, tall: 2, z: 0.01 },
+  { is: 'farTower', edge: 0.62, x: 0, y: -0.8, size: 0.44, tall: 3.2, z: 0.01 },
+  { is: 'tower', edge: -0.86, x: 0, y: -0.85, size: 0.8, tall: 2, z: 0.03 },
+  { is: 'tower', edge: 0.96, x: 0, y: -0.85, size: 0.86, tall: 2.1, z: 0.03 },
+  { is: 'tower', edge: 0.02, x: 0, y: -0.85, size: 0.5, tall: 1.5, z: 0.03 },
+  { is: 'farKelp', edge: -0.6, x: 0, y: -0.82, size: 0.24, tall: 5.6, z: 0.05, sway: 0.06 },
+  { is: 'farKelp', edge: -0.52, x: 0, y: -0.82, size: 0.2, tall: 5, z: 0.05, sway: 0.05 },
+  { is: 'farKelp', edge: 0.42, x: 0, y: -0.82, size: 0.22, tall: 6, z: 0.05, sway: 0.06 },
+  { is: 'farRocks', edge: -0.24, x: 0, y: -0.85, size: 0.5, z: 0.06 },
+  { is: 'farRocks', edge: 0.6, x: 0, y: -0.85, size: 0.42, z: 0.06 },
+  { is: 'darkGrass', edge: 0.2, x: 0, y: -0.8, size: 0.26, z: 0.08, sway: 0.03 },
+  { is: 'darkGrass', edge: -0.7, x: 0, y: -0.8, size: 0.24, z: 0.08, sway: 0.03 },
+  { is: 'rocks', edge: -1, x: 0.14, y: -0.97, size: 0.52, z: 0.3 },
+  { is: 'greenTubes', edge: -1, x: 0.42, y: -0.97, size: 0.32, z: 0.32 },
+  { is: 'kelp', edge: -1, x: 0.3, y: -0.97, size: 0.24, tall: 5.4, z: 0.34, sway: 0.07 },
+  { is: 'kelp', edge: 1, x: -0.8, y: -0.97, size: 0.22, tall: 6.4, z: 0.34, sway: 0.08 },
+  { is: 'goldFan', edge: 0.3, x: 0, y: -0.97, size: 0.36, z: 0.36, sway: 0.012 },
+  { is: 'greenBrain', edge: 1, x: -1, y: -0.97, size: 0.2, z: 0.4 },
+  { is: 'pinkFan', edge: -0.3, x: 0, y: -0.97, size: 0.3, z: 0.4, sway: 0.012 },
+  { is: 'grass', edge: -0.08, x: 0, y: -0.97, size: 0.22, z: 0.42, sway: 0.03 },
+  { is: 'kelp', edge: -1, x: 0.1, y: -1.02, size: 0.32, tall: 5.6, z: 0.6, sway: 0.09 },
+  { is: 'brain', edge: -0.5, x: 0, y: -1.02, size: 0.26, z: 0.7 },
+  { is: 'star', edge: 0.12, x: 0, y: -0.98, size: 0.1, z: 0.7 },
+  { is: 'goldFan', edge: 1, x: -0.44, y: -1.03, size: 0.36, z: 0.72 },
+  { is: 'goldFan', edge: -1, x: 0.5, y: -1.04, size: 0.38, z: 0.8, sway: 0.015 },
+  { is: 'grass', edge: 0.32, x: 0, y: -1.04, size: 0.24, z: 0.85, sway: 0.035 },
+  { is: 'purpleTubes', edge: 1, x: -0.2, y: -1.06, size: 0.42, z: 0.95 },
+  { is: 'pinkFan', edge: -1, x: 0.24, y: -1.05, size: 0.44, z: 0.96, sway: 0.015 },
+  { is: 'redFan', edge: 1, x: 0, y: -1.06, size: 0.46, z: 0.97, sway: 0.015 },
+  { is: 'grass', edge: -1, x: 0.02, y: -1.05, size: 0.34, z: 0.98, sway: 0.04 },
+  { is: 'grass', edge: 1, x: -0.82, y: -1.06, size: 0.26, z: 0.98, sway: 0.035 },
+  { is: 'greenBrain', edge: -0.16, x: 0, y: -1.06, size: 0.24, z: 0.98 },
 ];
 
 const STUDIO = [
@@ -230,33 +297,33 @@ const STUDIO = [
   { is: 'farCrayon', edge: -0.3, x: 0, y: -0.85, size: 0.8, z: 0.02 },
   { is: 'farCrayon', edge: 0.4, x: 0, y: -0.85, size: 0.95, z: 0.02 },
   { is: 'farBrush', edge: 0.72, x: 0, y: -0.8, size: 1.3, z: 0.02 },
-  { is: 'orangeCrayon', edge: -1, x: 0.86, y: -1, size: 0.62, z: 0.45 },
+  { is: 'greenCrayon', edge: -1, x: 0.86, y: -1, size: 0.62, z: 0.45 },
   { is: 'tealPot', edge: -1, x: 0.62, y: -1.02, size: 0.46, z: 0.7 },
   { is: 'redBrush', edge: -1, x: 0.4, y: -1.04, size: 0.95, z: 0.6 },
   { is: 'pebbles', edge: -0.2, x: 0, y: -1, size: 0.4, z: 0.7 },
   { is: 'blueBrush', edge: 1, x: -0.58, y: -1.02, size: 0.9, z: 0.45 },
-  { is: 'greenCrayon', edge: 1, x: -0.12, y: -1.02, size: 0.75, z: 0.5 },
+  { is: 'orangeCrayon', edge: 1, x: -0.12, y: -1.02, size: 0.75, z: 0.5 },
   { is: 'yellowPot', edge: 1, x: -0.34, y: -1.04, size: 0.5, z: 0.7 },
   { is: 'pinkPot', edge: 0.3, x: 0, y: -1, size: 0.3, z: 0.6 },
   { is: 'pebbles', edge: 0.55, x: 0, y: -1.02, size: 0.4, z: 0.75 },
 ];
 
 const pieces = (list) =>
-  list.map(({ is, edge, x, y, size, z, sway }, i) => ({
+  list.map(({ is, edge, x, y, size, tall = 1, z, sway }, i) => ({
     picture: PICTURES[is],
     z,
     // Returns where the piece stands when the view is `width` to each side of the middle.
-    at: (width) => ({ x: edge * width + x, y, width: size, height: size, sway, phase: i * 1.7 }),
+    at: (width) => ({ x: edge * width + x, y, width: size, height: size * tall, sway, phase: i * 1.7 }),
   }));
 
 // The hills of sand hide the roots of what stands behind them.
 export const SCENES = {
   tank: {
-    water: { low: [0.1, 0.47, 0.8], middle: [0.24, 0.72, 0.95], high: [0.62, 0.93, 1], haze: [0.22, 0.62, 0.88] },
+    water: { low: [0.06, 0.38, 0.74], middle: [0.24, 0.72, 0.95], high: [0.62, 0.93, 1], haze: [0.22, 0.62, 0.88] },
     dunes: [
-      { z: 0.01, height: -0.5, seed: 4, tint: [0.42, 0.72, 0.84] },
-      { z: 0.1, height: -0.66, seed: 1, tint: [0.93, 0.86, 0.62] },
-      { z: 0.5, height: -0.85, seed: 6, tint: [1, 0.9, 0.66] },
+      { z: 0.02, height: -0.62, seed: 4, tint: [0.36, 0.7, 0.88] },
+      { z: 0.1, height: -0.74, seed: 1, tint: [0.8, 0.9, 0.82] },
+      { z: 0.5, height: -0.88, seed: 6, tint: [1, 0.9, 0.66] },
     ],
     pieces: pieces(TANK),
   },
@@ -266,6 +333,32 @@ export const SCENES = {
     pieces: pieces(STUDIO),
   },
 };
+
+const LADDER = picture(ladder, ['#c9d3ea', '#8f9dc0'], 12);
+const CAT = picture(cat, ['#f0913a', '#c9661c']);
+const TABLE_TOP = picture(wood, ['#d99a5b', '#b87840']);
+const TABLE_LEG = picture(wood, ['#b87840', '#b87840']);
+const HOUSEPLANT = picture(houseplant, ['#3fae74', '#7fd6a0', '#e2654a', '#f38a6c']);
+
+// Things in the two rooms. They show how big the main tank is, and how small the studio.
+export const FURNITURE = [
+  { picture: LADDER, at: (width) => ({ x: wallAt(width)[0] - 0.12, y: FLOOR - 0.03, width: 0.15, height: 1.9 }) },
+  { picture: CAT, at: (width) => ({ x: wallAt(width)[0] - 0.25, y: FLOOR - 0.09, width: 0.2, height: 0.2 }) },
+  ...[-1, 1].map((side) => ({ picture: TABLE_LEG, at: (width) => tableLegAt(width, side) })),
+  { picture: TABLE_TOP, at: tableTopAt },
+  { picture: HOUSEPLANT, at: (width) => ({ x: wallAt(width)[1] + 0.12, y: FLOOR - 0.05, width: 0.24, height: 0.3 }) },
+];
+
+function tableTopAt(width) {
+  const { x, y, size } = homesAt(width).studio;
+  const { height, frame } = GLASS.studio(width);
+  return { x, y: y - (height + frame) * size - 0.045, width: 2 * size * width + 0.1, height: 0.045 };
+}
+
+function tableLegAt(width, side) {
+  const top = tableTopAt(width);
+  return { x: top.x + side * (top.width / 2 - 0.07), y: FLOOR - 0.04, width: 0.045, height: top.y - FLOOR + 0.045 };
+}
 
 export const pipePicture = picturePipe();
 function picturePipe() {

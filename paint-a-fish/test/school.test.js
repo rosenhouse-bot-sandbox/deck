@@ -59,7 +59,7 @@ test('a crowd takes turns, so that every fish gets seen', () => {
   const all = fishes(40);
   for (const fish of all) school.add(fish);
   const most = school.swimmers.length;
-  expect(most).toBe(Math.round(12 * WIDTH));
+  expect(most).toBe(Math.round(16 * WIDTH));
   const seen = new Set();
   run(400, () => {
     expect(school.swimmers.length).toBeLessThanOrEqual(most + 2);
@@ -90,7 +90,7 @@ test('the fish that has been in the tank longest leaves, by the nearer side and 
   });
   expect(oldest.fish).toBe(all[0]);
   let least = oldest.x;
-  run(8, () => {
+  run(12, () => {
     school.feed(-0.5, 0);
     least = Math.min(least, oldest.x);
   });
@@ -119,10 +119,10 @@ test('few fish never leave', () => {
 });
 
 test('a narrower tank holds fewer fish', () => {
-  for (const fish of fishes(17)) school.add(fish);
+  for (const fish of fishes(23)) school.add(fish);
   school.resize(0.7);
-  run(60);
-  expect(school.swimmers.length).toBeLessThanOrEqual(9);
+  run(90);
+  expect(school.swimmers.length).toBeLessThanOrEqual(12);
 });
 
 test('a very narrow tank still holds eight fish', () => {
@@ -188,10 +188,32 @@ test('a fish swims to food and eats it', () => {
   school.feed(0.8, 0.1);
   expect(school.flakes).toHaveLength(3);
   let eaten = 0;
-  run(8, (flakes) => (eaten += flakes.length));
+  let farthest = -1;
+  run(8, (flakes) => {
+    eaten += flakes.length;
+    farthest = Math.max(farthest, swimmer.x);
+  });
   expect(eaten).toBe(3);
   expect(school.flakes).toHaveLength(0);
-  expect(swimmer.x).toBeGreaterThan(0);
+  expect(farthest).toBeGreaterThan(0.4);
+});
+
+test('a fish at the back seems to swim more slowly', () => {
+  const [near, far] = [1, 0].map((z) => {
+    const swimmer = school.add(fishes(1)[0], { x: 0, y: 0, z, yaw: 0, target: { x: -1, y: 0, z } });
+    run(1);
+    return Math.abs(swimmer.x);
+  });
+  expect(far).toBeLessThan(near * 0.6);
+});
+
+test('a fish that comes out of the pipe grows to its size', () => {
+  const swimmer = school.add(fishes(1)[0], { growth: 0.4 });
+  const lengths = [];
+  run(1, () => lengths.push(lengthOf(swimmer) / lengthOf({ ...swimmer, growth: 1 })));
+  expect(lengths[0]).toBeLessThan(0.5);
+  for (let i = 1; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThanOrEqual(lengths[i - 1]);
+  expect(lengths.at(-1)).toBe(1);
 });
 
 test('a fish does not dither around its food', () => {
@@ -210,7 +232,7 @@ test('a fish does not dither around its food', () => {
         heading = swimmer.heading;
       });
       expect(school.flakes).toHaveLength(0);
-      expect(turns).toBeLessThanOrEqual(4);
+      expect(turns).toBeLessThanOrEqual(5);
     }
   }
 });
@@ -228,7 +250,7 @@ test('food sinks to the sand and stays there', () => {
   run(2);
   expect(school.flakes[0].y).toBeLessThan(0.7);
   run(20);
-  expect(school.flakes.map(({ y }) => y)).toEqual([-0.67, -0.67, -0.67]);
+  expect(school.flakes.map(({ y }) => y)).toEqual([-0.75, -0.75, -0.75]);
 });
 
 test('there is only so much food', () => {

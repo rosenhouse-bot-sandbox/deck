@@ -2,8 +2,8 @@
   --edge: max(16px, 2.4vmin);
   --tool: clamp(44px, 7.4vmin, 68px);
   --add: clamp(88px, 18vmin, 150px);
-  --go: #2fae3c;
-  --go-edge: #1c7f28;
+  --go: #1f9a32;
+  --go-edge: #12661f;
   --ink: #10314f;
   color: var(--ink);
   font: 600 clamp(1rem, 2.6vmin, 1.7rem) / 1.2 ui-rounded, system-ui, sans-serif;
@@ -81,8 +81,9 @@ button, .button {
 }
 
 .button.go {
+  border: 5px solid #fff;
   background: var(--go);
-  box-shadow: 0 6px 0 var(--go-edge);
+  box-shadow: 0 6px 0 var(--go-edge), 0 8px 16px rgb(16 49 79 / 0.5);
   color: #fff;
   font-size: clamp(1.4rem, 4vmin, 2rem);
   font-weight: 700;
@@ -107,7 +108,7 @@ svg .line { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: r
 #tank[data-fish='0'] .new::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -5px;
   border: 6px solid #fff;
   border-radius: 50%;
   opacity: 0;

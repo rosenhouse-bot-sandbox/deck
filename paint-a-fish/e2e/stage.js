@@ -77,7 +77,7 @@ export async function openStage(browser, viewport) {
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const [xs, ys] = [[], []];
       for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] < 135 || pixels[i + 1] > 95 || pixels[i + 2] < 150) continue;
+        if (pixels[i] < 135 || pixels[i + 1] > 85 || pixels[i + 2] < 150) continue;
         xs.push((i / 4) % width);
         ys.push(height - Math.floor(i / 4 / width));
       }
