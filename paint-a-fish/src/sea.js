@@ -262,6 +262,8 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
   ];
 
   const nearness = (away) => 1 - PARALLAX * away;
+  // Returns what is in the middle of the view along the main tank, at a depth `z`.
+  const middleAt = (z) => look.x * nearness(1 - z);
 
   // Returns what the renderer needs to draw one of the tanks. An item is `away` from the glass by 0 to 1.
   function sceneOf(name, items, view) {
@@ -361,13 +363,13 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     // Plays with whatever is at a point of the tank on the page. Returns `fish` or `food`.
     touch(pageX, pageY) {
       const { x, y } = toView(pageX, pageY);
-      const swimmer = school.at((z) => x + look.x * nearness(1 - z), y);
+      const swimmer = school.at((z) => x + middleAt(z), y);
       if (!swimmer) {
         school.feed(x + look.x, y);
         return 'food';
       }
       school.loop(swimmer);
-      tankBubbles.blow(swimmer.x, swimmer.y, 8, 0.12);
+      tankBubbles.blow(look.x + swimmer.x - middleAt(swimmer.z), swimmer.y, 8, 0.12);
       return 'fish';
     },
   };

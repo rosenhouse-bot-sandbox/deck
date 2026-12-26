@@ -1,3 +1,5 @@
+import { clamp, near } from './view.js';
+
 const CROWD = 16;
 const SMALLEST_CROWD = 8;
 export const LOOP_TIME = 0.9;
@@ -17,8 +19,6 @@ const TARGET_SIZE = 0.2;
 const MAX_FLAKES = 30;
 const SINK = 0.16;
 
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // Fish further back look smaller. A fish's `z` is 0 at the back of the tank and 1 at the front.
 export const scaleAt = (z) => 0.2 + 0.48 * z;

@@ -11,7 +11,10 @@ beforeEach(() => {
 });
 
 const run = (seconds, each = () => {}) => {
-  for (let time = 0; time < seconds; time += STEP) each(look.step(STEP), look.x);
+  for (let time = 0; time < seconds; time += STEP) {
+    look.step(STEP);
+    each();
+  }
 };
 
 test('the view starts at the end with the pipe', () => {
@@ -81,6 +84,12 @@ test('the view follows a fish for a while', () => {
   expect(Math.abs(look.x - x)).toBeLessThan(0.1);
 });
 
+test('the view does not rush to a fish that is far away', () => {
+  look.follow({ x: -REACH });
+  run(0.5);
+  expect(look.x).toBeCloseTo(REACH - 0.5, 1);
+});
+
 test('a finger ends following', () => {
   look.follow({ x: -REACH });
   look.grab();
@@ -104,17 +113,46 @@ test('people who prefer less motion move the view themselves', () => {
   expect(look.x).toBe(x);
 });
 
-test('the view stays in the tank when the screen turns', () => {
-  look.resize(0.1);
-  expect(look.x).toBe(0.1);
+test('the view comes back to the same place when the screen turns and turns back', () => {
+  run(5);
+  const { x } = look;
+  look.resize(0);
+  expect(look.x).toBe(0);
+  run(5);
+  look.resize(REACH);
+  expect(look.x).toBeCloseTo(x);
+});
+
+test('the view does not sway where it can hardly move', () => {
+  look.resize(0.02);
+  run(5, () => expect(look.x).toBeGreaterThan(0));
+});
+
+test('a swipe between two frames moves the view', () => {
+  look.grab();
+  look.drag(-0.3);
+  look.letGo();
+  look.step(STEP);
+  expect(look.x).toBeCloseTo(REACH - 0.3);
+});
+
+test('a frame that takes no time changes nothing', () => {
+  look.grab();
+  look.drag(-0.3);
+  look.step(0);
+  look.step(STEP);
+  look.letGo();
+  run(1);
+  expect(look.x).toBeLessThan(REACH - 0.3);
 });
 
 test('the view goes back to the end with the pipe', () => {
-  run(5);
   look.grab();
-  look.drag(-0.5);
+  look.drag(-0.1);
+  look.step(STEP);
+  look.letGo();
   look.reset();
   expect(look.x).toBe(REACH);
-  look.step(STEP);
-  expect(look.x).toBe(REACH);
+  run(1);
+  expect(look.x).toBeGreaterThan(REACH - 0.1);
 });

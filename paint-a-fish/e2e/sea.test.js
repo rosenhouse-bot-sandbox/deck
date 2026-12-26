@@ -4,7 +4,7 @@ import { launch } from './browser.js';
 import { openStage, startStage } from './stage.js';
 import { journeyAt } from '../src/journey.js';
 import { speciesOf } from '../src/species/index.js';
-import { FLOOR, PLACES, homesAt, viewAt, wallAt } from '../src/view.js';
+import { FLOOR, GLASS, PLACES, homesAt, viewAt, wallAt } from '../src/view.js';
 
 const SIZE = { width: 400, height: 280 };
 const BIG = { width: 800, height: 560 };
@@ -60,6 +60,7 @@ const isDark = (color) => Math.max(...color) < 150;
 const isLilac = ([red, green, blue]) => blue > red && red > green + 10;
 const isWall = ([red, green, blue]) => red > 240 && red > green && green > blue && blue > 170;
 const isMetal = ([red, green, blue]) => red > 100 && blue > red + 5 && green > red - 5;
+const isCoral = ([red, green, blue]) => red > 200 && red > green + 60 && blue > green;
 const isRed = ([red, green]) => red > green * 2;
 const isPurple = ([red, green, blue]) => blue > green + 60 && red > green + 10;
 const isWood = ([red, green, blue]) => red > green + 30 && green > blue + 20;
@@ -349,6 +350,71 @@ test('on an upright screen, a painted fish shows at once for people who prefer l
     return findMagenta();
   });
   assert.ok(Math.abs(x - UPRIGHT.width / 2) < 12, `${x}`);
+});
+
+test('on an upright screen, fish use the whole tank', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const lefts = await page.evaluate(async () => {
+    setSea();
+    sea.add(magentaFish().fish, { x: -0.6, y: 0, z: 1 });
+    sea.grab();
+    sea.drag(400);
+    run(0.04);
+    await Promise.resolve();
+    return Array.from({ length: 40 }, () => (run(1), findMagenta())).flatMap(({ count, left }) => (count ? left : []));
+  });
+  assert.ok(Math.min(...lefts) < 20, `${lefts}`);
+});
+
+test('on an upright screen, the studio is wide too', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const width = UPRIGHT.width / UPRIGHT.height;
+  const { studio } = homesAt(width);
+  const { left, right, height, frame } = GLASS.studio(width);
+  const table = studio.y - (height + frame) * studio.size;
+  const places = {
+    water: [studio.x + (right - 0.15) * studio.size, studio.y + 0.1],
+    frame: [studio.x + (right + frame / 2) * studio.size, studio.y],
+    leftLeg: [studio.x + left * studio.size - 0.01, FLOOR + 0.2],
+    rightLeg: [studio.x + right * studio.size + 0.01, FLOOR + 0.2],
+    leftEnd: [studio.x + (left - frame) * studio.size - 0.01, table - 0.02],
+    rightEnd: [studio.x + (right + frame) * studio.size + 0.01, table - 0.02],
+  };
+  const colors = await page.evaluate((places) => {
+    setSea();
+    sea.lookAt('studio');
+    run(0.96);
+    return colorsAt(...places);
+  }, Object.values(places).map((place) => onPage(PLACES.rooms, place, UPRIGHT)));
+  const seen = Object.fromEntries(Object.keys(places).map((name, i) => [name, colors[i]]));
+  assert.ok(isLilac(seen.water), `${seen.water}`);
+  assert.ok(isCoral(seen.frame), `${seen.frame}`);
+  for (const name of ['leftLeg', 'rightLeg', 'leftEnd', 'rightEnd']) assert.ok(isWood(seen[name]), `${name}: ${seen[name]}`);
+});
+
+test('the view starts at the pipe after the screen turns upright', async () => {
+  const [color] = await page.evaluate(() => (setSea(), colorsAt([112, 250])));
+  assert.ok(!isPurple(color), `${color}`);
+  await page.setViewportSize(UPRIGHT);
+  const [turned] = await page.evaluate(async () => {
+    await new Promise((done) => new ResizeObserver(done).observe(document.querySelector('canvas')));
+    run(0.04);
+    return colorsAt([112, 250]);
+  });
+  assert.ok(isPurple(turned), `${turned}`);
+});
+
+test('on an upright screen, a far fish that loops has its bubbles around it', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const fish = await addFish({ x: 0.6, y: 0, z: 0, yaw: 0, target: { x: -1, y: 0, z: 0 } });
+  const changes = await page.evaluate(({ x, y }) => {
+    const beside = Array.from({ length: 1250 }, (_, i) => [Math.round(x) - 56 + (i % 25), Math.round(y) - 30 + Math.floor(i / 25)]);
+    const before = colorsAt(...beside);
+    sea.touch(x, y);
+    run(0.2);
+    return colorsAt(...beside).filter((color, i) => color.some((value, j) => Math.abs(value - before[i][j]) > 20)).length;
+  }, fish);
+  assert.equal(changes, 0);
 });
 
 test('on an upright screen, food drops where the finger is', async () => {

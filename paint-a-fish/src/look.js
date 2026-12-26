@@ -1,15 +1,17 @@
-const DRIFT = 0.05;
+import { clamp, near } from './view.js';
+
+// The view drifts from end to end in about half a minute, however long the way is.
+const DRIFT = 0.06;
 const EASE = 1.5;
 const FOLLOW_TIME = 8;
 const FOLLOW_SPEED = 1;
-
-const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // Moves the view along a tank that is wider than the screen. The view drifts from end to end, and follows a finger or a
 // fish. Its place, `x`, counts from the middle of the tank, and the pipe is at the right end.
 export function createLook({ reducedMotion = () => false } = {}) {
   let reach = 0;
-  let x = 0;
+  // From -1 at the left end to 1 at the right end.
+  let part = 1;
   let speed = 0;
   let way = -1;
   let held = false;
@@ -18,28 +20,23 @@ export function createLook({ reducedMotion = () => false } = {}) {
   let patience = 0;
 
   function move(distance) {
-    x += distance;
-    if (Math.abs(x) < reach) return;
-    x = Math.sign(x) * reach;
-    way = x > 0 ? -1 : 1;
-    speed = 0;
+    if (!reach) return;
+    const next = part + distance / reach;
+    part = clamp(next, -1, 1);
+    if (next !== part) way = -part;
   }
 
-  return {
+  const look = {
     get x() {
-      return x;
+      return part * reach;
     },
     // Takes how far the view can go to each side of the middle.
     resize(newReach) {
-      const wasAtPipe = x === reach;
       reach = newReach;
-      x = wasAtPipe ? reach : Math.max(-reach, Math.min(reach, x));
     },
     reset() {
-      x = reach;
+      part = 1;
       speed = 0;
-      pulled = 0;
-      way = -1;
     },
     follow(swimmer) {
       followed = swimmer;
@@ -54,11 +51,12 @@ export function createLook({ reducedMotion = () => false } = {}) {
     },
     letGo() {
       held = false;
-      way = Math.sign(speed) || way;
     },
     step(dt) {
-      if (held) {
+      if (!dt) return;
+      if (held || pulled) {
         speed = near(speed, pulled / dt, 15, dt);
+        way = Math.sign(speed) || way;
         move(pulled);
         pulled = 0;
         return;
@@ -66,9 +64,10 @@ export function createLook({ reducedMotion = () => false } = {}) {
       patience -= dt;
       if (patience < 0) followed = null;
       if (reducedMotion()) return;
-      if (followed) speed = Math.max(-FOLLOW_SPEED, Math.min(FOLLOW_SPEED, (followed.x - x) * 2));
-      else speed = near(speed, way * DRIFT, EASE, dt);
+      if (followed) speed = clamp((followed.x - look.x) * 2, -FOLLOW_SPEED, FOLLOW_SPEED);
+      else speed = near(speed, way * DRIFT * reach, EASE, dt);
       move(speed * dt);
     },
   };
+  return look;
 }

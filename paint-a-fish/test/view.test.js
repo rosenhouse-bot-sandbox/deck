@@ -67,8 +67,9 @@ test('halfway, the view shows the studio and the main tank, from floor to ceilin
     expect(x + width * size).toBeGreaterThan(boxOf('studio', width).right);
     expect(y - size).toBeLessThan(FLOOR);
     expect(y + size).toBeGreaterThan(CEILING);
-    const { left, bottom, top } = boxOf('tank', width);
+    const { left, right, bottom, top } = boxOf('tank', width);
     expect(top - bottom).toBeGreaterThan(size);
+    expect(x - width * size).toBeLessThan(right - 0.2);
     if (width > 1) expect(x - width * size).toBeLessThan(left);
   }
 });

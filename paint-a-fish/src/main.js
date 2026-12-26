@@ -23,6 +23,8 @@ const sea = createSea(canvas, { onEat: () => sound.play('eat'), reducedMotion: (
 // Each species keeps its unfinished painting, so that going back loses nothing.
 const paintings = new Map();
 const thumbnails = new Map();
+// The fingers that can drag the tank.
+const fingers = new Map();
 let fishCount = 0;
 let noticeTimer;
 
@@ -52,6 +54,8 @@ function countFish(count) {
 // Hides the buttons until the view has moved to where they belong.
 function goTo(name, place) {
   show('moving');
+  fingers.clear();
+  sea.letGo();
   sea.lookAt(place, () => show(name));
 }
 const openTank = () => goTo('tank', 'tank');
@@ -159,18 +163,17 @@ screens.tank.querySelector('.new').addEventListener('click', () => {
   openPicker();
 });
 // A finger on the tank plays with it. Where the tank is wider than the screen, the finger can also drag it.
-const fingers = new Map();
 const play = (x, y) => sound.play(sea.touch(x, y));
 canvas.addEventListener('pointerdown', ({ pointerId, clientX, clientY }) => {
   if (screens.tank.hidden) return;
   if (!sea.canLookAround()) return play(clientX, clientY);
-  fingers.set(pointerId, { start: clientX, x: clientX, drags: false });
+  fingers.set(pointerId, { start: [clientX, clientY], x: clientX, drags: false });
   sea.grab();
 });
-addEventListener('pointermove', ({ pointerId, clientX }) => {
+addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
   const finger = fingers.get(pointerId);
   if (!finger) return;
-  finger.drags ||= Math.abs(clientX - finger.start) > TAP_SLOP;
+  finger.drags ||= Math.hypot(clientX - finger.start[0], clientY - finger.start[1]) > TAP_SLOP;
   sea.drag((clientX - finger.x) / fingers.size);
   finger.x = clientX;
 });
@@ -179,7 +182,7 @@ for (const type of ['pointerup', 'pointercancel']) {
     const finger = fingers.get(pointerId);
     if (!fingers.delete(pointerId)) return;
     if (!fingers.size) sea.letGo();
-    if (type === 'pointerup' && !finger.drags && !screens.tank.hidden) play(clientX, clientY);
+    if (type === 'pointerup' && !finger.drags) play(clientX, clientY);
   });
 }
 // Browsers make no clicks while another finger or a palm rests on the screen.

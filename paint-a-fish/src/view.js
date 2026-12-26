@@ -11,11 +11,13 @@ const WIDEST_VIEW = 2.1;
 export const FLOOR = -1.09;
 export const CEILING = 1.16;
 
-const clamp01 = (value) => Math.max(0, Math.min(1, value));
+export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 export const smooth = (t) => t * t * (3 - 2 * t);
 export const mix = (a, b, t) => a + (b - a) * t;
+// Moves a value closer to another, by the same part of the way in every second.
+export const near = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 // Returns how far `time` is between two moments, from 0 to 1.
-export const during = (time, [from, to]) => clamp01((time - from) / (to - from));
+export const during = (time, [from, to]) => clamp((time - from) / (to - from), 0, 1);
 
 // The view shows `width` to each side of its middle and 1 up and down, in units of the tank that it is in front of.
 // On an upright screen the tanks are wider than the view. Returns how far it can go to each side along the main tank.

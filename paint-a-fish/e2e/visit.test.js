@@ -207,6 +207,12 @@ test('painting and taps in the tank have sounds', async () => {
   await context.close();
 });
 
+// Where the kelp is on the screen of a phone at first.
+const KELP = 140;
+async function kelpIsAt(page, x) {
+  const deadline = Date.now() + 30000;
+  while ((await greenPart(page, { x: x - 20, y: 250, width: 40, height: 200 })) < 0.15) assert.ok(Date.now() < deadline, `the kelp comes to ${x}`);
+}
 const PHONE = { ...IPAD, viewport: { width: 390, height: 664 }, screen: { width: 390, height: 664 } };
 
 test('on an upright screen, a finger drags the tank, and a tap still plays with it', async () => {
@@ -218,26 +224,60 @@ test('on an upright screen, a finger drags the tank, and a tap still plays with 
   const tones = await page.evaluate(() => window.tones);
   assert.ok(tones > 0, 'a tap has a sound');
 
-  const kelp = { x: 80, y: 250, width: 90, height: 200 };
-  assert.ok((await greenPart(page, kelp)) > 0.1);
+  await kelpIsAt(page, KELP);
   await page.mouse.move(100, 200);
   await page.mouse.down();
   await page.mouse.move(250, 210, { steps: 5 });
-  await page.waitForTimeout(300);
+  await kelpIsAt(page, KELP + 150);
   await page.mouse.up();
-  assert.ok((await greenPart(page, kelp)) < 0.03, 'the kelp has moved away');
+  await page.mouse.down();
+  await page.mouse.move(250, 300);
+  await page.mouse.up();
   assert.equal(await page.evaluate(() => window.tones), tones, 'a drag is not a tap');
   await context.close();
 });
 
-test('on an upright screen, the view drifts on after a touch', async () => {
+// Sends made-up touches to the tank, each `[type, finger, x, y]`. Returns how many tones have played.
+const touchTank = (page, ...touches) =>
+  page.evaluate((touches) => {
+    for (const [type, pointerId, clientX, clientY = 200] of touches) {
+      document.querySelector('#sea').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true }));
+    }
+    return window.tones;
+  }, touches);
+
+test('on an upright screen, fingers share the tank', async () => {
+  const { page, context } = await open(browser, { device: PHONE, init: countTones });
+  await screenIs(page, 'tank');
+  await page.touchscreen.tap(200, 100);
+  const silent = await touchTank(page, ['pointerdown', 5, 100], ['pointerdown', 6, 200], ['pointermove', 5, 250], ['pointermove', 6, 350]);
+  await kelpIsAt(page, KELP + 150);
+  await touchTank(page, ['pointerup', 5, 250], ['pointermove', 6, 200]);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointercancel', 6, 200], ['pointerdown', 7, 100], ['pointercancel', 7, 100]);
+  assert.equal(await touchTank(page, ['pointerdown', 8, 100], ['pointermove', 8, 250]), silent, 'no finger has tapped');
+  await kelpIsAt(page, KELP + 150);
+
+  const tapped = await touchTank(page, ['pointerup', 8, 250], ['pointerdown', 9, 100], ['pointermove', 9, 106, 206], ['pointerup', 9, 106, 206]);
+  assert.ok(tapped > silent, 'a finger that hardly moves taps');
+  await touchTank(page, ['pointerdown', 10, 100]);
+  await tap(page, 'Add a fish');
+  await screenIs(page, 'picker');
+  const picking = await touchTank(page);
+  assert.equal(await touchTank(page, ['pointerup', 10, 100]), picking, 'the tank is out of reach');
+  await context.close();
+});
+
+test('on an upright screen, the view drifts on after the last finger lifts', async () => {
   const { page, context } = await open(browser, { device: { ...PHONE, reducedMotion: 'no-preference' } });
   await screenIs(page, 'tank');
-  const besideKelp = { x: 230, y: 250, width: 40, height: 200 };
-  assert.ok((await greenPart(page, besideKelp)) < 0.1);
-  await page.touchscreen.tap(200, 100);
-  const deadline = Date.now() + 40000;
-  while ((await greenPart(page, besideKelp)) < 0.1) assert.ok(Date.now() < deadline, 'the kelp comes');
+  await touchTank(page, ['pointerdown', 5, 380], ['pointermove', 5, 0], ['pointerdown', 6, 200]);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointerup', 5, 0]);
+  await page.waitForTimeout(4000);
+  await kelpIsAt(page, KELP);
+  await touchTank(page, ['pointerup', 6, 200]);
+  await kelpIsAt(page, KELP + 80);
   await context.close();
 });
 
