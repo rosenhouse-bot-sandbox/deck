@@ -16,6 +16,7 @@ after(async () => {
   stopPreview?.();
 });
 
+const MARGIN = 12;
 const SCREENS = {
   'iPad Pro 13': [1366, 1024],
   'iPad Pro 11': [1194, 834],
@@ -25,8 +26,47 @@ const SCREENS = {
   'iPhone sideways': [750, 342],
   'iPhone upright': [390, 664],
 };
+
+// Returns the contrast between a button and the ring around it, and how much of the picture behind and beside them is green.
+async function looksOf(page, selector) {
+  const button = page.locator(selector);
+  const { background, ring, thickness } = await button.evaluate((node) => {
+    const { backgroundColor, borderColor, borderWidth } = getComputedStyle(node);
+    return { background: backgroundColor, ring: borderColor, thickness: parseFloat(borderWidth) };
+  });
+  const box = await button.boundingBox();
+  const { width, height } = page.viewportSize();
+  const clip = { x: box.x - MARGIN, y: box.y - MARGIN, width: Math.min(box.width + 2 * MARGIN, width - box.x + MARGIN), height: Math.min(box.height + 2 * MARGIN, height - box.y + MARGIN) };
+  await button.evaluate((node) => (node.style.visibility = 'hidden'));
+  const picture = await page.screenshot({ clip });
+  await button.evaluate((node) => (node.style.visibility = ''));
+  const eye = await page.context().newPage();
+  const green = await eye.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] > data[i] + 30 && data[i + 1] > data[i + 2] + 8) count++;
+    return (count * 4) / data.length;
+  }, picture.toString('base64'));
+  await eye.close();
+  const brightness = (color) => {
+    const [red, green, blue] = color.match(/\d+/g).map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [dark, light] = [background, ring].map(brightness).sort((a, b) => a - b);
+  return { contrast: (light + 0.05) / (dark + 0.05), thickness, green };
+}
+
+async function standsOut(page, selector) {
+  const { contrast, thickness, green } = await looksOf(page, selector);
+  assert.ok(thickness >= 4 && contrast >= 3, `${selector} has a ring of ${thickness} pixels, with a contrast of ${contrast}`);
+  assert.ok(green < 0.05, `${green} of what is around ${selector} is green`);
+}
+
 for (const [name, [width, height]] of Object.entries(SCREENS)) {
-  test(`everything fits on ${name}`, async () => {
+  test(`everything fits on ${name}, and the green buttons stand out`, async () => {
     const { page, context } = await open(browser, { device: { ...IPAD, viewport: { width, height }, screen: { width, height } } });
     const boxes = (selector) =>
       page.locator(selector).filter({ visible: true }).evaluateAll((nodes) =>
@@ -46,6 +86,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       }
     };
     check(await boxes('#tank .button'), 40);
+    await standsOut(page, '.new');
     await openPicker(page);
     check(await boxes('#picker .button, #picker h1, #picker li button'), 25);
     for (const fish of ['Tiger Shark', 'Lined Seahorse']) {
@@ -53,6 +94,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       check(await boxes('#easel button, .colors input, .brushes label, .fish'), 34);
       const [{ left, right, top, bottom }] = await boxes('.fish');
       assert.ok(Math.max((right - left) / width, (bottom - top) / height) > 0.4, 'the fish is large');
+      await standsOut(page, '.release');
       await tap(page, 'Pick another fish');
       await screenIs(page, 'picker');
     }

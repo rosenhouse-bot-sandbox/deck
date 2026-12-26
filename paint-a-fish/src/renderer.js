@@ -89,7 +89,7 @@ void main() {
   } else {
     color = vec4(paintRoom(p), 1);
     color.rgb *= 1.0 - 0.2 * smoothstep(0.1, 0.0, outside(p + vec2(0, 0.02), studio, 0.0, 0.03));
-    stand(p, studio, frames.y, vec3(0.10, 0.70, 0.62), pixel);
+    stand(p, studio, frames.y, vec3(0.93, 0.36, 0.45), pixel);
   }
 }`;
 
