@@ -341,6 +341,13 @@ test('on an upright screen, the view follows a painted fish into the tank', asyn
   for (const x of seen) assert.ok(Math.abs(x - UPRIGHT.width / 2) < 30, `${seen}`);
 });
 
+test('on an upright screen, the view finds a fish that swims alone', async () => {
+  await page.setViewportSize(UPRIGHT);
+  const { count } = await addFish({ x: -0.2, y: 0, z: 1, target: { x: -0.3, y: 0, z: 1 } });
+  assert.equal(count, 0);
+  assert.ok((await page.evaluate(() => (run(4), findMagenta().count))) > 100);
+});
+
 test('on an upright screen, a painted fish shows at once for people who prefer less motion', async () => {
   await page.setViewportSize(UPRIGHT);
   const { x } = await page.evaluate(() => {
