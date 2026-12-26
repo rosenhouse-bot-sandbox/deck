@@ -7,8 +7,8 @@
     "build": "vite build",
     "test": "vitest run",
     "pictures": "node tools/pictures.js",
-    "e2e": "node --test --test-concurrency=1 --test-timeout=600000 e2e/*.test.js",
-    "e2e:webkit": "E2E_BROWSER=webkit node --test --test-concurrency=1 --test-timeout=600000 e2e/*.test.js"
+    "e2e": "node --test --test-timeout=600000 e2e/*.test.js",
+    "e2e:webkit": "E2E_BROWSER=webkit node --test --test-timeout=600000 e2e/*.test.js"
   },
   "devDependencies": {
     "playwright": "1.63.0",
