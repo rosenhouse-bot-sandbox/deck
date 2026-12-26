@@ -2,17 +2,20 @@ import { beforeEach, expect, test } from 'vitest';
 import { createLook } from '../src/look.js';
 
 const REACH = 0.8;
+const WIDTH = 0.5;
 const STEP = 1 / 30;
 
 let look;
+let swimmers;
 beforeEach(() => {
   look = createLook();
-  look.resize(REACH);
+  look.resize(REACH, WIDTH);
+  swimmers = [];
 });
 
 const run = (seconds, each = () => {}) => {
   for (let time = 0; time < seconds; time += STEP) {
-    look.step(STEP);
+    look.step(STEP, swimmers);
     each();
   }
 };
@@ -30,7 +33,7 @@ test('the view drifts slowly from end to end, and never past them', () => {
 });
 
 test('the view does not move where the whole tank shows', () => {
-  look.resize(0);
+  look.resize(0, WIDTH);
   look.grab();
   look.drag(-0.5);
   run(1);
@@ -86,8 +89,26 @@ test('the view follows a fish for a while', () => {
 
 test('the view does not rush to a fish that is far away', () => {
   look.follow({ x: -REACH });
-  run(0.5);
-  expect(look.x).toBeCloseTo(REACH - 0.5, 1);
+  let { x } = look;
+  run(4, () => {
+    expect(x - look.x).toBeLessThan(1.01 * STEP);
+    ({ x } = look);
+  });
+  expect(look.x).toBeCloseTo(-REACH, 1);
+});
+
+test('the view goes to the nearest fish when none is on the screen', () => {
+  swimmers = [{ x: -1.2 }, { x: -0.3 }];
+  run(1);
+  expect(look.x).toBeGreaterThan(REACH - 0.1);
+  run(4);
+  expect(look.x).toBeCloseTo(-0.3, 1);
+});
+
+test('the view drifts while a fish is on the screen', () => {
+  swimmers = [{ x: -1.2 }, { x: REACH - WIDTH + 0.1 }];
+  run(4);
+  expect(look.x).toBeGreaterThan(REACH - 0.25);
 });
 
 test('a finger ends following', () => {
@@ -100,7 +121,7 @@ test('a finger ends following', () => {
 
 test('people who prefer less motion move the view themselves', () => {
   look = createLook({ reducedMotion: () => true });
-  look.resize(REACH);
+  look.resize(REACH, WIDTH);
   look.follow({ x: -REACH });
   run(5);
   expect(look.x).toBe(REACH);
@@ -116,15 +137,15 @@ test('people who prefer less motion move the view themselves', () => {
 test('the view comes back to the same place when the screen turns and turns back', () => {
   run(5);
   const { x } = look;
-  look.resize(0);
+  look.resize(0, WIDTH);
   expect(look.x).toBe(0);
   run(5);
-  look.resize(REACH);
+  look.resize(REACH, WIDTH);
   expect(look.x).toBeCloseTo(x);
 });
 
 test('the view does not sway where it can hardly move', () => {
-  look.resize(0.02);
+  look.resize(0.02, WIDTH);
   run(5, () => expect(look.x).toBeGreaterThan(0));
 });
 

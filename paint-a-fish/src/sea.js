@@ -151,7 +151,7 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
     canvas.height = Math.round(canvas.clientHeight * sharpness);
     width = canvas.width / canvas.height;
     school.resize(reachOf(width) + width);
-    look.resize(reachOf(width));
+    look.resize(reachOf(width), width);
   }
   resize();
   // A new size clears the canvas, so it waits for the next frame.
@@ -189,7 +189,7 @@ export function createSea(canvas, { onEat = () => {}, reducedMotion = () => fals
       if (pan.t === 1) pan.onArrive();
     }
     if (journey) stepJourney(dt);
-    if (place() === PLACES.tank) look.step(dt);
+    if (place() === PLACES.tank) look.step(dt, school.swimmers);
     // Out of sight, the view goes back to the end with the pipe.
     if (place() >= PLACES.rooms) look.reset();
     for (const flake of school.step(dt)) {
