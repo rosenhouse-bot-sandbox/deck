@@ -191,6 +191,22 @@ test('saves and returns to the hub when the game quits', async () => {
   assert.deepEqual(await saved(), [32]);
 });
 
+test('runs at full speed on few messages, because Safari does not free the memory of each one', async () => {
+  await start();
+  const { messages, samples } = await page.evaluate(() => new Promise((resolve) => {
+    const sent = window.asked.length;
+    let received = 0;
+    let samples = 0;
+    window.workers[0].addEventListener('message', ({ data }) => {
+      received++;
+      samples += data.props?.samples?.length ?? 0;
+    });
+    setTimeout(() => resolve({ messages: window.asked.length - sent + received, samples }), 1000);
+  }));
+  assert.ok(messages < 500, `${messages} messages in a second`);
+  assert.ok(samples > 30_000, `only ${samples} sound samples in a second`);
+});
+
 test('says what is wrong with a file that is not the game', async () => {
   await choose(zip({ 'NEPTUNE.EXE': 'windows' }));
   await page.getByRole('heading', { name: 'That is not the DOS game' }).waitFor();
