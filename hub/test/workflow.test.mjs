@@ -4,7 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const jobs = [...read('.github/workflows/site.yaml').matchAll(/- \{ game: (\S+), browser: (\w+)(?:, shard: (\S+))? \}/g)].map(
+const workflow = read('.github/workflows/site.yaml');
+const jobs = [...workflow.matchAll(/^ +- \{ game: (\S+), browser: (\w+)(?:, shard: (\S+))? \}$/gm)].map(
   ([, game, browser, shard]) => ({ game, browser, shard }),
 );
 const games = readdirSync(root).filter((name) => name !== 'hub' && existsSync(new URL(`${name}/package.json`, root)));
@@ -19,4 +20,12 @@ test('every browser test of every game has its jobs, with no shard missing', () 
       assert.deepEqual(shards.sort(), whole, `${game} in ${browser}`);
     }
   }
+});
+
+test('each shard job runs its own shard', () => {
+  assert.match(workflow, /^ +NODE_OPTIONS: .*format\('--test-shard=\{0\}', matrix\.shard\)/m);
+});
+
+test('deploy waits for the browser tests', () => {
+  assert.match(workflow, /^ +needs: \[build, e2e\]$/m);
 });
