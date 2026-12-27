@@ -20,29 +20,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: '*/package-lock.json'
-      - name: Install the hub and the browser its tests use
+      - name: Install the hub and the browsers its tests use
         working-directory: hub
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Test and build each game folder into _site
         run: |
           for dir in */; do
             dir=${dir%/}
             [ "$dir" = hub ] && continue
             if [ -f "$dir/package.json" ]; then
-              (cd "$dir" && npm ci && npm test --if-present && npm run build && npm run e2e --if-present)
+              (cd "$dir" && npm ci && npm test --if-present && npm run build)
               mkdir -p _site && cp -r "$dir/dist" "_site/$dir"
             else
               mkdir -p _site && cp -r "$dir" "_site/$dir"
             fi
             [ -f "_site/$dir/game.json" ] || { echo "::error::$dir has no game.json"; exit 1; }
           done
-      - name: Test games in WebKit, as on an iPad
-        run: |
-          (cd zoomies && npx playwright install --with-deps webkit && npm run e2e:webkit)
-          (cd neptune && npx playwright install webkit && npm run e2e:webkit)
-          (cd paint-a-fish && npx playwright install webkit && npm run e2e:webkit)
       - name: Add the hub and its catalog
         run: |
           cp -r hub/site/. _site/
@@ -52,14 +47,46 @@ jobs:
         run: |
           npm test
           npm run e2e
-          npx playwright install webkit
           npm run e2e:webkit
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Shards split a game's test files between machines.
+        include:
+          - { game: zoomies, browser: chromium, shard: 1/3 }
+          - { game: zoomies, browser: chromium, shard: 2/3 }
+          - { game: zoomies, browser: chromium, shard: 3/3 }
+          - { game: zoomies, browser: webkit }
+          - { game: paint-a-fish, browser: chromium }
+          - { game: paint-a-fish, browser: webkit }
+          - { game: neptune, browser: chromium }
+          - { game: neptune, browser: webkit }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ matrix.game }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+          npm run build
+      - run: npm run ${{ matrix.browser == 'webkit' && 'e2e:webkit' || 'e2e' }}
+        env:
+          NODE_OPTIONS: ${{ matrix.shard && format('--test-shard={0}', matrix.shard) || '' }}
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     permissions:
       pages: write
