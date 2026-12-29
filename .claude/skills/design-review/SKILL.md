@@ -19,6 +19,7 @@ Ask of every screen:
 - Does everything here apply to this device and this player?
 - Which taps, choices and words before play could go?
 - Does the next thing to press stand out from what is around and behind it?
+- Is it clear what the player can choose, and what happens by itself?
 - Does each place feel as the user described it?
 - Do small movements of a finger or a stick have small effects?
 
