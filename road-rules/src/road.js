@@ -4,5 +4,5 @@ export const LANE_WIDTH = 62;
 export const [FAR_LANE, NEAR_LANE] = [367, 433];
 export const [LEFT_LANE, MIDDLE, RIGHT_LANE] = [557, 590, 623];
 export const STOP_LINE = 518;
-// Where the middle of a car is when it stops at the line.
+// The middle of a car is here when it stops at the line.
 export const AT_LINE = 588;

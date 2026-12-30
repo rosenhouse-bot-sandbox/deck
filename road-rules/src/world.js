@@ -1,24 +1,24 @@
 import * as THREE from 'three';
 import { CAMERAS, WORLD, project } from './cameras.js';
-import { ROAD_PAINT, flat } from './inks.js';
+import { flat } from './inks.js';
 import { ribbon } from './marks.js';
 import { mix } from './motion.js';
 import { LANE_WIDTH, LEFT_LANE, MIDDLE, RIGHT_LANE, ROAD_EDGES } from './road.js';
+import { CREAM, YELLOW } from './svg.js';
 import { createVehicle } from './vehicles.js';
 
 // Things are drawn from the back to the front, on top of what lies on the road.
 const ORDER = { ground: -9e6, background: -8e6, paint: -7e6, shadows: -6e6 };
 const STRIDE = 0.34;
 const HOP = 0.38;
-// The highway goes from the viewer to the crest of a hill.
+// The highway goes from the viewer to the crest of a hill, and then down.
 const VIEWER = 940;
 const CREST = CAMERAS.highway.crest;
-const DESCENT = 0.24; // How steep the road is beyond the crest.
+const DESCENT = 0.24;
 
 const DEER = { width: 172, height: 140, foot: [60, 136], scale: 0.58 };
 const SIGNAL = { width: 64, height: 184, foot: [32, 184] };
 
-// The pictures that things of all scenes are made of.
 export const THINGS = ['stop', 'deer', 'signal-red', 'signal-green'];
 
 function onGround(outlines, color) {
@@ -76,9 +76,9 @@ const dashes = () => {
   return starts.map((y) => ribbon([[MIDDLE, y], [MIDDLE, y + on]], 7));
 };
 const LINES = {
-  broken: () => onGround(dashes(), ROAD_PAINT.yellow),
-  white: () => onGround(dashes(), ROAD_PAINT.cream),
-  double: () => onGround([-6, 6].map((side) => ribbon([CREST, VIEWER].map((y) => [MIDDLE + side, y]), 5)), ROAD_PAINT.yellow),
+  broken: () => onGround(dashes(), YELLOW),
+  white: () => onGround(dashes(), CREAM),
+  double: () => onGround([-6, 6].map((side) => ribbon([CREST, VIEWER].map((y) => [MIDDLE + side, y]), 5)), YELLOW),
 };
 const wayArrow = (x, y) => [[x - 7, y + 60], [x - 7, y], [x - 20, y], [x, y - 60], [x + 20, y], [x + 7, y], [x + 7, y + 60]];
 
@@ -88,7 +88,7 @@ function createLanes(options) {
   const meshes = Object.fromEntries(
     [...new Set(options.map(({ lane }) => lane).filter(Boolean))].map((lane) => {
       const [far, near] = [lane - LANE_WIDTH / 2, lane + LANE_WIDTH / 2];
-      return [lane, onGround([[[left, far], [right, far], [right, near], [left, near]]], ROAD_PAINT.yellow)];
+      return [lane, onGround([[[left, far], [right, far], [right, near], [left, near]]], YELLOW)];
     }),
   );
   return {
@@ -99,15 +99,14 @@ function createLanes(options) {
   };
 }
 
-// The line in the middle of the highway, or the place where it is missing.
 function createLines(options) {
-  // The line grows from the viewer to the crest while it is painted: the brush clips the rest.
+  // The brush clips the part of a line that is not painted yet.
   const brush = new THREE.Plane(new THREE.Vector3(0, 0, 1));
   const lines = Object.fromEntries(options.map(({ line }) => [line, LINES[line]()]));
   for (const { material } of Object.values(lines)) material.clippingPlanes = [brush];
-  const slot = onGround([ribbon([[MIDDLE, CREST], [MIDDLE, VIEWER]], 26)], ROAD_PAINT.cream);
+  const slot = onGround([ribbon([[MIDDLE, CREST], [MIDDLE, VIEWER]], 26)], CREAM);
   slot.material.opacity = 0.28;
-  const ways = onGround([120, 640].flatMap((y) => [wayArrow(RIGHT_LANE, y), wayArrow(LEFT_LANE, y)]), ROAD_PAINT.cream);
+  const ways = onGround([120, 640].flatMap((y) => [wayArrow(RIGHT_LANE, y), wayArrow(LEFT_LANE, y)]), CREAM);
   return {
     meshes: [...Object.values(lines), slot, ways],
     show({ line, painted, oneWay = false }) {
@@ -134,7 +133,6 @@ function createSignal({ x, y, size }, camera, pictures) {
   };
 }
 
-// Builds everything that is in a scene. `show` moves it to a moment of the scene.
 export function createWorld(scene, pictures, landscape) {
   const root = new THREE.Scene();
   const layer = (order, ...objects) => {
@@ -206,7 +204,6 @@ export function createWorld(scene, pictures, landscape) {
       paint.show(moment);
       signal?.show(moment);
     },
-    // Frees the memory of the graphics card.
     dispose() {
       root.traverse(({ geometry }) => geometry?.dispose());
     },

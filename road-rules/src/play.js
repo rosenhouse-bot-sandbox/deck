@@ -5,7 +5,7 @@ import { marksFor } from './marks.js';
 import { clamp, poseAt, smooth } from './motion.js';
 import { createQuiz } from './quiz.js';
 import { createSign, emptyPost, signAt } from './signpost.js';
-import { CREAM, INK } from './svg.js';
+import { CREAM, INK, RED } from './svg.js';
 
 const OPEN_TIME = 0.45;
 const PAINT_TIME = 0.6;
@@ -18,7 +18,7 @@ function shuffled(list) {
 }
 
 const oopsBadge = ({ at: [x, y] }) =>
-  `<g class="oops" transform="translate(${x} ${y - 36})"><g><circle r="40" fill="${INK}"/><circle r="36" fill="${CREAM}"/><circle r="31" fill="#c12a2a"/><path d="M-5 -21H5L3 5H-3Z" fill="#fff"/><circle cy="14" r="5" fill="#fff"/></g></g>`;
+  `<g class="oops" transform="translate(${x} ${y - 36})"><g><circle r="40" fill="${INK}"/><circle r="36" fill="${CREAM}"/><circle r="31" fill="${RED}"/><path d="M-5 -21H5L3 5H-3Z" fill="#fff"/><circle cy="14" r="5" fill="#fff"/></g></g>`;
 
 const overlay = ({ marks, look, oops }, draw) =>
   `<svg aria-hidden="true"><g class="marks">${marks(draw)}</g>${look ? `<g class="look">${look(draw)}</g>` : ''}${oops ? oopsBadge(oops) : ''}</svg>`;
@@ -36,8 +36,9 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
   let quiz;
   let buttons = [];
   let boxes;
-  let opened = []; // How far each picture has grown to the whole scene, from 0 to 1.
-  let ending = 0; // How far the scene has shrunk to make room for the lesson, from 0 to 1.
+  // These go from 0 to 1 while a picture grows to the whole scene, and while the scene makes room for the lesson.
+  let opened = [];
+  let ending = 0;
   let clock = 0;
 
   const isCards = () => Boolean(scene.options[0].card);

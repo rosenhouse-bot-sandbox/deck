@@ -6,7 +6,7 @@ const SIGN_SIZE = 108;
 const POST_HEIGHT = 78;
 const FLY_TIME = 450; // Milliseconds.
 
-// Returns the middle and the size of the sign, in the picture of the camera.
+// Returns a place in the picture of the camera. (x, y) is the middle of the sign.
 export function signAt(camera, spot) {
   const { x, y, scale } = project(camera, ...spot);
   return { x, y: y - POST_HEIGHT * scale, size: SIGN_SIZE * scale, foot: y, scale };
@@ -19,7 +19,6 @@ export function emptyPost(camera, spot) {
     <g class="slot" transform="translate(${x} ${y})"><path d="M0 -56L56 0L0 56L-56 0Z" fill="${INK}aa" stroke="${CREAM}" stroke-width="5" stroke-dasharray="12 8"/><text y="21" text-anchor="middle">?</text></g>`;
 }
 
-// The sign that the player puts on the post.
 export function createSign(section, { calm }) {
   let sign;
   return {

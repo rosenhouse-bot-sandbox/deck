@@ -5,7 +5,7 @@ import { THINGS, createWorld } from './world.js';
 
 const NEAR = 20;
 const FAR = 9000;
-const SHARPEST = 2; // Pixels of the canvas for each pixel of the page.
+const MOST_PIXELS = 2; // For each pixel of the page.
 
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
@@ -43,7 +43,7 @@ export function createStage(canvas) {
   }
   const placeOf = ({ picture }) => `places/${picture}`;
 
-  // Keeps only the landscape of this scene, because landscapes are large.
+  // Landscapes are large.
   function forgetOthers(scene) {
     for (const [name, texture] of textures) {
       if (!name.startsWith('places/') || name === placeOf(scene)) continue;
@@ -80,7 +80,7 @@ export function createStage(canvas) {
 
     resize() {
       size = { width: canvas.clientWidth, height: canvas.clientHeight };
-      renderer.setPixelRatio(Math.min(SHARPEST, devicePixelRatio));
+      renderer.setPixelRatio(Math.min(MOST_PIXELS, devicePixelRatio));
       renderer.setSize(size.width, size.height, false);
     },
 
@@ -89,7 +89,7 @@ export function createStage(canvas) {
       renderer.clear();
     },
 
-    // Draws a moment of the scene into `box` on the page. `view` is the part of the world to show.
+    // Draws the part `view` of the world into `box` on the page.
     draw(box, view, moment) {
       world.show(view, moment);
       const bottom = size.height - box.y - box.height;

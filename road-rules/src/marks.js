@@ -1,10 +1,8 @@
 import { project } from './cameras.js';
 import { PALM } from './pictograms.js';
-import { INK } from './svg.js';
+import { CREAM, INK, RED } from './svg.js';
 
-// Signs drawn over a picture, so that it can be read before it moves. They lie on the road plan.
-const CREAM = '#fffaec';
-const RED = '#d0342c';
+// Marks explain a picture before it moves. They lie on the road plan.
 const AMBER = '#ffc23a';
 
 const between = ([x0, y0], [x1, y1]) => {
@@ -12,7 +10,7 @@ const between = ([x0, y0], [x1, y1]) => {
   return [(x1 - x0) / length, (y1 - y0) / length];
 };
 
-// The outline of a line of `width` through `points`.
+// Returns the outline of a line through `points`.
 export function ribbon(points, width) {
   const [left, right] = [[], []];
   points.forEach(([x, y], i) => {
@@ -63,10 +61,10 @@ export function marksFor(camera) {
     arrow,
     bend,
     stopBar: (x0, y0, x1, y1) => rectangle(x0, y0, x1, y1, INK, 6) + rectangle(x0, y0, x1, y1, CREAM, 3) + rectangle(x0, y0, x1, y1, RED),
-    // The badges are not on the plan: they stand at a place in the picture.
+    // Badges stand at a place in the picture, not on the plan.
     hand: (x, y, radius) => badge(x, y, radius, RED, `<path transform="translate(-.98 -1) scale(.0495)" d="${PALM}" fill="${CREAM}"/>`),
     first: (x, y, radius = 21) => badge(x, y, radius, INK, `<path d="M-.33 -.29L.1 -.62H.29V.62H-.05V-.19L-.33 -.05Z" fill="${CREAM}"/>`),
-    // An arrow that turns the driver's eyes to a car at (x, y).
+    // An arrow turns the driver's eyes to a car at (x, y).
     look: (points, x, y) => ring(x, y, 62, 17, INK) + ring(x, y, 62, 9, AMBER) + arrow(bend(...points), { width: 11, length: 26, span: 19, color: AMBER, edge: 5 }),
   };
 }

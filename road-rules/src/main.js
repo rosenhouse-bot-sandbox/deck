@@ -32,7 +32,7 @@ const player = createPlayer(sceneScreen, stage, {
   },
 });
 
-// What a controller can choose, with the best choice first.
+// A controller gets the first of these.
 const CHOICES = ['.go', '.choices [aria-disabled=false]', '.again', 'a'];
 const controls = createControls({
   targets() {
@@ -47,8 +47,8 @@ const controls = createControls({
   },
 });
 
-let last; // The scene that was opened last.
-let hasWon = false; // Whether the map has yet to show the finished license.
+let lastScene;
+let hasWon = false; // The map shows the finished license once.
 let visits = 0;
 
 function show(screen) {
@@ -60,8 +60,8 @@ function openMap(isOnTheWay) {
   show(mapScreen);
   // The way back must not lead to the drive.
   if (isOnTheWay) history.replaceState(null, '', '#');
-  const next = progress.next(last);
-  const stop = !isOnTheWay && last && !progress.has(last) ? last : next;
+  const next = progress.next(lastScene);
+  const stop = !isOnTheWay && lastScene && !progress.has(lastScene) ? lastScene : next;
   stage.load(sceneOf(stop)).catch(console.warn);
   if (hasWon) {
     hasWon = false;
@@ -69,7 +69,7 @@ function openMap(isOnTheWay) {
     map.show(stop, { won: true });
   } else if (isOnTheWay) {
     sound.play('drive');
-    map.driveTo(last ?? next, next, () => location.replace(`#${next}`));
+    map.driveTo(lastScene ?? next, next, () => location.replace(`#${next}`));
   } else map.show(stop);
 }
 
@@ -87,7 +87,7 @@ async function openScene(id) {
     if (visit === visits) location.hash = '';
     return;
   }
-  last = id;
+  lastScene = id;
   player.frame(0);
   show(sceneScreen);
 }

@@ -1,7 +1,7 @@
 import { CREAM, INK, ROAD, cloud, createKit, fill, moved, poster } from '../kit.js';
 
 const SHADOW = 'opacity=".26"';
-// Stripes of [height, color], from the top of a hill to its foot.
+// Stripes are [height, color], from the top of a hill to its foot.
 const STRIPES = {
   deep: [[1.2, '#d9a24e'], [0.84, '#b5432e'], [0.7, '#e7b765'], [0.6, '#8e2f33'], [0.48, '#d06a47'], [0.4, '#f1d08a'], [0.3, '#a8402f'], [0.2, '#3e2a3c'], [0.14, '#d9a24e']],
   bright: [[1.2, '#e7b765'], [0.8, '#c1502f'], [0.64, '#f1d08a'], [0.54, '#a8402f'], [0.42, '#4a2e3c'], [0.36, '#d9a24e'], [0.2, '#b5432e']],

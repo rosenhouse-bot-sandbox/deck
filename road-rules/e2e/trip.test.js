@@ -18,6 +18,8 @@ after(async () => {
 });
 
 const heading = (page) => page.locator('#scene h1').textContent();
+const opacityOf = (page, selector) => page.locator(selector).evaluate((element) => getComputedStyle(element).opacity);
+const goTo = (page, id) => page.evaluate((id) => (location.hash = id), id);
 
 test('a player makes the whole trip, tries every wrong choice, and the map remembers it', async () => {
   const { page, errors, context } = await open(browser);
@@ -30,12 +32,17 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
       await pick(page, label);
       await sceneIs(page, scene.id, 'oops');
       assert.equal(await heading(page), why, `${scene.id} ${id}`);
+      if (scene.id === 'corner') assert.equal(await opacityOf(page, '.chosen .look'), '1');
     }
     await sceneIs(page, scene.id, 'choose');
     for (const { label } of wrongs(scene)) assert.equal(await page.getByRole('button', { name: label, exact: true }).isEnabled(), false, `${label} is not to be tried again`);
     await pick(page, rightOf(scene).label);
     await sceneIs(page, scene.id, 'done');
     assert.equal(await page.getByRole('status').textContent(), scene.lesson.text);
+    await page.waitForFunction(() => {
+      const pictures = [...document.querySelectorAll('.pictograms :is(img, svg)')];
+      return pictures.length && pictures.every((each) => each.matches('svg') || each.naturalWidth);
+    });
     await goOn(page);
   }
   await mapIs(page);
@@ -143,7 +150,7 @@ test('the map fetches the landscape of the stop that its button leads to', async
   const { page, context } = await open(browser);
   const fetched = new Set();
   page.on('request', (request) => fetched.add(request.url().match(/places\/(\w+)/)?.[1]));
-  await page.evaluate(() => (location.hash = 'bus'));
+  await goTo(page, 'bus');
   await sceneIs(page, 'bus', 'choose');
   await page.goBack();
   await mapIs(page);
@@ -158,10 +165,9 @@ test('the car still finds its stop when the screen turns while it drives', async
   await page.route('**/places/hood*', () => {}); // Never arrives, so that the map stays.
   const carAt = () => page.locator('.car').evaluate(({ style }) => style.translate);
   const { width, height } = page.viewportSize();
-  await page.evaluate(() => (location.hash = 'bus'));
+  await goTo(page, 'bus');
   await sceneIs(page, 'bus', 'intro');
-  await page.evaluate(() => localStorage.setItem('road-rules', '["light","bus"]'));
-  await page.evaluate(() => (location.hash = 'drive'));
+  await goTo(page, 'drive');
   await mapIs(page);
   await page.setViewportSize({ width: height, height: width });
   await page.waitForTimeout(2500);
@@ -170,6 +176,26 @@ test('the car still finds its stop when the screen turns while it drives', async
   await page.setViewportSize({ width: height, height: width });
   await page.waitForTimeout(300);
   assert.equal(await carAt(), arrived);
+  await context.close();
+});
+
+test('a stop that is picked during the drive is not passed by', async () => {
+  const { page, context } = await open(browser, { calm: false, at: '#drive' });
+  await page.locator('li [data-id=left]').click({ force: true });
+  await sceneIs(page, 'left', 'intro');
+  await sceneIs(page, 'left', 'choose');
+  await context.close();
+});
+
+test('the car faces along the road', async () => {
+  const { page, context } = await open(browser);
+  const direction = () => page.locator('.car').evaluate(({ style }) => style.scale);
+  assert.equal(await direction(), '1');
+  await goTo(page, 'left');
+  await sceneIs(page, 'left', 'choose');
+  await page.goBack();
+  await mapIs(page);
+  assert.equal(await direction(), '-1 1');
   await context.close();
 });
 

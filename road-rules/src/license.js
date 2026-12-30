@@ -5,7 +5,6 @@ export const star = (radius, color) =>
 
 const seal = `<circle r="9.5" fill="${CREAM}"/><circle r="8" fill="${GREEN}"/><path d="M-4 0L-1 3.5L4.5 -3.5" fill="none" stroke="#fff" stroke-width="2.6"/>`;
 
-// A driver's license with a star for every finished stop, and a seal for all of them.
 export function license(stops, finished) {
   const stars = Array.from({ length: stops }, (_, i) => moved(47 + (i % 3) * 16, 31 + Math.floor(i / 3) * 17, 1, star(7.4, i < finished ? YELLOW : '#d9c7a5')));
   return (

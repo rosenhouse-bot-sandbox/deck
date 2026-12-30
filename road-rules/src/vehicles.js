@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAINTS, flat, paint, shadow } from './inks.js';
 
-// Models of the 1940s. They face away from the viewer (-z), and stand on y = 0. One unit is a unit of the road plan.
+// The models face away from the viewer (-z), and stand on y = 0.
 const BALL = new THREE.SphereGeometry(1, 24, 16);
 const CUBE = new THREE.BoxGeometry(1, 1, 1);
 const WHEEL = new THREE.CylinderGeometry(1, 1, 1, 32).rotateZ(Math.PI / 2);
@@ -11,7 +11,7 @@ const AROUND = 48;
 
 const curve = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3);
 
-// A body through rounded cross-sections of [z, half width, bottom, top, squareness], which is 2 for an ellipse.
+// Each section is [z, half width, bottom, top, squareness]. An ellipse has a squareness of 2.
 function hull(sections, { along = 32, x: middle = 0, sharp = false } = {}) {
   const steps = sharp ? sections.length - 1 : along;
   const section = (i) => sections[Math.max(0, Math.min(sections.length - 1, i))];
@@ -78,7 +78,7 @@ function builder() {
   return { model, add, wheel };
 }
 
-const window_ = (where, shines = 'false') => `if (${where}) ink = (${shines}) ? shine : glass;`;
+const pane = (where, shines = 'false') => `if (${where}) ink = (${shines}) ? shine : glass;`;
 const grille = (where, bars) => `if (${where}) ink = abs(fract(vPlace.x * ${bars}) - .5) < .22 ? dark : cream;`;
 // Cuts the wheel out of a fender.
 const arch = (z, radius) => `if (distance(vPlace.yz, vec2(9.5, ${z.toFixed(1)})) < ${radius.toFixed(1)} || vPlace.y < 5.) discard;`;
@@ -89,15 +89,15 @@ function car({ color }) {
   const body = [[-43, 5, 9, 20], [-40, 8.5, 7, 27], [-26, 11.5, 7, 30], [-12, 15.5, 6, 31], [2, 20, 6, 31], [20, 19.5, 6, 30], [35, 14, 7, 23], [43, 7, 8, 13]];
   add(hull(body), paint(inks, { detail: grille('vPlace.z < -41.2 && vPlace.y > 10.', '.55') }));
   const cabin = [[-13, 13, 25, 28], [-7, 16, 25, 38], [2, 17.4, 25, 45.5], [13, 17.2, 25, 45], [25, 15, 24, 37], [36, 9.5, 20, 25]];
-  const windshield = window_(
+  const windshield = pane(
     'vPlace.z < -2.5 && vPlace.y > 30.5 && vPlace.y < 42. && abs(vPlace.x) < 13.4 && abs(vPlace.x) > .9',
     'vPlace.x * .8 + vPlace.y > 38. && vPlace.x * .8 + vPlace.y < 43.',
   );
-  const sideWindows = window_(
+  const sideWindows = pane(
     'vPlace.y > 31. && vPlace.y < 40.6 && ((vPlace.z > 1. && vPlace.z < 8.8) || (vPlace.z > 11. && vPlace.z < 21. - (vPlace.y - 31.) * .55))',
     'vPlace.y + vPlace.z * .9 > 42. && vPlace.y + vPlace.z * .9 < 46.',
   );
-  const rearWindow = window_('vPlace.z > 18. && vPlace.y > 32.5 && vPlace.y < 41. && abs(vPlace.x) < 9. && abs(vPlace.x) > .8');
+  const rearWindow = pane('vPlace.z > 18. && vPlace.y > 32.5 && vPlace.y < 41. && abs(vPlace.x) < 9. && abs(vPlace.x) > .8');
   add(hull(cabin, { along: 48 }), paint(inks, { detail: windshield + sideWindows + rearWindow }));
   const fender = (x, z) => {
     const sections = [[z - 19, 2, 6, 9], [z - 16, 4.6, 5, 17], [z - 7, 6.4, 5, 23.5], [z + 2, 6.6, 5, 24], [z + 11, 5.6, 5, 17], [z + 19, 3, 5, 8]];
@@ -130,8 +130,8 @@ function truck() {
   const nose = [[-60, 5, 10, 24], [-56, 9.5, 8, 32], [-44, 13, 8, 35], [-34, 18, 7, 36], [-22, 21, 7, 36], [-12, 21, 7, 36]];
   add(hull(nose), paint(PAINTS.teal, { detail: grille('vPlace.z < -58. && vPlace.y > 12.', '.55') }));
   const windows =
-    window_('vPlace.z < -26. && vPlace.y > 36. && vPlace.y < 50. && abs(vPlace.x) < 16. && abs(vPlace.x) > 1.', 'vPlace.x * .8 + vPlace.y > 44. && vPlace.x * .8 + vPlace.y < 49.') +
-    window_('vPlace.y > 36.5 && vPlace.y < 48.5 && vPlace.z > -26. && vPlace.z < -15.', 'vPlace.y + vPlace.z * .9 > 26. && vPlace.y + vPlace.z * .9 < 30.');
+    pane('vPlace.z < -26. && vPlace.y > 36. && vPlace.y < 50. && abs(vPlace.x) < 16. && abs(vPlace.x) > 1.', 'vPlace.x * .8 + vPlace.y > 44. && vPlace.x * .8 + vPlace.y < 49.') +
+    pane('vPlace.y > 36.5 && vPlace.y < 48.5 && vPlace.z > -26. && vPlace.z < -15.', 'vPlace.y + vPlace.z * .9 > 26. && vPlace.y + vPlace.z * .9 < 30.');
   add(hull([[-37, 15, 30, 33], [-32, 18, 30, 46], [-25, 19.4, 30, 54], [-17, 19.4, 30, 54], [-12, 19, 30, 53]]), paint(PAINTS.teal, { detail: windows }));
   const box = [[-10, 23, 14, 62, 9], [-9.4, 25, 13, 65, 9], [-7, 26, 12, 66, 9], [57, 26, 12, 66, 9], [59.4, 25, 13, 65, 9], [60, 23, 14, 62, 9]];
   const stripe = `
@@ -155,12 +155,12 @@ function bus() {
   add(hull(nose), paint(PAINTS.bus, { detail: grille('vPlace.z < -84.4 && vPlace.y > 13.', '.45') }));
   const cabin = [[-64, 20, 12, 60, 4], [-61, 24, 11, 68, 4.5], [-54, 26, 11, 71, 4.5], [70, 26, 11, 71, 4.5], [78, 24.5, 11, 68, 4.5], [82, 19, 13, 60, 4]];
   const windows =
-    window_(
+    pane(
       'vPlace.y > 41. && vPlace.y < 56. && vPlace.z > -50. && vPlace.z < 74. && fract((vPlace.z + 50.) / 15.5) > .14',
       'fract((vPlace.y + vPlace.z * .9 + 100.) / 15.5) > .62 && vPlace.y > 44.',
     ) +
-    window_('vPlace.z < -58. && vPlace.y > 42. && vPlace.y < 58. && abs(vPlace.x) < 20. && abs(vPlace.x) > 1.') +
-    window_('vPlace.z > 78. && vPlace.y > 42. && vPlace.y < 56. && abs(vPlace.x) < 16. && abs(vPlace.x) > 1.');
+    pane('vPlace.z < -58. && vPlace.y > 42. && vPlace.y < 58. && abs(vPlace.x) < 20. && abs(vPlace.x) > 1.') +
+    pane('vPlace.z > 78. && vPlace.y > 42. && vPlace.y < 56. && abs(vPlace.x) < 16. && abs(vPlace.x) > 1.');
   const trim = `
     if (vPlace.z > -58. && vPlace.z < 78. && ((vPlace.y > 35.5 && vPlace.y < 38.) || (vPlace.y > 28.5 && vPlace.y < 31.))) ink = dark;
     if (vPlace.y > 66. && light >= .5) ink = vec3(1., .94, .78);`;
@@ -232,7 +232,6 @@ function tractor() {
   add(BALL, plain('skin'), 0, 57, 18, [6.6, 7.6, 7]);
   add(BALL, plain('yellow'), 0, 61, 18, [13, 1.8, 13]);
   add(BALL, plain('yellow'), 0, 63.5, 18, [7, 6, 7]);
-  // The triangle of slow vehicles.
   const triangle = (radius) => new THREE.CylinderGeometry(radius, radius, 0.6, 3).rotateX(Math.PI / 2);
   add(triangle(12.5), flat('#a3201f'), 0, 25, 34);
   add(triangle(8.2), flat('#ff8a2b'), 0, 25, 34.6);
@@ -241,7 +240,7 @@ function tractor() {
 
 const MODELS = { car, truck, bus, kid, tractor };
 
-// One geometry for the whole model, which only has to look right as a shadow.
+// The model becomes one geometry, which only has to look right as a shadow.
 function silhouette(model) {
   model.updateMatrixWorld(true);
   const parts = [];
@@ -268,8 +267,7 @@ function lampOf({ color, at, radius }) {
   return lamp;
 }
 
-// Returns the `body` and the `shadow` of a vehicle or a person, which `place` moves.
-// `lit` tells which groups of lamps are on. `pictures` holds the textures of signs.
+// `place` moves the `body` and the `shadow`. `lit` names the lamps that are on.
 export function createVehicle({ model: kind, ...details }, pictures) {
   const { model, lamps = {}, sign, walk } = MODELS[kind](details);
   const body = new THREE.Group();

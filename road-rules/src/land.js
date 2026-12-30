@@ -10,7 +10,7 @@ const BORDER = [
   [-117.23, 44.45], [-117.05, 44.25], [-116.92, 44.15], [-117.03, 43.85], [-117.03, 42], [-124.21, 42], [-124.38, 42.3], [-124.42, 42.7],
   [-124.56, 42.84], [-124.4, 43.1], [-124.2, 43.6], [-124.1, 44.2], [-124.06, 44.8], [-123.97, 45.3], [-123.93, 45.8],
 ].map(([longitude, latitude]) => [(longitude - LONGITUDE[0]) / LONGITUDE[1], (latitude - LATITUDE[0]) / LATITUDE[1]]);
-const RIVER = 19; // The points of the border along the river in the north.
+const RIVER_POINTS = 19; // They come first in BORDER.
 const STOPS = { light: [0.1, 0.14], bus: [0.51, 0.1], sign: [0.77, 0.3], line: [0.83, 0.54], corner: [0.53, 0.81], left: [0.345, 0.36] };
 const LICENSE = [0.235, 0.57];
 const LICENSE_WIDTH = 100;
@@ -21,7 +21,7 @@ const tree = fill('M0 0L46 -16L36 -20L0 -5Z', INK, 'opacity=".3"') + fill('M0 -4
 const peak = fill('M-30 24L0 -30L30 24Z', '#5c5480') + fill('M-30 24L0 -30L-4 -6L4 6L-4 24Z', '#fdf6e4') + fill('M0 -30L12 -8L5 -10L2 0L-4 -6Z', '#c6cbdd');
 const boat = fill('M-16 4H18L12 14H-11Z', '#a8402f') + fill('M0 2V-26L17 0Z', CREAM) + fill('M-3 2V-20L-14 0Z', YELLOW);
 
-// Where the state is in a frame of this size. The green button has the rest.
+// Leaves room for the green button.
 export function mapLayout({ width, height }) {
   const upright = height > width;
   const [x, y] = upright ? [0.08 * width, 0.115 * height] : [0.08 * width, 0.07 * height];
@@ -40,12 +40,11 @@ export function mapLayout({ width, height }) {
     stop: Math.min(...gaps) * 0.84,
     unit,
     license: { x: licenseX, y: licenseY, width: LICENSE_WIDTH * unit },
-    // The finished license, above or beside the green button.
     prize: upright ? { x: width / 2, y: height * 0.42, width: width * 0.86 } : { x: width * 0.42, y: height / 2, width: Math.min(width * 0.62, height * 1.2) },
   };
 }
 
-// The road to the stop with this index, through all stops before it.
+// Goes through all stops until the one with the index `last`.
 export function road(stops, last = stops.length - 1) {
   const [first, second] = stops;
   const before = [first[0] - (second[0] - first[0]) * 0.3, first[1] + Math.abs(second[0] - first[0]) * 0.25];
@@ -61,7 +60,6 @@ export function road(stops, last = stops.length - 1) {
 export function drawLand({ width, height }, { land, at, stops, unit }) {
   const outline = BORDER.map(at);
   const box = (u0, v0, u1, v1, color) => fill([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(at), color);
-  // A strip of land from the north to the south, with a wavy edge.
   const strip = (from, to, color) => {
     const wave = (u) => Array.from({ length: 13 }, (_, i) => at([u + Math.sin(i * 1.05 + u * 20) * 0.022, i / 12]));
     return fill([...wave(from), ...wave(to).reverse()], color);
@@ -82,7 +80,7 @@ export function drawLand({ width, height }, { land, at, stops, unit }) {
       waves.join('') +
       fill([[coast, -20], [right, -20], [right, at([0, 0.09])[1]], [coast, at([0, 0.09])[1]]], '#8db9a8') +
       fill([[land.x + land.width * 0.9, at([0, 0.08])[1]], [right, at([0, 0.08])[1]], [right, bottom], [coast, bottom], [coast, at([0, 0.99])[1]], [land.x + land.width * 0.9, at([0, 0.99])[1]]], '#c9b18a') +
-      `<polyline points="${outline.slice(0, RIVER).join(' ')}" fill="none" stroke="#1f5b6b" stroke-width="${17 * unit}" stroke-linejoin="round"/>` +
+      `<polyline points="${outline.slice(0, RIVER_POINTS).join(' ')}" fill="none" stroke="#1f5b6b" stroke-width="${17 * unit}" stroke-linejoin="round"/>` +
       fill(outline, INK, `opacity=".4" transform="translate(${7 * unit} ${8 * unit})"`) +
       fill(outline, CREAM, `stroke="${CREAM}" stroke-width="${9 * unit}" stroke-linejoin="round"`) +
       `<clipPath id="state">${fill(outline, CREAM)}</clipPath><g clip-path="url(#state)">` +

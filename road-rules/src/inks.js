@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { CREAM, INK } from './svg.js';
 
-// Flat colors, as on a printed poster: each paint has a shade, a body, a lit and sometimes a glinting ink.
+// Each paint has the colors [shade, body, lit, glint].
 export const PAINTS = {
   red: ['#8e1f22', '#cf3a2b', '#ec6a47', '#fbe0c0'],
   blue: ['#17405e', '#2b7299', '#62a9c0', '#eaf3e6'],
@@ -8,15 +9,14 @@ export const PAINTS = {
   white: ['#a89f92', '#e6dbc4', '#fbf3e0', '#ffffff'],
   dark: ['#141a2b', '#1f2740', '#38435f'],
   chrome: ['#7e7f86', '#c9c3b4', '#f4ebd6'],
-  tire: ['#12172a', '#1b2338', '#2c3650'],
+  tire: ['#12172a', INK, '#2c3650'],
   bus: ['#b66f14', '#efaa22', '#ffcb4f', '#fff1cc'],
-  cream: ['#b79f7c', '#ead8b4', '#fbf0d9'],
+  cream: ['#b79f7c', '#ead8b4', CREAM],
   teal: ['#17454b', '#2c7a78', '#66afa1'],
   brick: ['#6e2a2b', '#a8402f', '#d06a47'],
   jacket: ['#17575b', '#35a093', '#7fcdb4'],
   skin: ['#7a4526', '#b4713f', '#d99a62'],
 };
-export const ROAD_PAINT = { yellow: '#f2b12e', cream: '#fbf0d9', slot: '#fbf0d9' };
 
 THREE.ColorManagement.enabled = false;
 
@@ -24,7 +24,7 @@ THREE.ColorManagement.enabled = false;
 export const SUN = new THREE.Vector3(-0.74, 0.62, 0.3).normalize();
 const color = (hex) => ({ value: new THREE.Color(hex) });
 
-// Everything is in the transparent pass, so that the order of drawing is ours.
+// The transparent pass draws everything in the order of `renderOrder`.
 const base = { transparent: true, side: THREE.DoubleSide };
 
 const vertexShader = `
@@ -51,8 +51,8 @@ export function paint([shade, body, lit, glint = lit], { cut = '', detail = '' }
       glint: color(glint),
       glass: color('#22304a'),
       shine: color('#6fa3ac'),
-      dark: color('#1b2338'),
-      cream: color('#fbf0d9'),
+      dark: color(INK),
+      cream: color(CREAM),
       sun: { value: SUN },
     },
     vertexShader,
@@ -76,7 +76,7 @@ export function paint([shade, body, lit, glint = lit], { cut = '', detail = '' }
 
 export const flat = (hex, options) => new THREE.MeshBasicMaterial({ ...base, color: hex, ...options });
 
-// Throws a shadow of a shape on the road. The stencil keeps shadows that overlap from getting darker.
+// The stencil keeps shadows that overlap from getting darker.
 export function shadow() {
   return new THREE.ShaderMaterial({
     ...base,

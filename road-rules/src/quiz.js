@@ -1,13 +1,13 @@
 import { clamp } from './motion.js';
 
-const LOOK_TIME = 0.9; // From the end of the introduction to the choice.
+const LOOK_TIME = 0.9; // The introduction stands still for this long.
 // The second tap of a double tap must not choose what has just appeared there.
 const SETTLE_TIME = 0.35;
 const FIRST_WAIT = 1.2;
 const NEXT_WAIT = 1.4;
 const HOLD_TIME = 0.5;
 const OOPS_TIME = 2.6;
-// Nobody can skip something before it was seen.
+// Nobody can skip something before they saw it.
 const SEEN_TIME = 0.8;
 const REWIND = 5;
 
@@ -25,7 +25,6 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
     tried: new Set(),
     showing: null,
     rounds: 0,
-    // Whether the player can choose now.
     get open() {
       return quiz.phase === 'choose' && quiz.time >= SETTLE_TIME;
     },
@@ -113,7 +112,6 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       enter('play');
       return true;
     },
-    // Skips what only has to be watched.
     hurry() {
       if (quiz.seen && (quiz.phase === 'intro' || quiz.phase === 'oops')) quiz.time = Infinity;
     },

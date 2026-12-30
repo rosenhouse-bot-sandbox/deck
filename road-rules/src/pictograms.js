@@ -1,7 +1,5 @@
-import { CREAM, GREEN, INK } from './svg.js';
+import { CREAM, GREEN, INK, RED } from './svg.js';
 
-// Small pictures for the card at the end of a scene, as HTML.
-const RED = '#c12a2a';
 const LIGHTS = { red: '#ff4b33', green: '#3fd98a' };
 
 const svg = (size, inner, className = '') => `<svg class="${className}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${inner}</svg>`;

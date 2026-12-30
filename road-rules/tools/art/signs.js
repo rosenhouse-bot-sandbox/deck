@@ -1,4 +1,4 @@
-// Road signs around (0, 0), about 100 units high.
+// The signs are around (0, 0), and about 100 units high.
 import { fill, moved } from './kit.js';
 
 const BLACK = '#1c1a17';

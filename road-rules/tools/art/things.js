@@ -1,4 +1,3 @@
-// Small pictures, each { art, width, height } around a place of its own.
 import { CREAM, INK, ROAD, YELLOW, fill, moved, svg } from './kit.js';
 import * as signs from './signs.js';
 
@@ -36,7 +35,6 @@ const deer =
   '<path d="M104 16C102 4 94 -2 88 -10M100 4C106 0 106 -6 105 -12M110 15C114 4 122 0 126 -8M116 5C112 0 113 -6 114 -12" stroke="#5e2e26" stroke-width="3.6" fill="none" stroke-linecap="round"/>' +
   `<circle cx="112" cy="25" r="2.7" fill="${INK}"/><circle cx="131" cy="37" r="3" fill="${INK}"/>`;
 
-// A piece of road that goes away from the viewer, with one kind of line.
 function road(kind) {
   const strip = (y0, y1, from, to, color) => {
     const x = (y, across) => 52 + across * (18 + (y - 8) * 0.255);
@@ -69,7 +67,7 @@ export const things = {
   'line-white': picture(road('white'), 104, 124, 0, 0),
 };
 
-// The part of each landscape that is on its stop of the map: a circle at x and y.
+// The map shows a circle [x, y, radius] of each landscape.
 const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112] };
 
 export function medal(place, landscape, size) {
@@ -88,7 +86,7 @@ export function medal(place, landscape, size) {
   );
 }
 
-// The game in one picture: a car drives past a sign and a mountain. It shows the part of the landscape from `x` and `y` that is `across` wide.
+// Shows the part of the landscape from (x, y) that is `across` wide.
 export function advert(landscape, car, { width, height, x, y, across, carWidth }) {
   const scale = width / across;
   const sign = fill('M-4 0H4V120H-4Z', '#7a5230') + fill('M-4 0H1V120H-4Z', '#c79a5b') + moved(0, 0, 1.05, signs.deer);

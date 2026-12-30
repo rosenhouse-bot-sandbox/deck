@@ -10,7 +10,6 @@ const PAPERS = [YELLOW, GREEN, CREAM, '#cf3a2b', '#62a9c0'];
 const confetti = () =>
   `<div class="confetti">${Array.from({ length: CONFETTI }, (_, i) => `<i style="left: ${(i * 61.8) % 100}%; background: ${PAPERS[i % PAPERS.length]}; animation-delay: ${(i * 0.37) % 2}s"></i>`).join('')}</div>`;
 
-// The map of the trip, in `section`.
 export function createMap(section, { scenes, progress, calm }) {
   const frame = section.querySelector('.land');
   let layout;
@@ -82,12 +81,11 @@ export function createMap(section, { scenes, progress, calm }) {
   });
 
   return {
-    // Shows the map with the car at a stop. `won` shows the finished license.
+    // `won` shows the finished license.
     show,
     resize: draw,
-    // Shows that the pictures of a stop are on their way.
+    // The pictures of this stop are on their way.
     wait: (id) => frame.querySelector(`[data-id=${id}]`)?.classList.add('loading'),
-    // Drives the car from one stop to another, and then calls `onArrive`.
     driveTo(from, id, onArrive) {
       show(id);
       if (calm()) return onArrive();

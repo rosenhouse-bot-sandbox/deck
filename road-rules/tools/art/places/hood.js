@@ -2,7 +2,6 @@ import { CREAM, ROAD, YELLOW, cloud, createKit, createRandom, fill, grass, poste
 
 const RINGS = [[1200, '#5f9ea0'], [430, '#76aca4'], [330, '#8db9a8'], [262, '#bfd0a8'], [200, '#ebdda6'], [144, '#f3c678'], [96, '#ee9f57'], [54, CREAM]];
 
-// Firs that stand in a row on the ground at `y`.
 function firRow(y, [least, most], count, lit, shade, seed) {
   const random = createRandom(seed);
   return Array.from({ length: count }, (_, i) => {

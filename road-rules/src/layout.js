@@ -4,7 +4,7 @@ import { clamp } from './motion.js';
 // A picture among others shows its landscape only if that leaves the cars at least this large.
 const READABLE = 0.48;
 const CARD_SHAPE = 116 / 134;
-const LOOSE = 8; // The room around the map button.
+const LOOSE = 8; // It is around the map button.
 
 const box = (x, y, width, height) => ({ x, y, width, height });
 const cover = ({ width, height }) => Math.max(width / WORLD.width, height / WORLD.height);
@@ -28,14 +28,13 @@ function grid({ x, y, width, height }, count, gap, scene) {
   );
 }
 
-// Splits `area` in two: a strip of `size` on the right of a wide screen, or at the bottom of an upright one, and the rest.
+// Splits a strip of `size` off the right of a wide screen, or off the bottom of an upright one.
 function split({ x, y, width, height }, upright, size, gap) {
   return upright
     ? [box(x, y, width, height - size - gap), box(x, y + height - size, width, size)]
     : [box(x, y, width - size - gap, height), box(x + width - size, y, size, height)];
 }
 
-// Puts cards in the middle of a strip.
 function cards(strip, upright, count, gap) {
   const height = upright ? strip.height : strip.width / CARD_SHAPE;
   const width = height * CARD_SHAPE;

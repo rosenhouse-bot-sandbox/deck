@@ -24,7 +24,6 @@ export default function city() {
       const w = 30 + random() * 110;
       return fill(`M${x} ${220 + i * 4}h${w}l-10 2.600h${20 - w}Z`, i % 3 ? '#7fb3af' : '#f0a66e');
     }).join('');
-  // A bridge with two pointed towers, long cables and a high deck.
   const [west, east, deck, top] = [462, 730, 184, 44];
   const [green, dark, light] = ['#5fa08a', '#1f4f55', '#a9d0b0'];
   const tower = (x) => {

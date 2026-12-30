@@ -1,4 +1,4 @@
-// Draws landscapes like old travel posters, as SVG: a few flat inks, faceted light and long shadows.
+// The landscapes are SVG posters in a few flat inks, with faceted light and long shadows.
 import { WORLD, project } from '../../src/cameras.js';
 import { SUN } from '../../src/inks.js';
 import { ribbon } from '../../src/marks.js';
@@ -8,7 +8,7 @@ import { CREAM, INK, ROAD, YELLOW, fill, moved, svg } from '../../src/svg.js';
 export { CREAM, INK, ROAD, YELLOW, fill, moved, svg };
 export const GLASS = '#22304a';
 
-// How far the shadow of a point falls for each unit of its height.
+// The shadow of a point falls this far for each unit of its height.
 const SHADOW = { x: -SUN.x / SUN.y, y: -SUN.z / SUN.y };
 const SHADOW_INK = 'opacity=".34"';
 
@@ -19,7 +19,7 @@ export function createRandom(seed) {
   return next;
 }
 
-// Twice the area. It is above zero if the corners go clockwise.
+// Returns twice the area. It is above zero if the corners go clockwise.
 const area = (points) => points.reduce((sum, [x, y], i) => {
   const [nextX, nextY] = points[(i + 1) % points.length];
   return sum + x * nextY - nextX * y;
@@ -39,7 +39,7 @@ function hull(points) {
   return [...half(sorted), ...half(sorted.toReversed())];
 }
 
-// Drawing tools for things that stand on the plan of `camera`. Things are { shadow, art }.
+// Draws things that stand on the plan of `camera`. A thing is { shadow, art }.
 export function createKit(camera) {
   const at = (x, y, z) => {
     const { x: across, y: down } = project(camera, x, y, z);
@@ -61,7 +61,7 @@ export function createKit(camera) {
     return dashes;
   };
 
-  // A solid of flat faces. A face has its corners, its color, and details at [left, top, right, bottom, color] on it.
+  // The details of a face are [left, top, right, bottom, color], from 0 to 1.
   const solid = (faces) => ({
     points: faces.flatMap(({ corners }) => corners),
     shadow: fill(hull(faces.flatMap(({ corners }) => corners.map(drop))), INK, SHADOW_INK),
@@ -104,7 +104,7 @@ export function createKit(camera) {
     return { shadow: fill(hull([...body.points, ...cover.points].map(drop)), INK, SHADOW_INK), art: body.art + cover.art };
   };
 
-  // Flat shapes that stand at (x, y). Their points are [across, up], and the first shape throws the shadow.
+  // The points of the shapes are [across, up] from (x, y). The first shape throws the shadow.
   const stand = (x, y, shapes, colors) => ({
     shadow: cast(shapes[0].map(([across, up]) => [x + across, y, up])),
     art: shapes.map((shape, i) => ground(shape.map(([across, up]) => [x + across, y, up]), colors[i])).join(''),
@@ -151,7 +151,7 @@ export function createKit(camera) {
     };
   };
 
-  // Puts things on the plan, from the back to the front. Shadows are under all of them.
+  // Takes pairs of [y, thing].
   const put = (...things) => {
     const sorted = things.toSorted(([a], [b]) => a - b).map(([, thing]) => thing);
     return sorted.map(({ shadow }) => shadow).join('') + sorted.map(({ art }) => art).join('');
@@ -160,7 +160,7 @@ export function createKit(camera) {
   return { at, ground, rect, line, dash, cast, solid, block, cottage, stand, fir, bush, post, put };
 }
 
-// Two roads that cross. `far` is where the road ends at the back.
+// The road away from the viewer ends at `far`.
 export function crossing({ rect, line }, { edge = CREAM, far }) {
   const [front, side, curb] = [760, 2600, 11];
   const { left, right, near, far: back } = ROAD_EDGES;
@@ -202,7 +202,7 @@ export const gull = (x, y, scale) => moved(x, y, scale, fill('M-14 -4Q-7 -10 0 0
 export const grass = (x, y, scale, color) =>
   moved(x, y, scale, fill('M0 0Q2 -26 -8 -44Q8 -30 8 -8Q12 -40 26 -56Q18 -30 17 -6Q26 -30 44 -38Q30 -20 27 0Z', color));
 
-// Specks and stains, as of ink on paper.
+// Adds the specks and stains of ink on paper.
 function press(width, height, seed) {
   const noise = (id, frequency, octaves, noiseSeed, colors) =>
     `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="${octaves}" seed="${noiseSeed}"/><feColorMatrix values="${colors}"/></filter>`;
