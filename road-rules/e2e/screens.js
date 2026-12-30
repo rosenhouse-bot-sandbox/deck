@@ -7,18 +7,6 @@ import { startPreview } from './preview.js';
 
 const SMALLEST_TARGET = 44;
 
-let stopPreview;
-let browser;
-
-before(async () => {
-  stopPreview = await startPreview();
-  browser = await launch();
-});
-after(async () => {
-  await browser?.close();
-  stopPreview?.();
-});
-
 // Fails if a link or a button is small, or not all on the screen, or if text does not fit.
 async function assertFits(page, where) {
   const problems = await page.evaluate((smallest) => {
@@ -45,24 +33,39 @@ async function assertFits(page, where) {
   assert.deepEqual(problems, [], where);
 }
 
-for (const [name, device] of Object.entries(SCREENS)) {
-  test(`everything fits on the screen: ${name}`, async () => {
-    const { page, errors, context } = await open(browser, { device, init: finishAll(['bus']) });
-    await assertFits(page, 'map');
-    for (const scene of SCENES) {
-      await page.goto(`${page.url().split('#')[0]}#${scene.id}`);
-      await sceneIs(page, scene.id, 'choose');
-      await assertFits(page, `${scene.id} asks`);
-      await pick(page, wrongs(scene)[0].label);
-      await sceneIs(page, scene.id, 'oops');
-      await assertFits(page, `${scene.id} shows a mistake`);
-      await sceneIs(page, scene.id, 'choose');
-      await pick(page, rightOf(scene).label);
-      await sceneIs(page, scene.id, 'done');
-      await page.waitForSelector('.lesson:not([inert])');
-      await assertFits(page, `${scene.id} is done`);
-    }
-    assert.deepEqual(errors, []);
-    await context.close();
+// Two files share these tests, so that two machines can run them.
+export function testScreens(names) {
+  let stopPreview;
+  let browser;
+
+  before(async () => {
+    stopPreview = await startPreview();
+    browser = await launch();
   });
+  after(async () => {
+    await browser?.close();
+    stopPreview?.();
+  });
+
+  for (const name of names) {
+    test(`everything fits on the screen: ${name}`, async () => {
+      const { page, errors, context } = await open(browser, { device: SCREENS[name], init: finishAll(['bus']) });
+      await assertFits(page, 'map');
+      for (const scene of SCENES) {
+        await page.goto(`${page.url().split('#')[0]}#${scene.id}`);
+        await sceneIs(page, scene.id, 'choose');
+        await assertFits(page, `${scene.id} asks`);
+        await pick(page, wrongs(scene)[0].label);
+        await sceneIs(page, scene.id, 'oops');
+        await assertFits(page, `${scene.id} shows a mistake`);
+        await sceneIs(page, scene.id, 'choose');
+        await pick(page, rightOf(scene).label);
+        await sceneIs(page, scene.id, 'done');
+        await page.waitForSelector('.lesson:not([inert])');
+        await assertFits(page, `${scene.id} is done`);
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
 }
