@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { launch } from './browser.js';
-import { IPHONE, mapIs, open, sceneIs } from './player.js';
+import { engine, launch } from './browser.js';
+import { IPHONE, mapIs, open, pick, sceneIs } from './player.js';
 import { HUB, startPreview } from './preview.js';
 
-const [A, B, DOWN, RIGHT] = [0, 1, 13, 15];
+const [A, B, UP, DOWN, RIGHT] = [0, 1, 12, 13, 15];
 
 let stopPreview;
 let browser;
@@ -34,6 +34,7 @@ async function press(page, button) {
   }
 }
 const focused = (page) => page.evaluate(() => document.activeElement.ariaLabel);
+const focusIs = (page, label) => page.waitForFunction((label) => document.activeElement.ariaLabel === label, label);
 const hasRing = (page) => page.evaluate(() => document.activeElement.matches(':focus-visible'));
 
 // Moves the focus to a choice, whose place is not known.
@@ -57,7 +58,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await choose(page, 'Stop at the line', () => {});
   await press(page, A);
   await sceneIs(page, 'light', 'done');
-  assert.equal(await focused(page), 'Next road');
+  await focusIs(page, 'Next road');
   await press(page, A);
   await sceneIs(page, 'bus', 'choose');
   await press(page, B);
@@ -66,6 +67,39 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await press(page, B).catch(() => {}); // The page may be gone before the button is up.
   await page.waitForURL(HUB);
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a controller that keeps pressing A plays on, and never leaves the scene', async () => {
+  const { page, context } = await open(browser, { init: connectPad, at: '#light' });
+  await sceneIs(page, 'light', 'choose');
+  await page.evaluate(() => {
+    window.plugIn();
+    window.places = new Set();
+    let pressed = false;
+    window.mash = setInterval(() => {
+      window.places.add(document.body.dataset.screen);
+      window.hold(0, (pressed = !pressed));
+    }, 60);
+  });
+  await sceneIs(page, 'light', 'done');
+  assert.deepEqual(await page.evaluate(() => [...window.places]), ['scene']);
+  await context.close();
+});
+
+test('a controller skips the introduction, and moves to the map button only when told to', async () => {
+  const { page, context } = await open(browser, { init: connectPad, at: '#light', calm: false });
+  await page.evaluate(() => window.plugIn());
+  await sceneIs(page, 'light', 'intro');
+  assert.equal(await focused(page), null);
+  await page.waitForTimeout(900);
+  await press(page, A);
+  await sceneIs(page, 'light', 'choose');
+  await page.waitForFunction(() => document.activeElement.matches('.choices button'));
+  for (let i = 0; i < 3 && (await focused(page)) !== 'Map'; i++) await press(page, UP);
+  assert.equal(await focused(page), 'Map');
+  await press(page, A);
+  await mapIs(page);
   await context.close();
 });
 
@@ -91,7 +125,58 @@ test('the hand shows a finger what to do, but not a controller', async () => {
   await hand.waitFor({ state: 'detached' });
   await press(page, DOWN);
   assert.equal(await hand.count(), 0);
-  await page.locator('#scene h1').tap();
+  await page.touchscreen.tap(250, 30);
   await hand.waitFor();
+  await context.close();
+});
+
+test('a tap counts while another finger rests on the screen, and when the finger slides', { skip: engine !== 'chromium' && 'only Chromium can press with two fingers here' }, async () => {
+  const { page, context } = await open(browser, { device: IPHONE, at: '#light' });
+  await sceneIs(page, 'light', 'choose');
+  const button = page.getByRole('button', { name: 'Stop at the line' });
+  await page.waitForSelector('.choices:not([inert])', { state: 'attached' });
+  const { x, y, width, height } = await button.boundingBox();
+  const fingers = await context.newCDPSession(page);
+  const touch = (type, ...touchPoints) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const [resting, tapping] = [{ x: 3, y: 300, id: 1 }, { x: x + width / 2, y: y + height / 2, id: 2 }];
+  await touch('touchStart', resting);
+  await touch('touchStart', resting, tapping);
+  const slid = { ...tapping, x: tapping.x + 24 };
+  await touch('touchMove', resting, slid);
+  await touch('touchEnd', slid);
+  await sceneIs(page, 'light', 'done');
+  await context.close();
+});
+
+test('a tap turns on the sound', async () => {
+  const countTones = () => {
+    window.tones = 0;
+    window.OscillatorNode = class extends OscillatorNode {
+      constructor(...details) {
+        super(...details);
+        window.tones++;
+      }
+    };
+  };
+  const { page, context } = await open(browser, { init: countTones, at: '#light' });
+  await sceneIs(page, 'light', 'choose');
+  await pick(page, 'Stop at the line');
+  await sceneIs(page, 'light', 'done');
+  assert.ok((await page.evaluate(() => window.tones)) > 0);
+  await context.close();
+});
+
+test('an installed game has no way back to the hub, which is outside of it', async () => {
+  const install = () => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query) => (query.includes('display-mode') ? { matches: true } : real(query));
+  };
+  const { page, context } = await open(browser, { init: install });
+  await mapIs(page);
+  assert.equal(await page.getByRole('link', { name: '‹ Games' }).count(), 0);
+  const before = page.url();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), before);
   await context.close();
 });

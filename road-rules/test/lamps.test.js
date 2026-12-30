@@ -1,0 +1,18 @@
+import { expect, test } from 'vitest';
+import { lamps } from '../src/lamps.js';
+
+test('lamps are lit only between their times', () => {
+  const at = (time) => lamps({ brake: [1, 2] }, time, 0);
+  expect([0.9, 1, 1.9, 2].map(at)).toEqual([[], ['brake'], ['brake'], []]);
+  expect(lamps(undefined, 1, 0)).toEqual([]);
+});
+
+test('a blinker goes on and off', () => {
+  const at = (clock) => lamps({ blink: [0, 9] }, 1, clock);
+  expect([0, 0.5, 0.8].map(at)).toEqual([['blink'], [], ['blink']]);
+});
+
+test('the lights of a school bus take turns, and its sign stays out', () => {
+  const at = (clock) => lamps({ flash: [0, 9] }, 1, clock);
+  expect([0, 0.6].map(at)).toEqual([['sign', 'flash'], ['sign', 'flop']]);
+});

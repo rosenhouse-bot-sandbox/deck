@@ -6,6 +6,7 @@ import { createProgress } from './progress.js';
 import { SCENES, sceneOf } from './scenes/index.js';
 import { createSound } from './sound.js';
 import { createStage } from './stage.js';
+import { clickOnTouch } from './touch.js';
 
 const HUB = new URL('../', location.href).href;
 const LONGEST_STEP = 0.1; // Seconds.
@@ -23,48 +24,69 @@ const sound = createSound();
 const progress = createProgress(SCENES.map(({ id }) => id));
 const stage = createStage(document.querySelector('#stage'));
 const map = createMap(mapScreen, { scenes: SCENES, progress, calm });
-const player = createPlayer(sceneScreen, stage, { sound, calm, onDone: progress.finish });
+const player = createPlayer(sceneScreen, stage, {
+  sound,
+  calm,
+  onDone(id) {
+    if (progress.finish(id)) hasWon = true;
+  },
+});
 
 // What a controller can choose, with the best choice first.
-const CHOICES = ['.go', '.next', '.choices [aria-disabled=false]', '.again', 'a'];
+const CHOICES = ['.go', '.choices [aria-disabled=false]', '.again', 'a'];
 const controls = createControls({
   targets() {
     const screen = document.querySelector('section:not([hidden])');
-    return [...new Set(CHOICES.flatMap((selector) => [...(screen?.querySelectorAll(selector) ?? [])]))].filter((each) => each.checkVisibility());
+    const found = CHOICES.flatMap((selector) => [...(screen?.querySelectorAll(selector) ?? [])]);
+    return [...new Set(found)].filter((each) => each.checkVisibility() && !each.closest('[inert]'));
   },
+  onSkip: player.skip,
   onBack() {
     if (!sceneScreen.hidden) location.hash = '';
     else if (hasHub) location.href = HUB;
   },
 });
 
-// The scene that was opened last.
-let last;
+let last; // The scene that was opened last.
+let hasWon = false; // Whether the map has yet to show the finished license.
+let visits = 0;
 
 function show(screen) {
   for (const each of [mapScreen, sceneScreen]) each.hidden = each !== screen;
   document.body.dataset.screen = screen.id;
 }
 
-function openMap(drives) {
+function openMap(isOnTheWay) {
   show(mapScreen);
+  // The way back must not lead to the drive.
+  if (isOnTheWay) history.replaceState(null, '', '#');
   const next = progress.next(last);
-  stage.preload(sceneOf(next));
-  if (!drives) return map.show(last && !progress.has(last) ? last : next);
-  sound.play('drive');
-  map.show(last ?? next);
-  map.driveTo(next, () => location.replace(`#${next}`));
+  const stop = !isOnTheWay && last && !progress.has(last) ? last : next;
+  stage.load(sceneOf(stop)).catch(console.warn);
+  if (hasWon) {
+    hasWon = false;
+    sound.play('win');
+    map.show(stop, { won: true });
+  } else if (isOnTheWay) {
+    sound.play('drive');
+    map.driveTo(last ?? next, next, () => location.replace(`#${next}`));
+  } else map.show(stop);
 }
 
 async function openScene(id) {
+  const visit = visits;
+  const scene = sceneOf(id);
+  if (!mapScreen.hidden) map.wait(id);
   try {
-    await player.open(sceneOf(id));
+    const textures = await player.load(scene);
+    // The player may have gone elsewhere while the pictures loaded.
+    if (visit !== visits) return;
+    player.open(scene, textures);
   } catch (error) {
     console.warn(error);
-    location.hash = '';
+    if (visit === visits) location.hash = '';
+    return;
   }
-  // The player may have gone elsewhere while the pictures loaded.
-  if (location.hash !== `#${id}`) return;
   last = id;
   player.frame(0);
   show(sceneScreen);
@@ -72,6 +94,7 @@ async function openScene(id) {
 
 function route() {
   const id = location.hash.slice(1);
+  visits++;
   map.stop();
   if (sceneOf(id)) openScene(id);
   else openMap(id === 'drive');
@@ -93,6 +116,7 @@ function loop(now) {
 }
 
 addEventListener('hashchange', route);
+clickOnTouch(document.body);
 addEventListener('resize', resize);
 for (const type of ['touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), { capture: true });
 resize();

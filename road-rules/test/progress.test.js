@@ -2,14 +2,18 @@ import { expect, test } from 'vitest';
 import { createProgress } from '../src/progress.js';
 
 const IDS = ['a', 'b', 'c'];
-const storage = (value = null) => ({ value, getItem: () => storage.value ?? value, setItem(_, next) { this.value = value = next; } });
+const storage = (value = null) => ({
+  getItem: () => value,
+  setItem(_, next) {
+    value = next;
+  },
+});
 
 test('finished scenes are remembered', () => {
   const memory = storage();
   createProgress(IDS, () => memory).finish('b');
   const progress = createProgress(IDS, () => memory);
   expect(IDS.map(progress.has)).toEqual([false, true, false]);
-  expect(progress.complete).toBe(false);
 });
 
 test('the next scene is the next one that is not finished', () => {
@@ -20,9 +24,13 @@ test('the next scene is the next one that is not finished', () => {
   expect(progress.next()).toBe('c');
   expect(progress.next('a')).toBe('c');
   progress.finish('c');
-  expect(progress.complete).toBe(true);
   expect(progress.next('c')).toBe('a');
   expect(progress.next('a')).toBe('b');
+});
+
+test('only the last scene that was missing completes the trip', () => {
+  const progress = createProgress(IDS, () => storage());
+  expect(['b', 'a', 'a', 'c', 'c', 'b'].map(progress.finish)).toEqual([false, false, false, true, false, false]);
 });
 
 test.each([

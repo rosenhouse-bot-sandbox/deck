@@ -3,11 +3,12 @@ const note = (name, at, length = 0.3, level = 0.22) => ({ from: NOTES[name], to:
 const honk = (at, length) => [349.23, 440].map((from) => ({ type: 'sawtooth', from, to: from * 0.97, at, length, level: 0.13 }));
 
 // Each tone glides `from` one frequency `to` another.
-const SOUNDS = {
+export const SOUNDS = {
   ask: [note('e', 0, 0.16), note('g', 0.12, 0.3)],
   pick: [{ from: 440, to: 660, length: 0.1, level: 0.22 }],
   oops: [...honk(0, 0.16), ...honk(0.22, 0.34)],
   done: ['c', 'e', 'g', 'c2'].map((name, i) => note(name, i * 0.1, i === 3 ? 0.6 : 0.3)),
+  win: ['c', 'e', 'g', 'e', 'g', 'c2'].map((name, i) => note(name, i * 0.14, i === 5 ? 0.9 : 0.3)),
   drive: [{ type: 'triangle', from: 90, to: 190, length: 0.7, level: 0.25 }, { type: 'triangle', from: 190, to: 110, at: 0.7, length: 0.7, level: 0.22 }],
 };
 

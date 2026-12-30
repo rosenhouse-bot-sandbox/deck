@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { CAMERAS, project } from '../src/cameras.js';
+import { poseAt } from '../src/motion.js';
+import { FAR_LANE, MIDDLE, NEAR_LANE, RIGHT_LANE } from '../src/road.js';
+import { SCENES, sceneOf } from '../src/scenes/index.js';
+import { launch } from './browser.js';
+import { open, pick, rightOf, sceneIs, wrongs } from './player.js';
+import { startPreview } from './preview.js';
+
+const YELLOW = '#f2b12e';
+const CREAM = '#fbf0d9';
+// The main color of everything that can be on the road.
+const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', tractor: '#1b2338', deer: '#c26a3a' };
+
+let stopPreview;
+let browser;
+
+before(async () => {
+  stopPreview = await startPreview();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  stopPreview?.();
+});
+
+// Returns the part of each circle on the page that has its color.
+async function countColors(page, circles) {
+  const picture = await page.screenshot();
+  const eye = await page.context().newPage();
+  const parts = await eye.evaluate(
+    async ([base64, circles, width]) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      const density = bitmap.width / width;
+      return circles.map(({ x, y, radius, color }) => {
+        const size = Math.ceil(2 * radius * density);
+        const { data } = ctx.getImageData((x - radius) * density, (y - radius) * density, size, size);
+        const wanted = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) if (wanted.every((value, j) => Math.abs(data[i + j] - value) < 24)) count++;
+        return count / size ** 2;
+      });
+    },
+    [picture.toString('base64'), circles, page.viewportSize().width],
+  );
+  await eye.close();
+  return parts;
+}
+
+// The pictures on the page, with the part of the world that each one shows.
+const picturesOn = (page) =>
+  page.locator('.frame:has(> svg)').evaluateAll((frames) =>
+    frames.map((frame) => ({ label: frame.ariaLabel, box: frame.getBoundingClientRect().toJSON(), view: frame.querySelector('svg').getAttribute('viewBox').split(' ').map(Number) })),
+  );
+
+// A circle on the page around a place on the plan. `radius` is in units of the plan.
+function circleAt(scene, { box, view }, [x, y, z = 0], radius, color) {
+  const place = project(scene.camera, x, y, z);
+  const scale = box.width / view[2];
+  return { x: box.x + (place.x - view[0]) * scale, y: box.y + (place.y - view[1]) * scale, radius: radius * place.scale * scale, color };
+}
+
+// Without an option, the introduction is over.
+function circleOf(scene, name, picture, option = scene.intro) {
+  const { model, color, at } = scene.actors[name];
+  const { x, y } = poseAt(at, option.moves?.[name], option.rest ?? Infinity);
+  const { box } = picture;
+  const circle = circleAt(scene, picture, [x, y, 25], 34, COLORS[color ?? model]);
+  const isInside = (middle, start, size) => middle > start + circle.radius && middle < start + size - circle.radius;
+  const isShown = y > (CAMERAS[scene.camera].crest ?? -Infinity) && isInside(circle.x, box.x, box.width) && isInside(circle.y, box.y, box.height);
+  return isShown && { ...circle, name };
+}
+
+for (const scene of SCENES) {
+  test(`every car is where its picture needs it: ${scene.id}`, async () => {
+    const { page, context } = await open(browser, { at: `#${scene.id}` });
+    await sceneIs(page, scene.id, 'choose');
+    const pictures = await picturesOn(page);
+    const circles = pictures.flatMap((picture) => {
+      const option = scene.options.find(({ label }) => label === picture.label);
+      return Object.keys(scene.actors).map((name) => circleOf(scene, name, picture, option)).filter(Boolean);
+    });
+    assert.ok(circles.length >= pictures.length, 'every picture shows something');
+    const parts = await countColors(page, circles);
+    circles.forEach(({ name, x, y }, i) => assert.ok(parts[i] > 0.05, `${name} fills ${parts[i]} of its place at ${x}, ${y}`));
+    await context.close();
+  });
+}
+
+test('the light turns green when the red car may go', async () => {
+  const { page, context } = await open(browser, { at: '#light' });
+  const scene = sceneOf('light');
+  const { x, y, size } = scene.signal;
+  const lamps = async () => {
+    const picture = (await picturesOn(page)).find(({ label }) => label === rightOf(scene).label);
+    const { scale } = project(scene.camera, x, y);
+    const lamp = (up, color) => circleAt(scene, picture, [x, y, (up * size) / scale], (12 * size) / scale, color);
+    return (await countColors(page, [lamp(155, '#ff4b33'), lamp(81, '#3fd98a')])).map((part) => part > 0.3);
+  };
+  await sceneIs(page, 'light', 'choose');
+  assert.deepEqual(await lamps(), [true, false]);
+  await pick(page, rightOf(scene).label);
+  await sceneIs(page, 'light', 'done');
+  assert.deepEqual(await lamps(), [false, true]);
+  await context.close();
+});
+
+test('the school bus flashes, and the car that stops for it lights its brakes', async () => {
+  const { page, context } = await open(browser, { at: '#bus' });
+  const scene = sceneOf('bus');
+  await sceneIs(page, 'bus', 'choose');
+  const [past, before] = scene.options.map(({ label }) => label);
+  const pictures = await picturesOn(page);
+  const see = (name, [dx, dy, z], radius, color) => (label) => {
+    const option = scene.options.find((each) => each.label === label);
+    const { x, y } = poseAt(scene.actors[name].at, option.moves[name], option.rest);
+    return circleAt(scene, pictures.find((picture) => picture.label === label), [x + dx, y + dy, z], radius, color);
+  };
+  const sign = see('bus', [-44, 33, 34], 20, '#b3202c');
+  const flash = see('bus', [-60, 20, 64], 14, '#ff4b33');
+  const brakes = see('red', [-41, 21, 17], 5, '#ff5b3a');
+  const parts = await countColors(page, [sign(past), sign(before), flash(past), flash(before), brakes(before), brakes(past)]);
+  const least = [0.3, 0.3, 0.05, 0.05, 0.25, 0.25];
+  assert.deepEqual(parts.map((part, i) => part > least[i]), [true, true, true, true, true, false], parts.join(' '));
+  await context.close();
+});
+
+test('the lane that a picture turns into is lit up', async () => {
+  const { page, context } = await open(browser, { at: '#left' });
+  const scene = sceneOf('left');
+  await sceneIs(page, 'left', 'choose');
+  const pictures = await picturesOn(page);
+  const parts = await countColors(
+    page,
+    pictures.flatMap((picture) => [FAR_LANE, NEAR_LANE].map((lane) => circleAt(scene, picture, [440, lane + 24], 4, YELLOW))),
+  );
+  const lit = pictures.map((_, i) => [FAR_LANE, NEAR_LANE].filter((_, j) => parts[2 * i + j] > 0.8));
+  assert.deepEqual(lit, pictures.map(({ label }) => [scene.options.find((option) => option.label === label).lane]));
+  await context.close();
+});
+
+test('the line that the player picks is painted on the road, as far as the hill', async () => {
+  const { page, context } = await open(browser, { at: '#line' });
+  const scene = sceneOf('line');
+  const ends = [-700, 680];
+  // Whether the middle of the road is yellow or cream at both ends, and whether the right lane has an arrow.
+  const look = async () => {
+    const [picture] = await picturesOn(page);
+    const parts = await countColors(page, [
+      ...[YELLOW, CREAM].flatMap((color) => ends.map((y) => circleAt(scene, picture, [MIDDLE, y], 14, color))),
+      circleAt(scene, picture, [RIGHT_LANE, 660], 22, CREAM),
+    ]);
+    return parts.map((part, i) => part > (i < 4 ? 0.01 : 0.04));
+  };
+  const [none, both] = [[false, false], [true, true]];
+  await sceneIs(page, 'line', 'choose');
+  assert.deepEqual(await look(), [...none, ...none, false]);
+  await pick(page, 'Broken yellow line');
+  await sceneIs(page, 'line', 'oops');
+  assert.deepEqual(await look(), [...both, ...none, false]);
+  await sceneIs(page, 'line', 'choose');
+  await pick(page, 'Broken white line');
+  await sceneIs(page, 'line', 'oops');
+  assert.deepEqual(await look(), [...none, ...both, true]);
+  await sceneIs(page, 'line', 'choose');
+  await pick(page, 'Two solid yellow lines');
+  await sceneIs(page, 'line', 'done');
+  assert.deepEqual(await look(), [...both, ...none, false]);
+  await context.close();
+});
+
+test('the player puts the picked sign on the post', async () => {
+  const { page, context } = await open(browser, { at: '#sign' });
+  const scene = sceneOf('sign');
+  const sign = page.locator('.sign');
+  await sceneIs(page, 'sign', 'choose');
+  assert.equal(await sign.count(), 0);
+  await pick(page, wrongs(scene)[0].label);
+  await sceneIs(page, 'sign', 'oops');
+  const [box, [picture]] = [await sign.boundingBox(), await picturesOn(page)];
+  const foot = circleAt(scene, picture, [...scene.signSpot], 1);
+  assert.ok(Math.abs(box.x + box.width / 2 - foot.x) < 3, 'the sign is above the foot of the post');
+  assert.ok(box.y + box.height < foot.y && box.y + box.height > foot.y - box.height, 'the sign is on the post');
+  await sceneIs(page, 'sign', 'choose');
+  await sign.waitFor({ state: 'detached' });
+  await context.close();
+});
+
+test('the pictures come back when the graphics card does', async () => {
+  const { page, context } = await open(browser, { at: '#light' });
+  const scene = sceneOf('light');
+  await sceneIs(page, 'light', 'choose');
+  const carsAreDrawn = async () => {
+    const circles = (await picturesOn(page)).map((picture) => circleOf(scene, 'red', picture, scene.options.find(({ label }) => label === picture.label)));
+    const paper = { x: page.viewportSize().width / 2, y: 4, radius: 3, color: CREAM };
+    return (await countColors(page, [...circles.filter(Boolean), paper])).map((part) => part > 0.05);
+  };
+  const drawn = await carsAreDrawn();
+  assert.ok(drawn.length > 1 && drawn.every(Boolean));
+  await page.evaluate(async () => {
+    const canvas = document.querySelector('#stage');
+    const card = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    const next = (type) => new Promise((resolve) => canvas.addEventListener(type, resolve, { once: true }));
+    const lost = next('webglcontextlost');
+    card.loseContext();
+    await lost;
+    await new Promise((resolve) => setTimeout(resolve));
+    const back = next('webglcontextrestored');
+    card.restoreContext();
+    await back;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.deepEqual(await carsAreDrawn(), drawn);
+  await context.close();
+});
+
+test('the memory of old scenes is freed', async () => {
+  const countGraphics = () => {
+    window.graphics = 0;
+    const { prototype } = WebGL2RenderingContext;
+    for (const kind of ['Buffer', 'Texture', 'VertexArray']) {
+      for (const [verb, change] of [['create', 1], ['delete', -1]]) {
+        const real = prototype[verb + kind];
+        prototype[verb + kind] = function (...args) {
+          window.graphics += change;
+          return real.apply(this, args);
+        };
+      }
+    }
+  };
+  const { page, context } = await open(browser, { init: countGraphics });
+  const ids = ['light', 'bus', 'sign', 'line'];
+  const visitAll = async () => {
+    for (const id of ids) {
+      await page.evaluate((id) => (location.hash = id), id);
+      await sceneIs(page, id, 'choose');
+    }
+    return page.evaluate(() => window.graphics);
+  };
+  const first = await visitAll();
+  assert.ok(first > 0);
+  assert.equal(await visitAll(), first);
+  await context.close();
+});

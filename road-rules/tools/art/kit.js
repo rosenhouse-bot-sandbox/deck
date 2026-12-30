@@ -1,15 +1,16 @@
 // Draws landscapes like old travel posters, as SVG: a few flat inks, faceted light and long shadows.
 import { WORLD, project } from '../../src/cameras.js';
+import { SUN } from '../../src/inks.js';
 import { ribbon } from '../../src/marks.js';
+import { ROAD_EDGES } from '../../src/road.js';
 import { CREAM, INK, ROAD, YELLOW, fill, moved, svg } from '../../src/svg.js';
 
 export { CREAM, INK, ROAD, YELLOW, fill, moved, svg };
 export const GLASS = '#22304a';
 
 // How far the shadow of a point falls for each unit of its height.
-const SHADOW = { x: 0.74 / 0.62, y: -0.3 / 0.62 };
+const SHADOW = { x: -SUN.x / SUN.y, y: -SUN.z / SUN.y };
 const SHADOW_INK = 'opacity=".34"';
-
 
 export function createRandom(seed) {
   let state = seed;
@@ -146,7 +147,7 @@ export function createKit(camera) {
     const { x: across, y: down, scale } = project(camera, x, y);
     return {
       shadow: cast([[x - 2, y, 0], [x + 2, y, 0], [x + 2, y, height], [x - 2, y, height]]),
-      art: `<g transform="translate(${across} ${down}) scale(${scale})"><rect x="-2.500" y="${-height}" width="5" height="${height}" fill="#5b4a4a"/><g transform="translate(0 ${-height})">${sign}</g></g>`,
+      art: `<g transform="translate(${across} ${down}) scale(${scale})"><rect x="-2.5" y="${-height}" width="5" height="${height}" fill="#5b4a4a"/><g transform="translate(0 ${-height})">${sign}</g></g>`,
     };
   };
 
@@ -161,19 +162,20 @@ export function createKit(camera) {
 
 // Two roads that cross. `far` is where the road ends at the back.
 export function crossing({ rect, line }, { edge = CREAM, far }) {
-  const [near, side, curb] = [760, 2600, 11];
+  const [front, side, curb] = [760, 2600, 11];
+  const { left, right, near, far: back } = ROAD_EDGES;
   const pair = (a, b, x0, y0, x1, y1) => line(x0 - a, y0 - b, x1 - a, y1 - b, 3.4, YELLOW) + line(x0 + a, y0 + b, x1 + a, y1 + b, 3.4, YELLOW);
   const bars = (bar) => Array.from({ length: 7 }, (_, i) => bar(i * 18)).join('');
   return {
     roads:
-      rect(522 - curb, far, 658 + curb, near, edge) +
-      rect(-side, 332 - curb, side, 468 + curb, edge) +
-      rect(522, far, 658, near, ROAD) +
-      rect(-side, 332, side, 468, ROAD),
+      rect(left - curb, far, right + curb, front, edge) +
+      rect(-side, back - curb, side, near + curb, edge) +
+      rect(left, far, right, front, ROAD) +
+      rect(-side, back, side, near, ROAD),
     double: (...ends) => (ends[0] === ends[2] ? pair(4, 0, ...ends) : pair(0, 4, ...ends)),
     crosswalks:
-      [300, 474].map((y) => bars((d) => rect(531 + d, y, 541 + d, y + 26, CREAM))).join('') +
-      [490, 664].map((x) => bars((d) => rect(x, 341 + d, x + 26, 351 + d, CREAM))).join(''),
+      [300, 474].map((y) => bars((d) => rect(left + 9 + d, y, left + 19 + d, y + 26, CREAM))).join('') +
+      [490, 664].map((x) => bars((d) => rect(x, back + 9 + d, x + 26, back + 19 + d, CREAM))).join(''),
   };
 }
 
@@ -205,8 +207,8 @@ function press(width, height, seed) {
   const noise = (id, frequency, octaves, noiseSeed, colors) =>
     `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="${octaves}" seed="${noiseSeed}"/><feColorMatrix values="${colors}"/></filter>`;
   return (
-    noise('specks', '.9', 2, seed, '0 0 0 0 .98 0 0 0 0 .94 0 0 0 0 .85 0 0 0 -7 3.050') +
-    noise('stains', '.012 .02', 3, seed + 3, '0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .2 0 0 0 1.500 -.62') +
+    noise('specks', '.9', 2, seed, '0 0 0 0 .98 0 0 0 0 .94 0 0 0 0 .85 0 0 0 -7 3.05') +
+    noise('stains', '.012 .02', 3, seed + 3, '0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .2 0 0 0 1.5 -.62') +
     `<rect width="${width}" height="${height}" filter="url(#stains)" opacity=".07"/><rect width="${width}" height="${height}" filter="url(#specks)" opacity=".1"/>`
   );
 }

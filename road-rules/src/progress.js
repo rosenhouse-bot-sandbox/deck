@@ -9,20 +9,20 @@ export function createProgress(ids, getStorage = () => localStorage) {
   } catch {}
   return {
     has: (id) => done.has(id),
-    get complete() {
-      return done.size === ids.length;
-    },
     // The first scene after `id` that is not finished, or else the one after it.
     next(id) {
       const from = ids.indexOf(id) + 1;
       const order = [...ids.slice(from), ...ids.slice(0, from)];
       return order.find((each) => !done.has(each)) ?? order[0];
     },
+    // Returns whether this was the last one that was missing.
     finish(id) {
+      const isLast = !done.has(id) && done.size === ids.length - 1;
       done.add(id);
       try {
         getStorage().setItem(KEY, JSON.stringify([...done]));
       } catch {}
+      return isLast;
     },
   };
 }

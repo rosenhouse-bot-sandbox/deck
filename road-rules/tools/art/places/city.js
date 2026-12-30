@@ -50,7 +50,7 @@ export default function city() {
       return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)];
     });
     const hangers = points.filter(([, y]) => y < deck - 2).map(([x, y]) => `M${x} ${y}V${deck}`);
-    return `<path d="${hangers.join('')}" stroke="${dark}" fill="none"/><path d="M${points.join('L')}" stroke="${light}" stroke-width="3.400" fill="none"/>`;
+    return `<path d="${hangers.join('')}" stroke="${dark}" fill="none"/><path d="M${points.join('L')}" stroke="${light}" stroke-width="3.4" fill="none"/>`;
   };
   const truss = Array.from({ length: 60 }, (_, i) => `M${i * 20 - 10} ${deck + 10}l10 -9l10 9`).join('');
   const bridge =
@@ -59,7 +59,7 @@ export default function city() {
     cable(east, top + 26, 985, deck - 2, 26) +
     band(deck - 3, deck, light) +
     band(deck + 1, deck + 9, dark) +
-    `<path d="${truss}" stroke="${green}" stroke-width="1.600" fill="none"/>` +
+    `<path d="${truss}" stroke="${green}" stroke-width="1.6" fill="none"/>` +
     [120, 40, 1060, 1140, 210, 985].map((x) => fill([[x - 7, 270], [x - 4, deck + 8], [x + 4, deck + 8], [x + 7, 270]], green)).join('') +
     tower(west) +
     tower(east);

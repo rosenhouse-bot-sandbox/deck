@@ -3,8 +3,8 @@ import { BUTTON, createButtons, createRepeat, direction, neighbor } from '../../
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 // Lets a keyboard or a controller move the focus, press what has it, and go back.
-// `targets` returns what can have the focus, and the first one gets it first.
-export function createControls({ targets, onBack }) {
+// `targets` returns what can have the focus, with the best one first. `onSkip` is for a press while nothing has it.
+export function createControls({ targets, onSkip, onBack }) {
   const readers = new Map();
   const repeat = createRepeat();
 
@@ -14,10 +14,17 @@ export function createControls({ targets, onBack }) {
     target?.focus({ focusVisible: true });
   }
   const focused = () => targets().indexOf(document.activeElement);
+  // The way back gets the focus only from a move toward it.
+  const best = () => targets().find((target) => !target.matches('.back'));
   function move(dir) {
     const all = targets();
     const from = focused();
-    focus(all[from < 0 ? 0 : neighbor(all.map((target) => target.getBoundingClientRect()), from, dir)]);
+    focus(from < 0 ? best() : all[neighbor(all.map((target) => target.getBoundingClientRect()), from, dir)]);
+  }
+  function press() {
+    if (focused() >= 0) document.activeElement.click();
+    else if (best()) focus(best());
+    else onSkip();
   }
 
   addEventListener('keydown', (event) => {
@@ -39,15 +46,12 @@ export function createControls({ targets, onBack }) {
         if (!pad?.connected) continue;
         if (!readers.has(pad.index)) {
           readers.set(pad.index, createButtons());
-          if (focused() < 0) focus(targets()[0]);
+          if (focused() < 0) focus(best());
         }
         const pressed = readers.get(pad.index)(pad);
         dir ??= direction(pad);
         if (pressed.includes(BUTTON.b)) onBack();
-        else if (pressed.includes(BUTTON.a) || pressed.includes(BUTTON.start)) {
-          if (focused() < 0) focus(targets()[0]);
-          else document.activeElement.click();
-        }
+        else if (pressed.includes(BUTTON.a) || pressed.includes(BUTTON.start)) press();
       }
       const step = repeat(dir, now);
       if (step) move(step);

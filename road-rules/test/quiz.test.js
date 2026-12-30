@@ -4,7 +4,7 @@ import { createQuiz } from '../src/quiz.js';
 const PICTURES = {
   intro: { time: 1 },
   options: [
-    { id: 'wrong', rest: 0.5, preview: 2, oops: { time: 1.5 }, why: 'Because.' },
+    { id: 'wrong', rest: 0.5, preview: 2, oops: { time: 1.5 } },
     { id: 'right', right: true, rest: 1, preview: 2, end: 4 },
     { id: 'silly', rest: 0.2, preview: 1, oops: { time: 1 } },
   ],
@@ -38,13 +38,28 @@ describe('pictures', () => {
     expect(quiz.times).toEqual([0.5, 1, 0.2]);
   });
 
-  test('a tap skips the introduction', () => {
-    quiz.hurry();
-    quiz.step(0.02);
+  test('a tap skips the introduction and the mistake, but not before they were seen', () => {
+    const skips = () => {
+      const { phase } = quiz;
+      quiz.hurry();
+      quiz.step(0.02);
+      return quiz.phase !== phase;
+    };
+    expect(skips()).toBe(false);
+    run(0.9);
+    expect(skips()).toBe(true);
+    run(0.4);
+    quiz.choose(WRONG);
+    expect(skips()).toBe(false);
+    runUntil('oops');
+    expect(skips()).toBe(false);
+    run(0.9);
+    expect(skips()).toBe(true);
     expect(quiz.phase).toBe('choose');
   });
 
   test('the tap that skips the introduction chooses nothing', () => {
+    run(0.9);
     quiz.hurry();
     quiz.step(0.02);
     expect(quiz.choose(RIGHT)).toBe(false);
@@ -62,19 +77,21 @@ describe('pictures', () => {
       quiz.times.forEach((time, option) => option !== quiz.showing && shown.length < 2 && expect(time).toBe(PICTURES.options[option].rest));
     }
     expect(shown.slice(0, 5)).toEqual([WRONG, RIGHT, SILLY, WRONG, RIGHT]);
-    expect(quiz.rounds).toBeGreaterThan(0);
+    expect(quiz.rounds).toBe(Math.floor((shown.length - 1) / 3));
   });
 
   test('each preview plays from its start to its end, and then rests', () => {
     runUntil('choose');
     run(0.4);
-    let [lowest, highest] = [Infinity, 0];
+    let [lowest, highest, held] = [Infinity, 0, 0];
     while (quiz.showing !== RIGHT) {
       quiz.step(0.02);
+      if (quiz.times[WRONG] === 2) held += 0.02;
       lowest = Math.min(lowest, quiz.times[WRONG]);
       highest = Math.max(highest, quiz.times[WRONG]);
     }
     expect([lowest, highest]).toEqual([0, 2]);
+    expect(held).toBeGreaterThan(0.4);
     run(1);
     expect(quiz.times[WRONG]).toBe(0.5);
   });
@@ -103,23 +120,11 @@ describe('pictures', () => {
     runUntil('choose');
     run(0.4);
     expect(quiz.choose(WRONG)).toBe(false);
+    run(3);
+    expect([RIGHT, SILLY]).toContain(quiz.showing);
     run(10);
     expect(quiz.showing).not.toBe(WRONG);
     expect(quiz.choose(RIGHT)).toBe(true);
-  });
-
-  test('a mistake with words to read stays longer', () => {
-    const oopsTime = (option) => {
-      start(PICTURES);
-      runUntil('choose');
-    run(0.4);
-      quiz.choose(option);
-      runUntil('oops');
-      let time = 0;
-      for (; quiz.phase === 'oops'; time += 0.02) quiz.step(0.02);
-      return time;
-    };
-    expect(oopsTime(WRONG)).toBeGreaterThan(oopsTime(SILLY) + 1);
   });
 
   test('no second choice counts while the first one plays', () => {
@@ -134,7 +139,7 @@ describe('pictures', () => {
 test('cards wait still to be chosen', () => {
   start(CARDS);
   runUntil('choose');
-    run(0.4);
+  run(0.4);
   run(10);
   expect(quiz.showing).toBeNull();
   expect(quiz.times).toEqual([0, 0, 0]);
@@ -150,7 +155,7 @@ test('nothing moves on its own for players who want less motion', () => {
   run(10);
   expect(quiz.times).toEqual([0.5, 1, 0.2]);
   quiz.choose(RIGHT);
-  run(0.5);
+  quiz.step(0.02);
   expect(quiz.phase).toBe('done');
   expect(quiz.times[RIGHT]).toBe(4);
 });

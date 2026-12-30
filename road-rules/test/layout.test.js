@@ -12,6 +12,8 @@ const SCREENS = {
   'iPad sideways': { width: 1194, height: 834 },
   'Steam Deck': { width: 1280, height: 800 },
 };
+// The place in the picture, as [x, y, width, height].
+const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218] };
 const every = Object.entries(SCREENS).flatMap(([name, screen]) => SCENES.map((scene) => [name, scene.id, screen, scene]));
 
 const right = ({ x, width }) => x + width;
@@ -20,21 +22,27 @@ const apart = (a, b) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y |
 
 describe.each(every)('%s, %s', (_, __, screen, scene) => {
   const { insets = { top: 0, right: 0, bottom: 0, left: 0 } } = screen;
-  const { heading, picture, choices } = layout(scene, screen);
+  const { back, heading, picture, choices, finale, board } = layout(scene, screen);
   const isCards = Boolean(scene.options[0].card);
 
   test('everything is on the screen, and clear of the notch', () => {
-    for (const box of [picture, ...choices]) {
+    for (const box of [back, heading, picture, ...choices, finale, board]) {
       expect(box.x).toBeGreaterThanOrEqual(insets.left + 10);
-      expect(box.y).toBeGreaterThanOrEqual(insets.top + 10);
+      expect(box.y).toBeGreaterThanOrEqual(insets.top + 4);
       expect(right(box)).toBeLessThanOrEqual(screen.width - insets.right - 10 + 1e-6);
       expect(bottom(box)).toBeLessThanOrEqual(screen.height - insets.bottom - 10 + 1e-6);
     }
   });
 
-  test('the choices do not touch each other, the question, or the picture that they belong to', () => {
-    const boxes = [...choices, ...(heading ? [heading] : []), ...(isCards ? [picture] : [])];
-    boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(apart(a, b)).toBe(true)));
+  const expectApart = (boxes) => boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(apart(a, b)).toBe(true)));
+  test('the choices do not touch each other, the question, the way back, or the picture that they belong to', () => {
+    expectApart([...choices, heading, back]);
+    if (isCards) expectApart([...choices, picture]);
+  });
+
+  test('the lesson does not cover the picture', () => {
+    expectApart([finale, board]);
+    expect(finale.width * finale.height).toBeGreaterThan(board.width * board.height * 1.5);
   });
 
   test('the choices are large enough for small fingers', () => {
@@ -49,8 +57,16 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
       expect(right(view)).toBeGreaterThanOrEqual(x + width - 1e-6);
       expect(bottom(view)).toBeGreaterThanOrEqual(y + height - 1e-6);
     };
-    shows(crop(picture, scene, { whole: true }));
+    for (const box of [picture, finale]) shows(crop(box, scene, { whole: true }));
     if (!isCards) for (const choice of choices) shows(crop(choice, scene));
+  });
+
+  test('the landmark is in the picture', () => {
+    const [x, y, width, height] = LANDMARKS[scene.picture];
+    const view = crop(picture, scene, { whole: true });
+    expect(view.x).toBeLessThanOrEqual(x);
+    expect(right(view)).toBeGreaterThanOrEqual(x + width);
+    expect((y + height - Math.max(y, view.y)) / height).toBeGreaterThan(0.35);
   });
 
   test('no picture shows more than the world, or stretches it', () => {

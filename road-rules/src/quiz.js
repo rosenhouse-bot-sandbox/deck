@@ -6,8 +6,9 @@ const SETTLE_TIME = 0.35;
 const FIRST_WAIT = 1.2;
 const NEXT_WAIT = 1.4;
 const HOLD_TIME = 0.5;
-const OOPS_TIME = 1.5;
-const READ_TIME = 2.6;
+const OOPS_TIME = 2.6;
+// Nobody can skip something before it was seen.
+const SEEN_TIME = 0.8;
 const REWIND = 5;
 
 // Runs one scene: it plays, asks, shows every option in turn, and then plays the chosen one to its end.
@@ -27,6 +28,9 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
     // Whether the player can choose now.
     get open() {
       return quiz.phase === 'choose' && quiz.time >= SETTLE_TIME;
+    },
+    get seen() {
+      return quiz.time >= SEEN_TIME;
     },
   };
   let wait = 0;
@@ -95,7 +99,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       if (quiz.phase === 'intro' && (calm || quiz.time >= intro.time + (previews ? LOOK_TIME : 0))) ask(FIRST_WAIT);
       else if (quiz.phase === 'choose') preview(dt);
       else if (quiz.phase === 'play') play(dt);
-      else if (quiz.phase === 'oops' && quiz.time >= (options[quiz.chosen].why ? READ_TIME : OOPS_TIME)) {
+      else if (quiz.phase === 'oops' && quiz.time >= OOPS_TIME) {
         quiz.tried.add(quiz.chosen);
         ask(NEXT_WAIT);
       }
@@ -105,13 +109,13 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       if (!quiz.open || quiz.tried.has(i)) return false;
       quiz.chosen = i;
       quiz.showing = null;
-      rewinding = true;
+      rewinding = !calm;
       enter('play');
       return true;
     },
     // Skips what only has to be watched.
     hurry() {
-      if (quiz.phase === 'intro' || quiz.phase === 'oops') quiz.time = Infinity;
+      if (quiz.seen && (quiz.phase === 'intro' || quiz.phase === 'oops')) quiz.time = Infinity;
     },
   });
 }

@@ -40,7 +40,7 @@ body {
 section {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
@@ -49,7 +49,7 @@ ul { list-style: none; }
 a { color: inherit; text-decoration: none; }
 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 a, button { cursor: pointer; }
-/* Reads well over any picture, and differs from the ring of the picture that is playing. */
+/* It has to read well over any picture. */
 :focus-visible { outline: 6px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 10px #fff; }
 
 .frame {
@@ -105,6 +105,15 @@ a, button { cursor: pointer; }
     border-radius: calc(6 * var(--unit));
     rotate: -4deg;
     pointer-events: none;
+    &.prize { pointer-events: auto; box-shadow: 0 0 0 100vmax #1b233899; }
+  }
+  .confetti { inset: 0; pointer-events: none; }
+  .confetti i {
+    position: absolute;
+    top: -20px;
+    width: 12px;
+    height: 18px;
+    animation: fall 3s linear 3 backwards;
   }
   .car {
     left: 0;
@@ -123,6 +132,16 @@ a, button { cursor: pointer; }
     border-radius: 50%;
   }
   img { display: block; width: 100%; }
+  /* Pictures that are here soon need no sign that they are on their way. */
+  .loading::after {
+    content: '';
+    position: absolute;
+    inset: -7%;
+    border: 6px solid var(--paper);
+    border-top-color: var(--go);
+    border-radius: 50%;
+    animation: appear 0.3s 0.4s backwards, turn 1s linear infinite;
+  }
   .badge {
     position: absolute;
     right: -4%;
@@ -153,6 +172,17 @@ a, button { cursor: pointer; }
 }
 @media (orientation: landscape) {
   #map .go { left: auto; right: 2.5%; bottom: 6%; translate: none; }
+  /* The heading is on the picture. */
+  #scene h1 {
+    display: flex;
+    align-items: center;
+    width: max-content !important;
+    padding: 0 0.7em;
+    border: 3px solid var(--ink);
+    border-radius: 12px;
+    background: var(--paper);
+    white-space: nowrap;
+  }
 }
 
 .go {
@@ -173,21 +203,22 @@ a, button { cursor: pointer; }
   h1 {
     display: grid;
     place-items: center;
-    padding-left: calc(var(--tap) + 8px);
-    font-size: clamp(22px, 6vmin, 44px);
+    font-size: clamp(20px, 5vmin, 38px);
     line-height: 1.02;
     text-align: center;
     text-wrap: balance;
+    z-index: 6;
+    pointer-events: none;
   }
+  &:is([data-phase='play'], [data-phase='done']) h1 { opacity: 0; }
   .frame { overflow: hidden; }
   svg { display: block; }
   .frame svg { width: 100%; height: 100%; pointer-events: none; }
   .choices .frame { position: absolute; left: 0; top: 0; }
   .marks, .look, .oops > g { opacity: 0; }
-  .still :is(.marks, .look) { opacity: 1; }
-  .playing { box-shadow: 0 0 0 5px var(--amber); }
+  :is(.still .marks, &[data-phase='oops'] .chosen .look) { opacity: 1; }
   .oops > g { scale: 0; }
-  :is(.mistake, &[data-phase='oops'] .picture) .oops > g { opacity: 1; scale: 1; }
+  &[data-phase='oops'] :is(.chosen, .picture) .oops > g { opacity: 1; scale: 1; }
 
   .card { background: var(--paper); }
   .card img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -197,7 +228,8 @@ a, button { cursor: pointer; }
   .choices .frame::after { content: ''; position: absolute; inset: 0; background: #fbf0d9c0; opacity: 0; }
   .choices .tried::after { opacity: 1; }
   .chosen.card { box-shadow: 0 0 0 5px var(--amber); }
-  &:not([data-phase='choose'], [data-phase='intro']) .choices .frame:not(.chosen, .card) { opacity: 0; }
+  &:not([data-phase='choose'], [data-phase='intro']) .choices .frame:not(.chosen, .card),
+  &[data-phase='done'] .card { visibility: hidden; opacity: 0; }
 
   .sign { pointer-events: none; }
   .slot text { fill: var(--amber); font-size: 62px; font-weight: 800; }
@@ -232,39 +264,34 @@ a, button { cursor: pointer; }
     &.shown { opacity: 1; }
   }
   .back {
-    left: calc(env(safe-area-inset-left) + clamp(10px, 3vmin, 22px));
-    top: calc(env(safe-area-inset-top) + max(4px, (clamp(52px, 13vmin, 80px) - var(--tap)) / 2));
     display: grid;
     place-items: center;
-    width: var(--tap);
-    height: var(--tap);
     border: 3px solid var(--ink);
     border-radius: 12px;
     background: var(--paper);
     z-index: 6;
     svg { width: 74%; fill: none; stroke: currentColor; stroke-width: 4; stroke-linejoin: round; }
   }
-  /* Without a heading, it is on the picture. */
-  h1.unseen ~ .back { top: calc(env(safe-area-inset-top) + clamp(10px, 3vmin, 22px) + 10px); left: calc(env(safe-area-inset-left) + clamp(10px, 3vmin, 22px) + 10px); }
 
-  .lesson { inset: 0; z-index: 7; pointer-events: none; }
+  .lesson { container-type: size; z-index: 7; }
   .board {
-    position: absolute;
-    left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 4vmin);
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template: 1fr / auto 1fr auto;
     align-items: center;
-    gap: clamp(10px, 2.4vmin, 22px);
-    width: min(94vw - env(safe-area-inset-left) - env(safe-area-inset-right), 150vmin, 860px);
-    padding: clamp(10px, 2.2vmin, 20px);
+    gap: clamp(6px, 2vmin, 20px);
+    height: 100%;
+    padding: clamp(8px, 2vmin, 20px);
     border: 4px solid var(--ink);
     border-radius: 14px;
     background: var(--paper);
-    box-shadow: 0 0 0 5px var(--paper);
-    translate: -50% 0;
     text-align: center;
-    pointer-events: auto;
+    --pictogram: min(8.4vmin, 9cqw);
+  }
+  @container (aspect-ratio < 1) {
+    .board { grid-template: 1fr auto / auto 1fr; justify-items: center; --pictogram: min(16vmin, 15cqw); }
+    .lesson p { font-size: clamp(19px, 8.4cqw, 30px); }
+    .board > div { grid-column: 1 / -1; grid-row: 1; }
+    .next { justify-self: end; }
   }
   .again {
     display: grid;
@@ -284,7 +311,7 @@ a, button { cursor: pointer; }
     margin: 4px;
     svg { width: 70%; }
   }
-  .lesson p { margin-top: 0.35em; font-size: clamp(17px, 3.6vmin, 28px); text-wrap: balance; }
+  .lesson p { margin-top: 0.35em; font-size: clamp(17px, 3.4vmin, 28px); text-wrap: balance; }
 }
 
 .pictograms {
@@ -292,8 +319,8 @@ a, button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 0.16em;
-  height: clamp(30px, 8.4vmin, 66px);
-  font-size: clamp(30px, 8.4vmin, 66px);
+  height: 1em;
+  font-size: var(--pictogram);
   line-height: 1;
   svg, img { flex: none; height: 100%; }
   b { font-weight: 800; font-size: 0.7em; }
@@ -302,18 +329,11 @@ a, button { cursor: pointer; }
   .one { display: grid; place-items: center; height: 1em; aspect-ratio: 1; border-radius: 50%; background: var(--go); color: #fff; font-size: 1em; font-weight: 800; }
 }
 
-.unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: scale 120ms; }
   a:active, button:active { scale: 0.95; }
   #map :is(.next, .go) { animation: beat 1.4s ease-in-out infinite; }
+  #map .prize { animation: win 700ms cubic-bezier(0.3, 1.6, 0.5, 1); }
   #scene {
     .marks, .look, .slot { transition: opacity 200ms; }
     .choices .frame::after { transition: opacity 500ms; }
@@ -329,4 +349,8 @@ a, button { cursor: pointer; }
 @keyframes beat { 50% { scale: 1.07; } }
 @keyframes bob { 50% { margin-top: calc(clamp(62px, 14vmin, 104px) / -2 - 10px); } }
 @keyframes press { 50% { scale: 0.88; } }
-@keyframes rise { from { translate: -50% 60px; opacity: 0; } }
+@keyframes rise { from { translate: 0 60px; opacity: 0; } }
+@keyframes win { from { scale: 0.2; rotate: -40deg; } }
+@keyframes fall { to { top: 105%; rotate: 720deg; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes turn { to { rotate: 1turn; } }

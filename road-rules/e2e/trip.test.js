@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SCENES } from '../src/scenes/index.js';
 import { launch } from './browser.js';
-import { IPHONE, finishedStops, goOn, mapIs, open, pick, rightOf, sceneIs, wrongs } from './player.js';
+import { IPHONE, finishAll, finishedStops, goOn, mapIs, open, pick, rightOf, sceneIs, wrongs } from './player.js';
 import { GAME, HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -29,21 +29,25 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
       assert.equal(await heading(page), scene.title);
       await pick(page, label);
       await sceneIs(page, scene.id, 'oops');
-      assert.equal(await heading(page), why ?? scene.title, `${scene.id} ${id}`);
+      assert.equal(await heading(page), why, `${scene.id} ${id}`);
     }
     await sceneIs(page, scene.id, 'choose');
     for (const { label } of wrongs(scene)) assert.equal(await page.getByRole('button', { name: label, exact: true }).isEnabled(), false, `${label} is not to be tried again`);
     await pick(page, rightOf(scene).label);
     await sceneIs(page, scene.id, 'done');
     assert.equal(await page.getByRole('status').textContent(), scene.lesson.text);
-    if (scene !== SCENES.at(-1)) await goOn(page);
+    await goOn(page);
   }
-  await page.getByRole('link', { name: 'Map' }).click();
   await mapIs(page);
   assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  await page.waitForSelector('.prize');
+  assert.equal(await page.locator('.badge').count(), 6);
+  await page.locator('.prize').click();
+  await page.waitForSelector('.license:not(.prize)');
   await page.reload();
   await mapIs(page);
   assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  assert.equal(await page.locator('.prize').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -54,18 +58,23 @@ test('the scene plays, shows what each picture means, and drives on to the next 
   await page.getByRole('link', { name: 'Next: Red light' }).tap({ force: true });
   await sceneIs(page, 'light', 'intro');
   await sceneIs(page, 'light', 'choose');
-  const playing = () => page.waitForFunction(() => document.querySelector('.playing')?.ariaLabel);
-  const first = await (await playing()).jsonValue();
-  await page.waitForFunction((first) => (document.querySelector('.playing')?.ariaLabel ?? first) !== first, first, { timeout: 60000 });
+  for (const label of ['Drive on', 'Stop at the line']) {
+    await page.waitForFunction((label) => document.querySelector('.choices button:not(.still)')?.ariaLabel === label, label, { timeout: 60000 });
+  }
   await pick(page, 'Drive on');
   await sceneIs(page, 'light', 'oops');
-  await page.waitForSelector('.mistake');
   await sceneIs(page, 'light', 'choose');
+  const mapButton = page.getByRole('link', { name: 'Map' });
+  const place = await mapButton.boundingBox();
   await pick(page, 'Stop at the line');
   await sceneIs(page, 'light', 'done');
+  await page.waitForSelector('.lesson:not([inert])');
+  assert.deepEqual(await mapButton.boundingBox(), place);
   await goOn(page, { force: true });
   await mapIs(page);
   await sceneIs(page, 'bus', 'intro');
+  await page.goBack();
+  await sceneIs(page, 'light', 'intro');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -73,6 +82,7 @@ test('the scene plays, shows what each picture means, and drives on to the next 
 test('a tap on the introduction skips it, and chooses nothing', async () => {
   const { page, context } = await open(browser, { device: IPHONE, calm: false, at: '#light' });
   await sceneIs(page, 'light', 'intro');
+  await page.waitForTimeout(900);
   await page.touchscreen.tap(200, 500);
   await sceneIs(page, 'light', 'choose');
   assert.equal(await page.locator('.chosen').count(), 0);
@@ -91,15 +101,75 @@ test('every stop is open from the start, and the way back leads to the map', asy
   await context.close();
 });
 
-test('a lost picture brings the map back, and the stop can be tried again', async () => {
+for (const [kind, file] of [['landscape', 'places/lake'], ['card', 'things/sign-deer'], ['picture that scenes share', 'things/deer']]) {
+  test(`a lost ${kind} brings the map back, and the stop can be tried again`, async () => {
+    const lose = (route) => route.abort();
+    const { page, context } = await open(browser);
+    const id = kind === 'landscape' ? 'corner' : 'sign';
+    await page.route(`**/${file}*`, lose);
+    await page.reload();
+    await mapIs(page);
+    const stop = page.locator(`li [data-id=${id}]`);
+    await stop.click({ force: true });
+    await page.waitForURL(`${GAME}#`);
+    await page.unroute(`**/${file}*`, lose);
+    await stop.click({ force: true });
+    await sceneIs(page, id, 'choose');
+    await context.close();
+  });
+}
+
+test('a slow scene does not replace the one that was picked after it', async () => {
   const { page, context } = await open(browser);
-  await page.route('**/places/lake*', (route) => route.abort());
-  const stop = page.getByRole('link', { name: 'Corner without signs', exact: true });
-  await stop.click();
-  await page.waitForURL(`${GAME}#`);
-  await page.unroute('**/places/lake*');
-  await stop.click();
-  await sceneIs(page, 'corner', 'choose');
+  let arrive;
+  const arrived = new Promise((resolve) => (arrive = resolve));
+  await page.route('**/places/lake*', async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.locator('li [data-id=corner]').click();
+  await page.waitForSelector('[data-id=corner].loading');
+  await page.locator('li [data-id=left]').click();
+  await sceneIs(page, 'left', 'choose');
+  const landed = page.waitForResponse('**/places/lake*');
+  arrive();
+  await (await landed).finished();
+  await page.waitForTimeout(500);
+  await sceneIs(page, 'left', 'choose');
+  await context.close();
+});
+
+test('the map fetches the landscape of the stop that its button leads to', async () => {
+  const { page, context } = await open(browser);
+  const fetched = new Set();
+  page.on('request', (request) => fetched.add(request.url().match(/places\/(\w+)/)?.[1]));
+  await page.evaluate(() => (location.hash = 'bus'));
+  await sceneIs(page, 'bus', 'choose');
+  await page.goBack();
+  await mapIs(page);
+  assert.equal(await page.getByRole('link', { name: 'Next: School bus' }).count(), 1);
+  await page.waitForTimeout(300);
+  assert.deepEqual([...fetched].filter((place) => place && !['coast', 'gorge'].includes(place)), []);
+  await context.close();
+});
+
+test('the car still finds its stop when the screen turns while it drives', async () => {
+  const { page, context } = await open(browser, { device: IPHONE, calm: false, init: finishAll(['light']) });
+  await page.route('**/places/hood*', () => {}); // Never arrives, so that the map stays.
+  const carAt = () => page.locator('.car').evaluate(({ style }) => style.translate);
+  const { width, height } = page.viewportSize();
+  await page.evaluate(() => (location.hash = 'bus'));
+  await sceneIs(page, 'bus', 'intro');
+  await page.evaluate(() => localStorage.setItem('road-rules', '["light","bus"]'));
+  await page.evaluate(() => (location.hash = 'drive'));
+  await mapIs(page);
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(2500);
+  const arrived = await carAt();
+  await page.setViewportSize({ width, height });
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(300);
+  assert.equal(await carAt(), arrived);
   await context.close();
 });
 

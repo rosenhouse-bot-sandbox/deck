@@ -7,9 +7,9 @@ const LAMPS = { red: ['#ff4b33', '#5a2733'], amber: ['#ffc23a', '#57442f'], gree
 function signal(lit) {
   const lamps = Object.entries(LAMPS).map(([name, [on, off]], i) => {
     const y = -155 + i * 37;
-    const lamp = `<circle cy="${y}" r="15.500" fill="${name === lit ? on : off}"/>`;
-    if (name !== lit) return lamp + fill(`M-18 ${y - 5}Q0 ${y - 25} 18 ${y - 5}L15.500 ${y - 2}Q0 ${y - 18} -15.500 ${y - 2}Z`, '#0e1424');
-    return `<circle cy="${y}" r="24" fill="${on}" opacity=".34"/>${lamp}<path d="M-9 ${y - 5}A10.500 10.500 0 0 1 3 ${y - 10}" stroke="#fff3d0" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    const lamp = `<circle cy="${y}" r="15.5" fill="${name === lit ? on : off}"/>`;
+    if (name !== lit) return lamp + fill(`M-18 ${y - 5}Q0 ${y - 25} 18 ${y - 5}L15.5 ${y - 2}Q0 ${y - 18} -15.5 ${y - 2}Z`, '#0e1424');
+    return `<circle cy="${y}" r="24" fill="${on}" opacity=".34"/>${lamp}<path d="M-9 ${y - 5}A10.5 10.5 0 0 1 3 ${y - 10}" stroke="#fff3d0" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   });
   return (
     fill('M-5 -60H5V0H-5Z', '#3a4660') +
@@ -33,8 +33,8 @@ const deer =
   fill('M24 60C20 48 30 42 48 42C64 42 78 44 88 40C92 34 94 28 96 20L104 17C102 32 98 42 90 48C74 54 44 48 24 60Z', '#e29a57') +
   fill('M24 58C14 54 12 46 18 42C24 44 28 48 30 52Z', '#fff3dc') +
   fill('M97 21L86 8L98 12Z', '#8e4a2e') +
-  '<path d="M104 16C102 4 94 -2 88 -10M100 4C106 0 106 -6 105 -12M110 15C114 4 122 0 126 -8M116 5C112 0 113 -6 114 -12" stroke="#5e2e26" stroke-width="3.600" fill="none" stroke-linecap="round"/>' +
-  `<circle cx="112" cy="25" r="2.700" fill="${INK}"/><circle cx="131" cy="37" r="3" fill="${INK}"/>`;
+  '<path d="M104 16C102 4 94 -2 88 -10M100 4C106 0 106 -6 105 -12M110 15C114 4 122 0 126 -8M116 5C112 0 113 -6 114 -12" stroke="#5e2e26" stroke-width="3.6" fill="none" stroke-linecap="round"/>' +
+  `<circle cx="112" cy="25" r="2.7" fill="${INK}"/><circle cx="131" cy="37" r="3" fill="${INK}"/>`;
 
 // A piece of road that goes away from the viewer, with one kind of line.
 function road(kind) {
