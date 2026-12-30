@@ -1,0 +1,27 @@
+<!doctype html>
+<canvas id="canvas"></canvas>
+<script type="module">
+  import * as THREE from 'three';
+  import { createVehicle } from '../src/vehicles.js';
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+
+  // Draws a vehicle that turns `heading` degrees, seen from `above` (0 to 1).
+  window.drawModel = async ({ model, color, heading, above, lit, width, height, left, bottom }) => {
+    renderer.setSize(width, height);
+    const pictures = { stop: await new THREE.TextureLoader().loadAsync('/things/stop.webp') };
+    const { body, shadow, place } = createVehicle({ model, color }, pictures);
+    // The nearer a point, the lower it is on the picture.
+    const lean = new THREE.Matrix4();
+    lean.elements[9] = -above;
+    place(lean, heading, { lit });
+    shadow.renderOrder = -1;
+    const scene = new THREE.Scene();
+    scene.add(shadow, body);
+    const camera = new THREE.OrthographicCamera(-left, width - left, height - bottom, -bottom, -500, 500);
+    renderer.render(scene, camera);
+  };
+  document.body.dataset.ready = '';
+</script>
