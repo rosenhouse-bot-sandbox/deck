@@ -10,6 +10,3 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci && npx playwright install --with-deps webkit && npm run build
       - run: node ../.github/shots.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: shots, path: road-rules/shots }
