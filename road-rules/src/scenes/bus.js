@@ -1,3 +1,4 @@
+import { ALWAYS } from '../lamps.js';
 import { DOWN, LEFT, RIGHT, leg, straight } from '../motion.js';
 import { equals, hand, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
@@ -22,7 +23,7 @@ export default {
   },
   intro: {
     time: 1.2,
-    lights: { bus: { flash: [0, Infinity] } },
+    lights: { bus: { flash: ALWAYS } },
     moves: { red: [leg(0, 1.2, straight([180, NEAR_LANE], ARRIVES), 'stop')] },
   },
   options: [
@@ -33,7 +34,7 @@ export default {
       preview: 1.5,
       oops: { time: 1.15, at: [598, 470] },
       why: 'Stop! A child may cross.',
-      lights: { bus: { flash: [0, Infinity] } },
+      lights: { bus: { flash: ALWAYS } },
       moves: {
         red: [leg(0, 1.5, straight(ARRIVES, [920, NEAR_LANE]), 'start')],
         kid: [leg(0.1, 0.5, straight(CURB, [601, 348])), leg(0.68, 0.9, straight([601, 348], [600, 290]), 'stop')],

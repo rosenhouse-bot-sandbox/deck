@@ -34,7 +34,8 @@ export function turn(start, corner, end, radius = 62) {
   return follow(points);
 }
 
-const spline = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3);
+// Goes from b to c, on a curve that a and d belong to.
+export const spline = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3);
 
 // Goes smoothly through all `places`.
 export function curve(places) {

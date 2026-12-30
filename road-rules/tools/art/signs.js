@@ -30,8 +30,8 @@ export const oneWay =
 const WALKER =
   '<circle cx="3" cy="-27" r="5.4"/><path d="M3 -20C8 -20 10 -17 10 -13L11 -5L19 0L17 4L7 0L5 -6L4 4L11 14L14 28H8L5 17L-3 8L-7 18L-16 28L-20 24L-12 14L-6 -2L-5 -11L-11 -6L-13 3L-17 2L-15 -9L-4 -19C-2 -20 0 -20 3 -20Z"/>';
 export const walk = diamond(`<g fill="${BLACK}">${WALKER}</g>`);
-const around = `<path d="M-6 -24A24 24 0 0 0 -25 4" fill="none" stroke="${BLACK}" stroke-width="7"/>` + fill('M-32 1L-17 5L-28 18Z', BLACK);
-export const circle = diamond([0, 120, 240].map((angle) => `<g transform="rotate(${angle})">${around}</g>`).join(''));
+const triangle = (across, top, tip, color, round) => `<path d="M${-across} ${top}H${across}L0 ${tip}Z" fill="${color}" stroke="${color}" stroke-width="${round}" stroke-linejoin="round"/>`;
+export const yieldSign = triangle(46, -38, 42, '#fff', 16) + triangle(46, -38, 42, RED, 10) + triangle(27, -24, 23, '#fff', 4) + letters('YIELD', 13, 0, -12, RED);
 const plank = (angle, ink, width, length) => `<rect transform="rotate(${angle})" x="${-length / 2}" y="${-width / 2}" width="${length}" height="${width}" rx="2" fill="${ink}"/>`;
 const lamp = (x, color, glow) => `<circle cx="${x}" cy="34" r="16" fill="${BLACK}"/>${glow ? `<circle cx="${x}" cy="34" r="19" fill="${color}" opacity=".35"/>` : ''}<circle cx="${x}" cy="34" r="10.5" fill="${color}"/>`;
 export const crossbuck =

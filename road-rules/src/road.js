@@ -6,5 +6,5 @@ export const [LEFT_LANE, MIDDLE, RIGHT_LANE] = [557, 590, 623];
 export const STOP_LINE = 518;
 // The middle of a car is here when it stops at the line.
 export const AT_LINE = 588;
-// The lane of the roundabout has the radius `lane`.
+// These are the radii of the island, the middle of the lane, and the edge of the roundabout.
 export const RING = { x: MIDDLE, y: 350, inner: 78, lane: 125, outer: 172 };

@@ -1,16 +1,14 @@
+import { ALWAYS } from '../lamps.js';
 import { LEFT, RIGHT, curve, leg, straight } from '../motion.js';
-import { equals, hand, thing, toTheRight } from '../pictograms.js';
+import { equals, hand, pullOver, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
 
 const RED = [612, NEAR_LANE];
 const BLUE = [764, FAR_LANE];
 const BEHIND = [456, NEAR_LANE];
-const NEAR_SIDE = 502;
-const FAR_SIDE = 294;
-const toNearSide = curve([RED, [640, 444], [676, NEAR_SIDE - 12], [712, NEAR_SIDE]]);
-const toFarSide = curve([BLUE, [728, 354], [692, FAR_SIDE + 10], [656, FAR_SIDE]]);
-const back = curve([[712, NEAR_SIDE], [780, NEAR_SIDE - 10], [860, NEAR_LANE], [1100, NEAR_LANE]]);
-const flash = [0, Infinity];
+const [NEAR_SIDE, FAR_SIDE] = [502, 294];
+const toNearSide = curve([RED, [630, 442], [650, 478], [668, NEAR_SIDE - 4], [682, NEAR_SIDE], [694, NEAR_SIDE]]);
+const toFarSide = curve([BLUE, [738, 358], [712, 316], [692, FAR_SIDE + 4], [676, FAR_SIDE], [662, FAR_SIDE]]);
 
 export default {
   id: 'siren',
@@ -20,7 +18,7 @@ export default {
   camera: 'street',
   wide: [378, 110, 438, 545],
   near: [378, 405, 438, 250],
-  ask: [540, 474],
+  ask: [610, 474],
   sound: 'siren',
   actors: {
     blue: { model: 'car', color: 'blue', at: [...BLUE, LEFT] },
@@ -29,7 +27,7 @@ export default {
   },
   intro: {
     time: 1.6,
-    lights: { ambulance: { flash } },
+    lights: { ambulance: { flash: ALWAYS } },
     moves: {
       red: [leg(0, 1.6, straight([400, NEAR_LANE], RED), 'stop')],
       ambulance: [leg(0, 1.6, straight([60, NEAR_LANE], BEHIND), 'stop')],
@@ -40,11 +38,11 @@ export default {
     {
       id: 'on',
       label: 'Drive on',
-      rest: 0.3,
+      rest: 0.2,
       preview: 1.5,
       oops: { time: 1.3, at: [560, 440] },
       why: 'Let the ambulance pass!',
-      lights: { ambulance: { flash } },
+      lights: { ambulance: { flash: ALWAYS } },
       moves: {
         red: [leg(0, 1.5, straight(RED, [672, NEAR_LANE]), 'steady')],
         ambulance: [leg(0.4, 1.3, straight(BEHIND, [552, NEAR_LANE]), 'stop')],
@@ -58,7 +56,7 @@ export default {
       preview: 1.4,
       oops: { time: 1.2, at: [700, 420] },
       why: 'Pull over to the right!',
-      lights: { ambulance: { flash }, red: { blink: flash } },
+      lights: { ambulance: { flash: ALWAYS }, red: { blinkLeft: ALWAYS } },
       moves: {
         red: [leg(0, 1.2, curve([RED, [644, 420], [674, 384]]))],
         blue: [leg(0, 1.2, straight(BLUE, [758, FAR_LANE]), 'stop')],
@@ -69,17 +67,17 @@ export default {
       id: 'right',
       label: 'Pull over to the right and stop',
       right: true,
-      rest: 1.1,
+      rest: 1.4,
       preview: 3.2,
-      end: 5.2,
-      lights: { ambulance: { flash }, red: { brake: [0.8, 3.8] }, blue: { brake: [0.8, 9] } },
+      end: 4,
+      lights: { ambulance: { flash: ALWAYS }, red: { blinkRight: [0, 1.4], brake: [0.8, 9] }, blue: { blinkRight: [0, 1.4], brake: [0.8, 9] } },
       moves: {
-        red: [leg(0, 1.4, toNearSide, 'stop'), leg(4, 5.6, back, 'start')],
+        red: [leg(0, 1.4, toNearSide, 'stop')],
         blue: [leg(0, 1.4, toFarSide, 'stop')],
-        ambulance: [leg(1, 3.4, straight(BEHIND, [1300, NEAR_LANE]), 'start')],
+        ambulance: [leg(1, 3.4, straight(BEHIND, [1400, NEAR_LANE]), 'start')],
       },
-      marks: (draw) => draw.stopBar(762, NEAR_SIDE - 26, 772, NEAR_SIDE + 26) + draw.hand(784, 548, 30),
+      marks: (draw) => draw.arrow([[536, NEAR_LANE], ...draw.bend([566, NEAR_LANE], [592, 440], [604, 480])], { length: 32 }) + draw.hand(783, 616, 26),
     },
   ],
-  lesson: { text: 'Lights and a siren? Pull over to the right, and stop.', picture: thing('ambulance') + equals + toTheRight + hand },
+  lesson: { text: 'Lights or a siren? Pull over to the right, and stop.', picture: thing('ambulance') + equals + pullOver + hand },
 };

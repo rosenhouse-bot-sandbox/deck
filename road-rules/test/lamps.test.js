@@ -8,8 +8,10 @@ test('lamps are lit only between their times', () => {
 });
 
 test('a blinker goes on and off', () => {
-  const at = (clock) => lamps({ blink: [0, 9] }, 1, clock);
-  expect([0, 0.5, 0.8].map(at)).toEqual([['blink'], [], ['blink']]);
+  for (const side of ['blinkLeft', 'blinkRight']) {
+    const at = (clock) => lamps({ [side]: [0, 9] }, 1, clock);
+    expect([0, 0.5, 0.8].map(at)).toEqual([[side], [], [side]]);
+  }
 });
 
 test('the lights of a school bus take turns, and its sign stays out', () => {

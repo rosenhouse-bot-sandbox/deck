@@ -35,6 +35,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
   let wait = 0;
   let hold = 0;
   let rewinding = false;
+  let pointed = null;
 
   function enter(phase) {
     quiz.phase = phase;
@@ -45,13 +46,14 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
   function ask(seconds) {
     quiz.chosen = null;
     quiz.showing = null;
+    pointed = null;
     wait = seconds;
     enter('choose');
   }
 
   function show(from) {
     const order = options.map((_, i) => (from + 1 + i) % options.length);
-    quiz.showing = order.find((i) => !quiz.tried.has(i));
+    quiz.showing = pointed ?? order.find((i) => !quiz.tried.has(i));
     if (quiz.showing <= from) quiz.rounds++;
     rewinding = true;
   }
@@ -111,6 +113,13 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       rewinding = !calm;
       enter('play');
       return true;
+    },
+    // Shows only this option, until the player points at another one or chooses.
+    point(i) {
+      if (quiz.phase !== 'choose' || quiz.tried.has(i) || i === pointed) return;
+      pointed = i;
+      wait = 0;
+      show(i);
     },
     hurry() {
       if (quiz.seen && (quiz.phase === 'intro' || quiz.phase === 'oops')) quiz.time = Infinity;

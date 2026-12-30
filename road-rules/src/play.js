@@ -136,7 +136,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
       const button = buttons[i];
       moveTo(button, cell);
       button.style.zIndex = z;
-      button.classList.toggle('still', choosing && (quiz.showing !== i || quiz.times[i] <= option.rest + 0.05));
+      button.classList.toggle('still', choosing && opened[i] === 0 && (quiz.showing !== i || quiz.times[i] <= option.rest + 0.05));
       show(button.firstChild, view);
       if (i !== top && opened[top] === 1) return;
       stage.draw(cell, view, quiz.phase === 'intro' ? introMoment() : { ...moment(option, quiz.times[i]), lane: choosing ? option.lane : undefined });
@@ -159,7 +159,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
     pointer.classList.toggle('shown', quiz.open && !usesButtons() && !hasChosen && i >= 0 && rounds < MOST_HINTS);
     if (quiz.phase !== 'choose') return;
     const { x, y, width, height } = boxes.choices[Math.max(0, i)];
-    pointer.style.translate = `${x + width * (cards ? 0.5 : 0.16)}px ${y + height * (cards ? 0.62 : 0.4)}px`;
+    pointer.style.translate = `${x + width * (cards ? 0.5 : 0.1)}px ${y + height * (cards ? 0.62 : 0.66)}px`;
   }
 
   // A tap chooses, or else skips to the choice.
@@ -168,6 +168,8 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
     const i = buttons.indexOf(target.closest('.choices button'));
     if (i < 0 || !quiz.choose(i)) quiz.hurry();
   });
+  // A picture that a controller points at shows what it means.
+  choices.addEventListener('focusin', ({ target }) => usesButtons() && quiz.point(buttons.indexOf(target)));
   find('.again').addEventListener('click', () => {
     sound.play('pick');
     restart();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { SCENES } from '../src/scenes/index.js';
+import { SCENES, sceneOf } from '../src/scenes/index.js';
 import { SOUNDS } from '../src/sound.js';
 import { engine, launch } from './browser.js';
 import { IPHONE, mapIs, open, pick, sceneIs } from './player.js';
@@ -62,7 +62,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await sceneIs(page, 'light', 'done');
   await focusIs(page, 'Next road');
   await press(page, A);
-  await sceneIs(page, 'bus', 'choose');
+  await sceneIs(page, SCENES[1].id, 'choose');
   await press(page, B);
   await mapIs(page);
   await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
@@ -174,15 +174,29 @@ test('a tap turns on the sound', async () => {
   await context.close();
 });
 
-test('the ambulance and the train are heard before they are seen', async () => {
-  for (const scene of SCENES.filter(({ sound }) => sound)) {
+for (const id of ['siren', 'train']) {
+  test(`a scene starts with its sound: ${id}`, async () => {
     const { page, context } = await open(browser, { init: listen });
-    await page.getByRole('link', { name: scene.name, exact: true }).click();
-    await sceneIs(page, scene.id, 'choose');
+    await page.getByRole('link', { name: sceneOf(id).name, exact: true }).click();
+    await sceneIs(page, id, 'choose');
     const heard = await page.evaluate(() => window.tones);
-    for (const { from } of SOUNDS[scene.sound]) assert.ok(heard.includes(from), `${scene.id} at ${from}`);
+    assert.deepEqual(heard.slice(0, SOUNDS[id].length), SOUNDS[id].map(({ from }) => from));
     await context.close();
+  });
+}
+
+test('the picture that a keyboard points at plays, and the others wait', async () => {
+  const { page, context } = await open(browser, { at: '#light', calm: false });
+  await sceneIs(page, 'light', 'choose');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.activeElement.matches('.choices button'));
+  const label = await focused(page);
+  await page.waitForSelector(`.choices button[aria-label="${label}"]:not(.still)`);
+  for (let i = 0; i < 20; i++) {
+    assert.equal(await page.locator('.choices button:not(.still)').evaluateAll((buttons, label) => buttons.every(({ ariaLabel }) => ariaLabel === label), label), true);
+    await page.waitForTimeout(200);
   }
+  await context.close();
 });
 
 test('an installed game has no way back to the hub, which is outside of it', async () => {

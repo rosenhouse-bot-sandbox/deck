@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { createVehicle } from '../src/vehicles.js';
 import { SIZES } from './sizes.js';
 
-// A gate is as wide as its arm.
+// The other tests count on the post of a gate, and not on its arm.
 const { deer, gate, ...models } = SIZES;
 
 test.each(Object.entries(models))('the %s has the size that the other tests count on', (model, [halfLength, halfWidth]) => {

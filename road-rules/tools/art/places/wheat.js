@@ -1,8 +1,7 @@
 import { CREAM, GLASS, INK, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
 
 export default function wheat() {
-  const kit = createKit('crossing');
-  const { at, ground, rect, line, fir, block, cottage, put } = kit;
+  const { at, ground, rect, line, fir, block, cottage, put } = createKit('crossing');
   const sky = band(0, 40, '#2f6f8a') + wash(28, '#5597a3', 6, 3) + wash(66, '#8dbbb0', 6, 8) + wash(104, '#d5dba8', 6, 5) + wash(140, '#f4d68c', 5, 2) + wash(176, '#f0b066', 4, 9);
   // Every peak has a side in the light and a side in the shade.
   const range = (peaks, foot, [lit, shade, snow, snowShade]) =>

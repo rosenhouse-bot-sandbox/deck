@@ -1,9 +1,9 @@
 import { RING, ROAD_EDGES } from '../../../src/road.js';
 import { CREAM, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, grass, gull, moved, poster, wash } from '../kit.js';
+import { yieldSign } from '../signs.js';
 
 export default function canyon() {
-  const kit = createKit('circle');
-  const { at, ground, rect, line, bush, stand, put } = kit;
+  const { ground, rect, line, bush, stand, post, put } = createKit('circle');
   const sky = band(0, 40, '#2e6a86') + wash(30, '#5796a6', 6, 3) + wash(76, '#93bfb4', 6, 8) + wash(124, '#d9d9a4', 6, 5) + wash(170, '#f2c77e', 5, 2) + wash(212, '#ea9a62', 4, 9);
   const far =
     fill('M-10 300 V236 L70 224 L150 238 L240 214 L330 236 L430 222 L520 240 L640 218 L760 236 L880 210 L990 232 L1090 216 L1190 230 V300Z', '#8a6f92') +
@@ -50,17 +50,20 @@ export default function canyon() {
     return fill(`M${x} ${372 + random() * 6}q${-h * 0.5} ${-h * 0.4} ${-h * 0.12} ${-h}q${h * 0.24} ${-h * 0.5} ${h * 0.36} 0q${h * 0.36} ${h * 0.6} ${-h * 0.12} ${h}Z`, i % 2 ? '#2f6b57' : '#1f4f4c');
   }).join('');
 
-  const { left, right, far: back, near: front } = { left: ROAD_EDGES.left, right: ROAD_EDGES.right, far: RING.y - 68, near: RING.y + 68 };
+  const { left, right } = ROAD_EDGES;
+  const [back, front] = [-1, 1].map((side) => RING.y + (side * (right - left)) / 2);
   const disc = (radius, dx = 0, dy = 0) => Array.from({ length: 72 }, (_, i) => [RING.x + dx + Math.cos((i / 36) * Math.PI) * radius, RING.y + dy + Math.sin((i / 36) * Math.PI) * radius]);
   const arms = (grow, color) => rect(left - grow, -450, right + grow, 790, color) + rect(-1800, back - grow, 3000, front + grow, color);
   // Islands part the lanes where the arms meet the ring.
   const wedge = (dx, dy) => {
     const from = (d, side) => [RING.x + dx * d + dy * side, RING.y + dy * d + dx * side];
     const shape = (tip, base, width, color) => ground([from(tip, 0), from(base, width), from(base, -width)], color);
-    return shape(306, 184, 13, CREAM) + shape(292, 189, 8.5, '#93a85a');
+    return shape(306, 192, 8, CREAM) + shape(290, 197, 4.5, '#93a85a');
   };
-  const centers = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-  const middle = centers.map(([dx, dy]) => [-1, 1].map((side) => line(RING.x + dx * 308 + dy * side * 4, RING.y + dy * 308 + dx * side * 4, RING.x + dx * (dy > 0 ? 430 : 1400) + dy * side * 4, RING.y + dy * (dy > 0 ? 430 : dy ? 800 : 1400) + dx * side * 4, 3.4, YELLOW)).join('')).join('');
+  // Each arm goes from the middle in the direction (dx, dy), for a length.
+  const ARMS = [[0, 1, 430], [0, -1, 800], [1, 0, 1400], [-1, 0, 1400]];
+  const middleLines = ([dx, dy, length]) =>
+    [-4, 4].map((side) => line(RING.x + dx * 308 + dy * side, RING.y + dy * 308 + dx * side, RING.x + dx * length + dy * side, RING.y + dy * length + dx * side, 3.4, YELLOW)).join('');
   // Whoever enters waits at the broken line.
   const waitingLine = (dx, dy) =>
     Array.from({ length: 4 }, (_, i) => {
@@ -73,8 +76,7 @@ export default function canyon() {
     ground(disc(RING.outer + 10), CREAM) +
     arms(0, ROAD) +
     ground(disc(RING.outer), ROAD) +
-    middle +
-    centers.map(([dx, dy]) => wedge(dx, dy) + waitingLine(dx, dy)).join('') +
+    ARMS.map((arm) => middleLines(arm) + wedge(...arm) + waitingLine(...arm)).join('') +
     ground(disc(RING.inner + 9), CREAM) +
     ground(disc(RING.inner), '#c0603e') +
     ground(disc(RING.inner - 8), '#93a85a') +
@@ -121,7 +123,8 @@ export default function canyon() {
     [560, bush(480, 570, 18, sage)],
     [590, rock(452, 600, 24, 22)],
     [604, juniper(410, 620, 84)],
-    [560, bush(706, 560, 18, sage)],
+    [592, post(706, 592, 80, moved(0, 0, 0.62, yieldSign))],
+    [560, bush(740, 560, 18, sage)],
     [630, juniper(760, 640, 96)],
     [600, rock(716, 612, 20, 18, RUST)],
     [640, juniper(300, 650, 110)],

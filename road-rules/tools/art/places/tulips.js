@@ -1,4 +1,4 @@
-import { CREAM, GLASS, INK, band, cloud, createKit, createRandom, fill, moved, poster, wash, ROAD, YELLOW } from '../kit.js';
+import { CREAM, GLASS, INK, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
 import { walk } from '../signs.js';
 
 const RED = ['#b32c2c', '#d8432f', '#f0764c'];
@@ -11,8 +11,7 @@ const colorOf = (i, side) => COLORS[(i + (side > 0 ? 3 : 0)) % COLORS.length];
 const [ROW, GAP] = [40, 13];
 
 export default function tulips() {
-  const kit = createKit('crossing');
-  const { at, ground, rect, line, fir, block, cottage, post, put } = kit;
+  const { at, rect, line, fir, block, cottage, post, put } = createKit('crossing');
   const sky =
     band(0, 50, '#4f9aa6') + wash(38, '#7cb8b3', 6, 3) + wash(84, '#a9d0b8', 6, 8) + wash(128, '#d8dfb4', 5, 6) + wash(162, '#f4dca6', 5, 2) + wash(192, '#f3bd8f', 4, 9);
   const hills =
@@ -43,8 +42,8 @@ export default function tulips() {
     rect(522, -1500, 658, 760, ROAD) +
     [586, 594].map((x) => line(x, 480, x, 760, 3.4, YELLOW) + line(x, 330, x, -1500, 3.4, YELLOW)).join('') +
     Array.from({ length: 7 }, (_, i) => rect(530 + i * 18.4, 362, 540 + i * 18.4, 438, CREAM)).join('') +
-    rect(596, 462, 654, 471, CREAM) +
-    rect(526, 330, 584, 338, CREAM);
+    rect(596, 460, 654, 472, CREAM) +
+    rect(526, 328, 584, 340, CREAM);
   const tulip = (x, y, [shade, body, lit], height) => {
     const [across, down] = at(x, y, 0);
     const scale = at(x + 1, y, 0)[0] - across;

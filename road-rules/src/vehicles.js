@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAINTS, flat, paint, shadow } from './inks.js';
+import { spline } from './motion.js';
 
 // The models face away from the viewer (-z), and stand on y = 0.
 const BALL = new THREE.SphereGeometry(1, 24, 16);
@@ -9,8 +10,6 @@ const WHEEL = new THREE.CylinderGeometry(1, 1, 1, 32).rotateZ(Math.PI / 2);
 const DISC = new THREE.CircleGeometry(1, 28);
 const AROUND = 48;
 
-const curve = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3);
-
 // Each section is [z, half width, bottom, top, squareness]. An ellipse has a squareness of 2.
 function hull(sections, { along = 32, x: middle = 0, sharp = false } = {}) {
   const steps = sharp ? sections.length - 1 : along;
@@ -18,7 +17,7 @@ function hull(sections, { along = 32, x: middle = 0, sharp = false } = {}) {
   const at = (step) => {
     const place = (step / steps) * (sections.length - 1);
     const i = Math.min(sections.length - 2, Math.floor(place));
-    return [0, 1, 2, 3, 4].map((e) => curve(...[-1, 0, 1, 2].map((n) => section(i + n)[e] ?? 2.6), place - i));
+    return [0, 1, 2, 3, 4].map((e) => spline(...[-1, 0, 1, 2].map((n) => section(i + n)[e] ?? 2.6), place - i));
   };
   const positions = [];
   const triangles = [];
@@ -116,9 +115,11 @@ function car({ color }) {
   add(CUBE, plain('chrome'), 0, 9.5, 43.6, [38, 3.6, 2]);
   add(CUBE, plain('chrome'), 0, 9.5, -44, [38, 3.6, 2]);
   add(CUBE, plain('cream'), 0, 15, 42.5, [10, 5, 0.8]);
+  const blinker = (side) => [[24, 21, 36], [22, 22, -40]].map(([x, y, z]) => ({ color: '#ffc23a', at: [side * x, y, z], radius: 4 }));
   const lamps = {
     brake: SIDES.map((side) => ({ color: '#ff5b3a', at: [side * 21, 17, 41], radius: 3.8 })),
-    blink: [{ color: '#ffc23a', at: [-24, 21, 36], radius: 4 }, { color: '#ffc23a', at: [-22, 22, -40], radius: 4 }],
+    blinkLeft: blinker(-1),
+    blinkRight: blinker(1),
   };
   return { model, lamps };
 }
@@ -262,25 +263,17 @@ function ambulance() {
 // The engine comes first, and pulls its tender and three coaches.
 const COACHES = [-102, 92, 286];
 const COACH = 186;
+const SMOKE = [[106, -420, 13], [118, -396, 19], [126, -360, 24], [130, -314, 20], [132, -276, 13]];
+
 function train() {
   const { model, add } = builder();
   const inkIn = (where, [r, g, b]) => `if (${where}) ink = vec3(${r}, ${g}, ${b}) * (light < .16 ? .66 : (light < .72 ? 1. : 1.12));`;
-  const [red, orange] = [[0.74, 0.21, 0.16], [0.91, 0.5, 0.18]];
-  const stripes = inkIn('vPlace.y < 70.', red) + inkIn('vPlace.y > 44. && vPlace.y < 58.', orange) + 'if (abs(vPlace.y - 44.) < 1.2 || abs(vPlace.y - 58.) < 1.2) ink = cream;';
-  const silver = 'if (vPlace.z < -458.) ink = light < .16 ? vec3(.5) : (light < .72 ? vec3(.8, .78, .72) : cream);';
-  const engine = [[-480, 7, 38, 60, 2.4], [-476, 15, 28, 72, 2.4], [-466, 22, 22, 80, 2.6], [-450, 26, 20, 85, 3], [-430, 27, 20, 87, 3], [-292, 27, 20, 87, 3], [-284, 29, 20, 93, 5], [-214, 29, 20, 93, 5], [-210, 28, 22, 91, 5]];
-  add(hull(engine, { along: 120 }), paint(PAINTS.dark, { detail: stripes + silver + pane('vPlace.z > -274. && vPlace.z < -236. && vPlace.y > 62. && vPlace.y < 82. && abs(vPlace.z + 255.) > 1.5') }));
-  add(BALL, plain('cream'), 0, 66, -478, [6.5, 6.5, 5]);
-  add(hull([[-202, 28, 20, 82, 6], [-200, 29, 20, 84, 6], [-112, 29, 20, 84, 6], [-110, 28, 20, 82, 6]], { sharp: true }), paint(PAINTS.dark, { detail: stripes }));
-  for (const front of COACHES) {
-    const windows = pane(
-      `vPlace.y > 46. && vPlace.y < 64. && vPlace.z > ${(front + 12).toFixed(1)} && vPlace.z < ${(front + COACH - 12).toFixed(1)} && fract((vPlace.z - ${(front + 12).toFixed(1)}) / 20.25) > .2`,
-      'fract((vPlace.y + vPlace.z * .9 + 600.) / 20.25) > .66',
-    );
-    const box = [[front, 27, 20, 84, 6], [front + 3, 29, 20, 88, 6], [front + COACH - 3, 29, 20, 88, 6], [front + COACH, 27, 20, 84, 6]];
-    add(hull(box, { sharp: true }), paint(PAINTS.dark, { detail: stripes.replace('vPlace.y > 44. && vPlace.y < 58.', 'vPlace.y > 42. && vPlace.y < 68.') + windows }));
-  }
-  const wheels = (radius, ...places) => {
+  // An orange stripe on red, below a dark roof.
+  const stripes = (low, high) =>
+    inkIn('vPlace.y < 70.', [0.74, 0.21, 0.16]) +
+    inkIn(`vPlace.y > ${low}. && vPlace.y < ${high}.`, [0.91, 0.5, 0.18]) +
+    `if (min(abs(vPlace.y - ${low}.), abs(vPlace.y - ${high}.)) < 1.2) ink = cream;`;
+  const wheels = (radius, places) => {
     for (const z of places) {
       for (const side of SIDES) {
         add(WHEEL, plain('dark'), side * 24, radius, z, [6, radius, radius]);
@@ -288,11 +281,30 @@ function train() {
       }
     }
   };
-  wheels(17, -398, -361, -324);
-  wheels(10, -448, -428, -272, -246, -186, -164, -148, -126, ...COACHES.flatMap((front) => [18, 42, COACH - 42, COACH - 18].map((z) => front + z)));
-  for (const side of SIDES) add(CUBE, plain('chrome'), side * 28.4, 17, -361, [1.6, 3.4, 82]);
+  const coach = (front) => {
+    const [from, to] = [front + 12, front + COACH - 12].map((z) => z.toFixed(1));
+    const windows = pane(
+      `vPlace.y > 46. && vPlace.y < 64. && vPlace.z > ${from} && vPlace.z < ${to} && fract((vPlace.z - ${from}) / 20.25) > .2`,
+      'fract((vPlace.y + vPlace.z * .9 + 600.) / 20.25) > .66',
+    );
+    const box = [[front, 27, 20, 84, 6], [front + 3, 29, 20, 88, 6], [front + COACH - 3, 29, 20, 88, 6], [front + COACH, 27, 20, 84, 6]];
+    add(hull(box, { sharp: true }), paint(PAINTS.dark, { detail: stripes(42, 68) + windows }));
+    wheels(10, [18, 42, COACH - 42, COACH - 18].map((z) => front + z));
+  };
+
+  const nose = 'if (vPlace.z < -458.) ink = light < .16 ? vec3(.5) : (light < .72 ? vec3(.8, .78, .72) : cream);';
+  const cab = pane('vPlace.z > -274. && vPlace.z < -236. && vPlace.y > 62. && vPlace.y < 82. && abs(vPlace.z + 255.) > 1.5');
+  const engine = [[-480, 7, 38, 60, 2.4], [-476, 15, 28, 72, 2.4], [-466, 22, 22, 80, 2.6], [-450, 26, 20, 85, 3], [-430, 27, 20, 87, 3], [-292, 27, 20, 87, 3], [-284, 29, 20, 93, 5], [-214, 29, 20, 93, 5], [-210, 28, 22, 91, 5]];
+  const tender = [[-202, 28, 20, 82, 6], [-200, 29, 20, 84, 6], [-112, 29, 20, 84, 6], [-110, 28, 20, 82, 6]];
+  add(hull(engine, { along: 120 }), paint(PAINTS.dark, { detail: stripes(44, 58) + nose + cab }));
+  add(hull(tender, { sharp: true }), paint(PAINTS.dark, { detail: stripes(44, 58) }));
+  add(BALL, plain('cream'), 0, 66, -478, [6.5, 6.5, 5]);
   add(WHEEL, plain('dark'), 0, 90, -430, [16, 9, 9]);
-  for (const [y, z, size] of [[106, -420, 13], [118, -396, 19], [126, -360, 24], [130, -314, 20], [132, -276, 13]]) add(BALL, plain('cream'), 0, y, z, [size * 0.8, size * 0.72, size * 1.3]);
+  wheels(17, [-398, -361, -324]);
+  for (const side of SIDES) add(CUBE, plain('chrome'), side * 28.4, 17, -361, [1.6, 3.4, 82]);
+  wheels(10, [-448, -428, -272, -246, -186, -164, -148, -126]);
+  COACHES.forEach(coach);
+  for (const [y, z, size] of SMOKE) add(BALL, plain('cream'), 0, y, z, [size * 0.8, size * 0.72, size * 1.3]);
   return { model };
 }
 
@@ -300,23 +312,23 @@ function train() {
 const RAISED = 1.4;
 function gate() {
   const { model, add } = builder();
-  add(CUBE, plain('chrome'), 0, 48, 0, [4.4, 96, 4.4]);
-  add(CUBE, plain('dark'), 0, 9, 0, [13, 18, 11]);
+  add(CUBE, plain('chrome'), 0, 58, 0, [6, 116, 6]);
+  add(CUBE, plain('dark'), 0, 10, 0, [15, 20, 14]);
   for (const side of SIDES) {
-    add(CUBE, plain('dark'), 0, 90, 3, [52, 12, 1]).rotation.z = side * 0.72;
-    add(CUBE, plain('white'), 0, 90, 4, [49, 9, 1]).rotation.z = side * 0.72;
+    add(CUBE, plain('dark'), 0, 114, 4, [72, 17, 1]).rotation.z = side * 0.72;
+    add(CUBE, plain('white'), 0, 114, 5, [68, 13, 1]).rotation.z = side * 0.72;
   }
-  add(CUBE, plain('dark'), 0, 58, 2, [30, 4, 3]);
-  const lamp = (x) => [{ color: '#ff4b33', at: [x, 58, 6], radius: 6.4 }];
-  const lamps = { flash: lamp(-13), flop: lamp(13) };
+  add(CUBE, plain('dark'), 0, 72, 3, [38, 6, 4]);
+  const lamp = (x) => [{ color: '#ff4b33', at: [x, 72, 8], radius: 10 }];
+  const lamps = { flash: lamp(-19), flop: lamp(19) };
   for (const [{ at: [x, y] }] of Object.values(lamps)) {
-    add(BALL, plain('dark'), x, y, 3, [10, 10, 2]);
-    add(BALL, flat('#7a1d1f'), x, y, 5, [6, 6, 1]);
+    add(BALL, plain('dark'), x, y, 4, [15, 15, 2]);
+    add(BALL, flat('#7a1d1f'), x, y, 6, [9.5, 9.5, 1]);
   }
   const arm = new THREE.Object3D();
-  arm.position.set(0, 24, 4);
-  for (let i = 0; i < 8; i++) add(CUBE, plain(i % 2 ? 'white' : 'red'), -11 - i * 11, 0, 0, [11, 6, 2.4], arm);
-  add(CUBE, plain('dark'), 10, 0, 0, [14, 10, 5], arm);
+  arm.position.set(0, 27, 4);
+  for (let i = 0; i < 6; i++) add(CUBE, plain(i % 2 ? 'white' : 'red'), -14 - i * 14, 0, 0, [14, 11, 5], arm);
+  add(CUBE, plain('dark'), 11, 0, 0, [16, 15, 8], arm);
   return { model, lamps, arm };
 }
 

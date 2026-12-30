@@ -11,6 +11,7 @@ const MODELS = {
   'car-side': { model: 'car', color: 'red', heading: 90, above: 0.42, width: 150, height: 74, left: 62, bottom: 12 },
   'car-red': { model: 'car', color: 'red', heading: 0, above: 0.5, width: 106, height: 84, left: 34, bottom: 34 },
   'car-blue': { model: 'car', color: 'blue', heading: -90, above: 0.42, width: 150, height: 74, left: 62, bottom: 12 },
+  people: { model: 'farmer', heading: -130, above: 0.42, width: 104, height: 124, left: 36, bottom: 14 },
   ambulance: { model: 'ambulance', heading: 90, above: 0.42, lit: ['flash'], width: 190, height: 116, left: 78, bottom: 14 },
   bus: { model: 'bus', heading: -90, above: 0.42, lit: ['sign', 'flash'], width: 250, height: 104, left: 96, bottom: 14 },
 };

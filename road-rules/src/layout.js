@@ -50,7 +50,7 @@ function cards(strip, upright, count, gap) {
 // `picture` is where the scene plays, and `choices` are the pictures or cards to choose from.
 // At the end, the picture shrinks to `finale`, and the lesson is on the `board` beside it.
 export function layout(scene, { width, height, insets = { top: 0, right: 0, bottom: 0, left: 0 } }) {
-  const upright = height > width;
+  const upright = height >= width;
   const short = Math.min(width, height);
   const margin = clamp(short * 0.03, 10, 22);
   const gap = clamp(short * 0.028, 10, 20);
