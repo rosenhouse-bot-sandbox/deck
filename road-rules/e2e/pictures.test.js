@@ -136,7 +136,7 @@ test('the lane that a picture turns into is lit up', async () => {
   const pictures = await picturesOn(page);
   const parts = await countColors(
     page,
-    pictures.flatMap((picture) => [FAR_LANE, NEAR_LANE].map((lane) => circleAt(scene, picture, [440, lane + 24], 4, LIT_LANE))),
+    pictures.flatMap((picture) => [FAR_LANE, NEAR_LANE].map((lane) => circleAt(scene, picture, [410, lane], 4, LIT_LANE))),
   );
   const lit = pictures.map((_, i) => [FAR_LANE, NEAR_LANE].filter((_, j) => parts[2 * i + j] > 0.8));
   assert.deepEqual(lit, pictures.map(({ label }) => [scene.options.find((option) => option.label === label).lane]));
@@ -146,12 +146,12 @@ test('the lane that a picture turns into is lit up', async () => {
 test('the line that the player picks is painted on the road, as far as the hill', async () => {
   const { page, context } = await open(browser, { at: '#line' });
   const scene = sceneOf('line');
-  const ends = [-250, 680];
   // Whether the middle of the road is yellow or cream at both ends, and whether the right lane has an arrow.
-  const look = async () => {
+  const look = async (far = 142) => {
+    const ends = [far, 646];
     const [picture] = await picturesOn(page);
     const parts = await countColors(page, [
-      ...[YELLOW, CREAM].flatMap((color) => ends.map((y) => circleAt(scene, picture, [MIDDLE, y], 14, color))),
+      ...[YELLOW, CREAM].flatMap((color) => ends.map((y) => circleAt(scene, picture, [MIDDLE, y], 6, color))),
       circleAt(scene, picture, [RIGHT_LANE, 660], 22, CREAM),
     ]);
     return parts.map((part, i) => part > (i < 4 ? 0.01 : 0.04));
@@ -169,7 +169,7 @@ test('the line that the player picks is painted on the road, as far as the hill'
   await sceneIs(page, 'line', 'choose');
   await pick(page, 'Two solid yellow lines');
   await sceneIs(page, 'line', 'done');
-  assert.deepEqual(await look(), [...both, ...none, false]);
+  assert.deepEqual(await look(CAMERAS.highway.crest + 50), [...both, ...none, false]);
   await context.close();
 });
 

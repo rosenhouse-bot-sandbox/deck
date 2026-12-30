@@ -147,6 +147,7 @@ for (const [kind, file] of [['landscape', 'places/lake'], ['card', 'things/sign-
     const stop = page.locator(`li [data-id=${id}]`);
     await stop.click({ force: true });
     await page.waitForURL(`${GAME}#`);
+    await page.waitForSelector(`li [data-id=${id}]:not(.loading)`);
     await page.unroute(`**/${file}*`, lose);
     await stop.click({ force: true });
     await sceneIs(page, id, 'choose');
