@@ -6,7 +6,7 @@ export const star = (radius, color) =>
 const seal = `<circle r="9.5" fill="${CREAM}"/><circle r="8" fill="${GREEN}"/><path d="M-4 0L-1 3.5L4.5 -3.5" fill="none" stroke="#fff" stroke-width="2.6"/>`;
 
 export function license(stops, finished) {
-  const stars = Array.from({ length: stops }, (_, i) => moved(47 + (i % 3) * 16, 31 + Math.floor(i / 3) * 17, 1, star(7.4, i < finished ? YELLOW : '#d9c7a5')));
+  const stars = Array.from({ length: stops }, (_, i) => moved(46.5 + (i % 5) * 11.4, 32 + Math.floor(i / 5) * 15, 1, star(6, i < finished ? YELLOW : '#d9c7a5')));
   return (
     fill('M0 0H100V66H0Z', CREAM) +
     fill('M0 0H100V16H0Z', '#1f5b6b') +

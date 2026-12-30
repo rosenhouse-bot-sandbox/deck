@@ -63,8 +63,10 @@ jobs:
           - { game: zoomies, browser: webkit }
           - { game: paint-a-fish, browser: chromium }
           - { game: paint-a-fish, browser: webkit }
-          - { game: road-rules, browser: chromium }
-          - { game: road-rules, browser: webkit }
+          - { game: road-rules, browser: chromium, shard: 1/2 }
+          - { game: road-rules, browser: chromium, shard: 2/2 }
+          - { game: road-rules, browser: webkit, shard: 1/2 }
+          - { game: road-rules, browser: webkit, shard: 2/2 }
           - { game: neptune, browser: chromium }
           - { game: neptune, browser: webkit }
     runs-on: ubuntu-latest

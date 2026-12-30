@@ -326,6 +326,7 @@ a, button { cursor: pointer; }
   b { font-weight: 800; font-size: 0.7em; }
   i { width: 0.2em; }
   .left { rotate: -90deg; }
+  .right { rotate: 90deg; }
   .first { position: relative; height: 100%; }
   .first b { position: absolute; right: -0.5em; top: -0.5em; display: grid; place-items: center; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--go); color: #fff; font-size: 0.55em; }
 }

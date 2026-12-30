@@ -23,7 +23,7 @@ const goTo = (page, id) => page.evaluate((id) => (location.hash = id), id);
 
 test('a player makes the whole trip, tries every wrong choice, and the map remembers it', async () => {
   const { page, errors, context } = await open(browser);
-  assert.equal(await finishedStops(page), '0 of 6 stops finished');
+  assert.equal(await finishedStops(page), '0 of 10 stops finished');
   await page.getByRole('link', { name: 'Next: Red light' }).click();
   for (const scene of SCENES) {
     for (const { label, why, id } of wrongs(scene)) {
@@ -46,13 +46,13 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
     await goOn(page);
   }
   await mapIs(page);
-  assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  assert.equal(await finishedStops(page), '10 of 10 stops finished');
   await page.waitForSelector('.prize');
-  assert.equal(await page.locator('.badge').count(), 6);
+  assert.equal(await page.locator('.badge').count(), SCENES.length);
   assert.equal(await page.getByRole('link', { name: 'Play again' }).getAttribute('href'), '#light');
   await page.reload();
   await mapIs(page);
-  assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  assert.equal(await finishedStops(page), '10 of 10 stops finished');
   assert.equal(await page.locator('.prize').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
@@ -78,7 +78,7 @@ test('the scene plays, shows what each picture means, and drives on to the next 
   assert.deepEqual(await mapButton.boundingBox(), place);
   await goOn(page, { force: true });
   await mapIs(page);
-  await sceneIs(page, 'bus', 'intro');
+  await sceneIs(page, SCENES[1].id, 'intro');
   await page.goBack();
   await sceneIs(page, 'light', 'intro');
   assert.deepEqual(errors, []);
@@ -103,7 +103,7 @@ test('a tap on the finished license puts it back on the map', async () => {
   await page.waitForSelector('.prize');
   await page.locator('.prize').tap();
   await page.waitForSelector('.prize', { state: 'detached' });
-  await page.getByRole('link', { name: 'Next: School bus' }).waitFor();
+  await page.getByRole('link', { name: `Next: ${SCENES[1].name}` }).waitFor();
   await context.close();
 });
 
@@ -183,7 +183,7 @@ test('the map fetches the landscape of the stop that its button leads to', async
   await sceneIs(page, 'bus', 'choose');
   await page.goBack();
   await mapIs(page);
-  assert.equal(await page.getByRole('link', { name: 'Next: School bus' }).count(), 1);
+  assert.equal(await page.getByRole('link', { name: `Next: ${SCENES[1].name}` }).count(), 1);
   await page.waitForTimeout(300);
   assert.deepEqual([...fetched].filter((place) => place && !['coast', 'gorge'].includes(place)), []);
   await context.close();
@@ -195,7 +195,7 @@ test('the car still finds its stop when the screen turns while it drives', async
   const carAt = () => page.locator('.car').evaluate(({ style }) => style.translate);
   const { width, height } = page.viewportSize();
   await goTo(page, 'bus');
-  await sceneIs(page, 'bus', 'intro');
+  await sceneIs(page, SCENES[1].id, 'intro');
   await goTo(page, 'drive');
   await mapIs(page);
   await page.setViewportSize({ width: height, height: width });

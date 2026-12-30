@@ -11,11 +11,22 @@ const BORDER = [
   [-124.56, 42.84], [-124.4, 43.1], [-124.2, 43.6], [-124.1, 44.2], [-124.06, 44.8], [-123.97, 45.3], [-123.93, 45.8],
 ].map(([longitude, latitude]) => [(longitude - LONGITUDE[0]) / LONGITUDE[1], (latitude - LATITUDE[0]) / LATITUDE[1]]);
 const RIVER_POINTS = 19; // They come first in BORDER.
-const STOPS = { light: [0.1, 0.14], bus: [0.51, 0.1], sign: [0.77, 0.3], line: [0.83, 0.54], corner: [0.53, 0.81], left: [0.345, 0.36] };
-const LICENSE = [0.235, 0.57];
+const STOPS = {
+  light: [0.08, 0.17],
+  walk: [0.28, 0.25],
+  bus: [0.49, 0.13],
+  siren: [0.69, 0.22],
+  train: [0.89, 0.15],
+  sign: [0.86, 0.47],
+  line: [0.81, 0.74],
+  corner: [0.58, 0.83],
+  circle: [0.61, 0.5],
+  left: [0.37, 0.52],
+};
+const LICENSE = [0.22, 0.79];
 const LICENSE_WIDTH = 100;
-const TREES = [[0.6, 0.27], [0.63, 0.5], [0.67, 0.42], [0.25, 0.8], [0.31, 0.86], [0.86, 0.71], [0.76, 0.75]];
-const PEAKS = [[0.9, 0.14, 0.5], [0.95, 0.19, 0.38]];
+const TREES = [[0.14, 0.45], [0.2, 0.5], [0.17, 0.57], [0.72, 0.66], [0.76, 0.62]];
+const PEAKS = [[0.73, 0.4, 0.5], [0.775, 0.44, 0.38]];
 
 const tree = fill('M0 0L46 -16L36 -20L0 -5Z', INK, 'opacity=".3"') + fill('M0 -44L13 -20H7L18 2H-18L-7 -20H-13Z', '#2f6b66') + fill('M0 -44L13 -20H7L18 2H0Z', '#1d4a50');
 const peak = fill('M-30 24L0 -30L30 24Z', '#5c5480') + fill('M-30 24L0 -30L-4 -6L4 6L-4 24Z', '#fdf6e4') + fill('M0 -30L12 -8L5 -10L2 0L-4 -6Z', '#c6cbdd');

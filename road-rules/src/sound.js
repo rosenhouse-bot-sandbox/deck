@@ -9,6 +9,8 @@ export const SOUNDS = {
   oops: [...honk(0, 0.16), ...honk(0.22, 0.34)],
   done: ['c', 'e', 'g', 'c2'].map((name, i) => note(name, i * 0.1, i === 3 ? 0.6 : 0.3)),
   win: ['c', 'e', 'g', 'e', 'g', 'c2'].map((name, i) => note(name, i * 0.14, i === 5 ? 0.9 : 0.3)),
+  siren: [0, 0.8].flatMap((at) => [{ from: 520, to: 940, at, length: 0.4, level: 0.12 }, { from: 940, to: 520, at: at + 0.4, length: 0.4, level: 0.12 }]),
+  train: [[0, 0.35], [0.5, 0.9]].flatMap(([at, length]) => [311.13, 392, 466.16].map((from) => ({ type: 'triangle', from, to: from * 0.98, at, length, level: 0.12 }))),
   drive: [{ type: 'triangle', from: 90, to: 190, length: 0.7, level: 0.25 }, { type: 'triangle', from: 190, to: 110, at: 0.7, length: 0.7, level: 0.22 }],
 };
 

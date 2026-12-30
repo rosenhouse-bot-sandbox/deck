@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { SCENES } from '../src/scenes/index.js';
+import { SOUNDS } from '../src/sound.js';
 import { engine, launch } from './browser.js';
 import { IPHONE, mapIs, open, pick, sceneIs } from './player.js';
 import { HUB, startPreview } from './preview.js';
@@ -153,22 +155,34 @@ test('a tap counts while another finger rests on the screen, and when the finger
   await context.close();
 });
 
-test('a tap turns on the sound', async () => {
-  const countTones = () => {
-    window.tones = 0;
-    window.OscillatorNode = class extends OscillatorNode {
-      constructor(...details) {
-        super(...details);
-        window.tones++;
-      }
-    };
+const listen = () => {
+  window.tones = [];
+  window.OscillatorNode = class extends OscillatorNode {
+    constructor(context, options) {
+      super(context, options);
+      window.tones.push(options.frequency);
+    }
   };
-  const { page, context } = await open(browser, { init: countTones, at: '#light' });
+};
+
+test('a tap turns on the sound', async () => {
+  const { page, context } = await open(browser, { init: listen, at: '#light' });
   await sceneIs(page, 'light', 'choose');
   await pick(page, 'Stop at the line');
   await sceneIs(page, 'light', 'done');
-  assert.ok((await page.evaluate(() => window.tones)) > 0);
+  assert.ok((await page.evaluate(() => window.tones.length)) > 0);
   await context.close();
+});
+
+test('the ambulance and the train are heard before they are seen', async () => {
+  for (const scene of SCENES.filter(({ sound }) => sound)) {
+    const { page, context } = await open(browser, { init: listen });
+    await page.getByRole('link', { name: scene.name, exact: true }).click();
+    await sceneIs(page, scene.id, 'choose');
+    const heard = await page.evaluate(() => window.tones);
+    for (const { from } of SOUNDS[scene.sound]) assert.ok(heard.includes(from), `${scene.id} at ${from}`);
+    await context.close();
+  }
 });
 
 test('an installed game has no way back to the hub, which is outside of it', async () => {

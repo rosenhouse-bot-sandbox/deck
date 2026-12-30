@@ -61,8 +61,10 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
       button.ariaDisabled = String(quiz.tried.has(i));
       button.classList.toggle('chosen', i === quiz.chosen);
     });
-    if (phase === 'intro') say(scene.title);
-    else if (phase === 'choose') {
+    if (phase === 'intro') {
+      say(scene.title);
+      if (scene.sound) sound.play(scene.sound);
+    } else if (phase === 'choose') {
       sound.play('ask');
       say(scene.title);
       sign.takeDown();

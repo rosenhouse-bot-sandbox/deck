@@ -16,6 +16,7 @@ export const hand = svg(40, `<circle cx="20" cy="20" r="20" fill="${RED}"/><path
 const goArrow = (className) => svg(40, `<circle cx="20" cy="20" r="20" fill="${GREEN}"/><path d="M16 31V20H9L20 8L31 20H24V31Z" fill="#fff"/>`, className);
 export const go = goArrow();
 export const goLeft = goArrow('left');
+export const toTheRight = goArrow('right');
 export const noPassing = svg(
   40,
   `<circle cx="20" cy="20" r="17.5" fill="${CREAM}" stroke="${RED}" stroke-width="5"/><path d="M25 31V24C25 18 15 20 15 13" fill="none" stroke="${INK}" stroke-width="4"/><path d="M15 6.5l-5.5 7.500h11z" fill="${INK}"/><path d="M8 8L32 32" stroke="${RED}" stroke-width="4.5"/>`,

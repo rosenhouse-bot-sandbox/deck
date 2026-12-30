@@ -9,10 +9,10 @@
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
   // Draws a vehicle that turns `heading` degrees, seen from `above` (0 to 1).
-  window.drawModel = async ({ model, color, heading, above, lit, width, height, left, bottom }) => {
+  window.drawModel = async ({ heading, above, lit, width, height, left, bottom, ...details }) => {
     renderer.setSize(width, height);
     const pictures = { stop: await new THREE.TextureLoader().loadAsync('/things/stop.webp') };
-    const { body, shadow, place } = createVehicle({ model, color }, pictures);
+    const { body, shadow, place } = createVehicle(details, pictures);
     // The nearer a point, the lower it is on the picture.
     const lean = new THREE.Matrix4();
     lean.elements[9] = -above;

@@ -14,7 +14,7 @@ const SCREENS = {
   'Steam Deck': { width: 1280, height: 800 },
 };
 // The place in the picture, as [x, y, width, height].
-const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218] };
+const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250] };
 const every = Object.entries(SCREENS).flatMap(([name, screen]) => SCENES.map((scene) => [name, scene.id, screen, scene]));
 
 const right = ({ x, width }) => x + width;

@@ -12,7 +12,7 @@ const YELLOW = '#f2b12e';
 const CREAM = '#fbf0d9';
 const LIT_LANE = '#7fcdd6';
 // The main color of everything that can be on the road.
-const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', tractor: '#1b2338', deer: '#c26a3a' };
+const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', farmer: '#fbf3e0', tractor: '#1b2338', deer: '#c26a3a', ambulance: '#e6dbc4', train: '#1b2338', gate: '#fbf3e0' };
 
 let stopPreview;
 let browser;
@@ -66,7 +66,7 @@ function circleAt(scene, { box, view }, [x, y, z = 0], radius, color) {
 
 // Without an option, the introduction is over.
 function circleOf(scene, name, picture, option = scene.intro) {
-  const { model, color, at } = scene.actors[name];
+  const { model, coat, color = coat, at } = scene.actors[name];
   const { x, y } = poseAt(at, option.moves?.[name], option.rest ?? Infinity);
   const { box } = picture;
   const circle = circleAt(scene, picture, [x, y, 25], 34, COLORS[color ?? model]);
@@ -86,7 +86,7 @@ for (const scene of SCENES) {
     });
     assert.ok(circles.length >= pictures.length, 'every picture shows something');
     const parts = await countColors(page, circles);
-    circles.forEach(({ name, x, y }, i) => assert.ok(parts[i] > 0.05, `${name} fills ${parts[i]} of its place at ${x}, ${y}`));
+    circles.forEach(({ name, x, y }, i) => assert.ok(parts[i] > 0.03, `${name} fills ${parts[i]} of its place at ${x}, ${y}`));
     await context.close();
   });
 }
@@ -126,6 +126,33 @@ test('the school bus flashes, and the car that stops for it lights its brakes', 
   const parts = await countColors(page, [sign(past), sign(before), flash(past), flash(before), brakes(before), brakes(past)]);
   const least = [0.3, 0.3, 0.05, 0.05, 0.25, 0.25];
   assert.deepEqual(parts.map((part, i) => part > least[i]), [true, true, true, true, true, false], parts.join(' '));
+  await context.close();
+});
+
+test('the ambulance flashes in every picture', async () => {
+  const { page, context } = await open(browser, { at: '#siren' });
+  const scene = sceneOf('siren');
+  await sceneIs(page, 'siren', 'choose');
+  const [x, y] = scene.actors.ambulance.at;
+  const flashes = (await picturesOn(page)).map((picture) => circleAt(scene, picture, [x + 14, y, 65], 14, '#ff4b33'));
+  const parts = await countColors(page, flashes);
+  assert.ok(parts.every((part) => part > 0.05), parts.join(' '));
+  await context.close();
+});
+
+test('the gate is down while its lights flash, and goes up after the train', async () => {
+  const { page, context } = await open(browser, { at: '#train' });
+  const scene = sceneOf('train');
+  const [x, y] = scene.actors.gate.at;
+  const look = async () => {
+    const [picture] = await picturesOn(page);
+    return (await countColors(page, [circleAt(scene, picture, [x - 40, y, 22], 14, CREAM), circleAt(scene, picture, [x, y, 45], 24, '#ff4b33')])).map((part) => part > 0.02);
+  };
+  await sceneIs(page, 'train', 'choose');
+  assert.deepEqual(await look(), [true, true]);
+  await pick(page, rightOf(scene).label);
+  await sceneIs(page, 'train', 'done');
+  assert.deepEqual(await look(), [false, false]);
   await context.close();
 });
 

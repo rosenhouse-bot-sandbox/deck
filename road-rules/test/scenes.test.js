@@ -3,7 +3,7 @@ import { CAMERAS } from '../src/cameras.js';
 import { marksFor } from '../src/marks.js';
 import { DOWN, LEFT, RIGHT, UP, poseAt } from '../src/motion.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
-import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, ROAD_EDGES, STOP_LINE } from '../src/road.js';
+import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, RING, ROAD_EDGES, STOP_LINE } from '../src/road.js';
 import { SIZES } from './sizes.js';
 
 const STEP = 0.05;
@@ -129,6 +129,83 @@ test('the red car stays before the bus while the bus flashes and the child cross
   const past = optionOf('bus', 'past');
   expect(at(scene, past, 'red', past.oops.time).x).toBeGreaterThan(busFront);
   expect(at(scene, past, 'kid', 0.5).y).toBeGreaterThan(at(scene, past, 'kid', past.oops.time).y);
+});
+
+test('the red car waits before the stripes until the people are across', () => {
+  const scene = sceneOf('walk');
+  const stripes = 438;
+  const front = (id, time) => at(scene, optionOf('walk', id), 'red', time).y - SIZES.car[0];
+  const { end } = optionOf('walk', 'before');
+  const across = times(end).find((time) => ['kid', 'farmer'].every((name) => at(scene, optionOf('walk', 'before'), name, time).x < MIDDLE));
+  for (const time of times(across)) expect(front('before', time)).toBeGreaterThan(stripes);
+  expect(front('before', end)).toBeLessThan(ROAD_EDGES.far);
+  expect(front('on', optionOf('walk', 'on').rest)).toBeLessThan(stripes);
+});
+
+test('everyone stands on the right side of the road until the ambulance is past', () => {
+  const scene = sceneOf('siren');
+  const option = optionOf('siren', 'right');
+  const place = (name, time) => at(scene, option, name, time);
+  const [, halfCar] = SIZES.car;
+  const meets = times(option.end).filter((time) => place('ambulance', time).x + SIZES.ambulance[0] > place('blue', time).x - SIZES.car[0]);
+  const isPast = (time) => place('ambulance', time).x - SIZES.ambulance[0] > place('red', time).x + SIZES.car[0];
+  const passing = meets.filter((time) => !isPast(time));
+  expect(passing.length).toBeGreaterThan(5);
+  for (const time of passing) {
+    expect(place('red', time)).toMatchObject({ moving: false });
+    expect(place('red', time).y - halfCar).toBeGreaterThan(ROAD_EDGES.near);
+    expect(place('blue', time).y + halfCar).toBeLessThan(ROAD_EDGES.far);
+  }
+  expect(isPast(option.end)).toBe(true);
+  expect(place('red', option.end).moving).toBe(true);
+});
+
+test('the red car waits behind the gate until the train is gone, the lights are off and the gate is up', () => {
+  const scene = sceneOf('train');
+  const option = optionOf('train', 'wait');
+  const gateLine = scene.actors.gate.at[1];
+  const front = ({ id }, time) => at(scene, optionOf('train', id), 'red', time).y - SIZES.car[0];
+  const starts = option.moves.red[1].begin;
+  for (const time of times(starts)) expect(front(option, time)).toBeGreaterThan(gateLine);
+  expect(at(scene, option, 'train', starts).x + SIZES.train[0]).toBeLessThan(ROAD_EDGES.left);
+  for (const gate of ['gate', 'farGate']) {
+    expect(option.lights[gate].flash[1]).toBeLessThan(starts);
+    expect(poseAt(scene.actors[gate].at, scene.intro.moves[gate], 0).raised).toBe(1);
+    expect(poseAt(scene.actors[gate].at, scene.intro.moves[gate], scene.intro.time).raised).toBe(0);
+    expect(at(scene, option, gate, option.lights[gate].flash[1] - 0.1).raised).toBe(0);
+    expect(at(scene, option, gate, starts).raised).toBe(1);
+  }
+  expect(front(option, option.end)).toBeLessThan(ROAD_EDGES.far);
+  const around = optionOf('train', 'around');
+  expect(at(scene, around, 'red', around.oops.time).x).toBeLessThan(MIDDLE);
+});
+
+describe('in the roundabout', () => {
+  const scene = sceneOf('circle');
+  // How far counterclockwise something goes around the middle, in degrees.
+  const goesAround = (id, name, end) => {
+    const option = optionOf('circle', id);
+    const angles = times(end)
+      .map((time) => at(scene, option, name, time))
+      .filter(({ x, y }) => Math.hypot(x - RING.x, y - RING.y) < RING.outer)
+      .map(({ x, y }) => (Math.atan2(RING.y - y, x - RING.x) * 180) / Math.PI);
+    return angles.slice(1).reduce((sum, angle, i) => sum + ((((angle - angles[i]) % 360) + 540) % 360) - 180, 0);
+  };
+  const { oops: wrongWay } = optionOf('circle', 'left');
+
+  test('only the wrong way is clockwise', () => {
+    const { end } = optionOf('circle', 'wait');
+    expect(goesAround('wait', 'red', end)).toBeGreaterThan(90);
+    expect(goesAround('wait', 'blue', end)).toBeGreaterThan(90);
+    expect(goesAround('left', 'red', wrongWay.time)).toBeLessThan(0);
+  });
+
+  test('the car inside goes first', () => {
+    const isInside = (id, time) => Math.hypot(at(scene, optionOf('circle', id), 'red', time).x - RING.x, at(scene, optionOf('circle', id), 'red', time).y - RING.y) < RING.outer + SIZES.car[0];
+    const bluePasses = times(6).find((time) => at(scene, optionOf('circle', 'wait'), 'blue', time).x > RING.x + RING.inner);
+    for (const time of times(bluePasses)) expect(isInside('wait', time)).toBe(false);
+    expect(isInside('push', optionOf('circle', 'push').oops.time)).toBe(true);
+  });
 });
 
 test('without signs, the car on the right goes first', () => {

@@ -26,3 +26,13 @@ export const oneWay =
   `<rect x="-60" y="-20" width="120" height="40" rx="4" fill="#fff"/><rect x="-58" y="-18" width="116" height="36" rx="3" fill="${BLACK}"/>` +
   fill('M-54 0 L-32 -14 V-9.5 H52 V9.5 H-32 V14 Z', '#fff') +
   letters('ONE WAY', 14, 8, 5.2, BLACK);
+
+const WALKER =
+  '<circle cx="3" cy="-27" r="5.4"/><path d="M3 -20C8 -20 10 -17 10 -13L11 -5L19 0L17 4L7 0L5 -6L4 4L11 14L14 28H8L5 17L-3 8L-7 18L-16 28L-20 24L-12 14L-6 -2L-5 -11L-11 -6L-13 3L-17 2L-15 -9L-4 -19C-2 -20 0 -20 3 -20Z"/>';
+export const walk = diamond(`<g fill="${BLACK}">${WALKER}</g>`);
+const around = `<path d="M-6 -24A24 24 0 0 0 -25 4" fill="none" stroke="${BLACK}" stroke-width="7"/>` + fill('M-32 1L-17 5L-28 18Z', BLACK);
+export const circle = diamond([0, 120, 240].map((angle) => `<g transform="rotate(${angle})">${around}</g>`).join(''));
+const plank = (angle, ink, width, length) => `<rect transform="rotate(${angle})" x="${-length / 2}" y="${-width / 2}" width="${length}" height="${width}" rx="2" fill="${ink}"/>`;
+const lamp = (x, color, glow) => `<circle cx="${x}" cy="34" r="16" fill="${BLACK}"/>${glow ? `<circle cx="${x}" cy="34" r="19" fill="${color}" opacity=".35"/>` : ''}<circle cx="${x}" cy="34" r="10.5" fill="${color}"/>`;
+export const crossbuck =
+  fill('M-3 0H3V56H-3Z', '#7e7f86') + [-42, 42].map((angle) => plank(angle, BLACK, 21, 94) + plank(angle, '#fff', 16, 89)).join('') + `<rect x="-24" y="30" width="48" height="8" fill="${BLACK}"/>` + lamp(-24, '#ff4b33', true) + lamp(24, '#7a1d1f');
