@@ -185,11 +185,14 @@ test('each card paints its own line', () => {
   for (const { line, card } of sceneOf('line').options) expect(card).toBe(`line-${line}`);
 });
 
-test('a truck comes over the hill before the player chooses a line', () => {
+test('a truck is on the hill when the player chooses a line', () => {
   const { actors, intro } = sceneOf('line');
+  const { crest } = CAMERAS.highway;
   const truck = (time) => poseAt(actors.truck.at, intro.moves.truck, time);
-  expect(truck(0).y).toBeLessThan(CAMERAS.highway.crest);
-  expect(truck(intro.time)).toMatchObject({ x: LEFT_LANE, y: 900 });
+  expect(truck(0).y).toBeLessThan(crest - 500);
+  expect(truck(intro.time)).toMatchObject({ x: LEFT_LANE, y: actors.truck.at[1] });
+  expect(actors.truck.at[1]).toBeGreaterThan(crest - 100);
+  expect(actors.truck.at[1]).toBeLessThan(crest);
 });
 
 test('the driver slows down for the deer only with the deer sign', () => {

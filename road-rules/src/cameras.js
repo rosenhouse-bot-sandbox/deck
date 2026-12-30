@@ -9,7 +9,7 @@ export const CAMERAS = {
   crossing: { x0: 590, h0: 200, height: 360, focal: 473, distance: 962, low: 0.74 },
   street: { x0: 590, h0: 268, height: 330, focal: 520, distance: 980, low: 0.86 },
   roadside: { x0: 590, h0: 92, height: 303, focal: 886, distance: 980, low: 0.76 },
-  highway: { x0: 591, h0: 235, height: 204.5, focal: 800, distance: 1000, low: 0.7, crest: -878 },
+  highway: { x0: 591, h0: 235, height: 204.5, focal: 800, distance: 1000, low: 0.7, crest: -300 },
 };
 
 export function project(camera, x, y, z = 0) {

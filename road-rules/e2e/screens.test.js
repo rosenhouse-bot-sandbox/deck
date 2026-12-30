@@ -59,6 +59,7 @@ for (const [name, device] of Object.entries(SCREENS)) {
       await sceneIs(page, scene.id, 'choose');
       await pick(page, rightOf(scene).label);
       await sceneIs(page, scene.id, 'done');
+      await page.waitForSelector('.lesson:not([inert])');
       await assertFits(page, `${scene.id} is done`);
     }
     assert.deepEqual(errors, []);

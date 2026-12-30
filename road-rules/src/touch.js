@@ -4,10 +4,11 @@ export function clickOnTouch(root) {
     'touchend',
     (event) => {
       for (const { target, clientX, clientY } of event.changedTouches) {
-        const pressed = target.closest('a, button, section');
-        if (!pressed?.contains(document.elementFromPoint(clientX, clientY))) continue;
+        const under = document.elementFromPoint(clientX, clientY);
+        const pressed = target.closest('a, button') ?? under;
+        if (!pressed?.contains(under)) continue;
         event.preventDefault();
-        pressed.click();
+        pressed.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       }
     },
     { passive: false },

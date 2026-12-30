@@ -16,8 +16,9 @@ const VIEWER = 940;
 const CREST = CAMERAS.highway.crest;
 const DESCENT = 0.24;
 
+const LIT_LANE = '#7fcdd6';
 const DEER = { width: 172, height: 140, foot: [60, 136], scale: 0.58 };
-const SIGNAL = { width: 64, height: 184, foot: [32, 184] };
+export const SIGNAL = { width: 64, height: 184, foot: [32, 184] };
 
 export const THINGS = ['stop', 'deer', 'signal-red', 'signal-green'];
 
@@ -88,7 +89,7 @@ function createLanes(options) {
   const meshes = Object.fromEntries(
     [...new Set(options.map(({ lane }) => lane).filter(Boolean))].map((lane) => {
       const [far, near] = [lane - LANE_WIDTH / 2, lane + LANE_WIDTH / 2];
-      return [lane, onGround([[[left, far], [right, far], [right, near], [left, near]]], YELLOW)];
+      return [lane, onGround([[[left, far], [right, far], [right, near], [left, near]]], LIT_LANE)];
     }),
   );
   return {

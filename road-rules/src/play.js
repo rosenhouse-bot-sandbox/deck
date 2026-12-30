@@ -40,6 +40,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
   let opened = [];
   let ending = 0;
   let clock = 0;
+  let hasChosen = false;
 
   const isCards = () => Boolean(scene.options[0].card);
   const usesButtons = () => document.body.dataset.input === 'buttons';
@@ -66,6 +67,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
       say(scene.title);
       sign.takeDown();
     } else if (phase === 'play') {
+      hasChosen = true;
       sound.play('pick');
       if (scene.signSpot) sign.putUp(buttons[quiz.chosen], signBox());
     } else if (phase === 'oops') {
@@ -146,16 +148,16 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
     if (scene.signSpot) sign.move(signBox());
   }
 
-  // A hand shows a finger what it can press.
+  // Until the first choice, a hand shows a finger what it can press.
   function hint() {
     const cards = isCards();
     const turn = Math.floor(quiz.time / HINT_TIME) - 1;
     const rounds = cards ? turn / scene.options.length : quiz.rounds;
     const i = cards ? turn % scene.options.length : quiz.showing ?? -1;
-    pointer.classList.toggle('shown', quiz.open && !usesButtons() && !quiz.tried.size && i >= 0 && rounds < MOST_HINTS);
+    pointer.classList.toggle('shown', quiz.open && !usesButtons() && !hasChosen && i >= 0 && rounds < MOST_HINTS);
     if (quiz.phase !== 'choose') return;
     const { x, y, width, height } = boxes.choices[Math.max(0, i)];
-    pointer.style.translate = `${x + width * (cards ? 0.5 : 0.82)}px ${y + height * (cards ? 0.62 : 0.72)}px`;
+    pointer.style.translate = `${x + width * (cards ? 0.5 : 0.16)}px ${y + height * (cards ? 0.62 : 0.4)}px`;
   }
 
   // A tap chooses, or else skips to the choice.

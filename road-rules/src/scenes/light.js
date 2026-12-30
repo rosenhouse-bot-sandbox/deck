@@ -11,8 +11,8 @@ export default {
   title: 'What does the red car do?',
   picture: 'coast',
   camera: 'crossing',
-  wide: [392, 140, 400, 590],
-  near: [440, 350, 330, 330],
+  wide: [392, 90, 400, 590],
+  near: [440, 296, 330, 384],
   ask: [623, 500],
   signal: { x: 728, y: 316, size: 0.86 },
   actors: {

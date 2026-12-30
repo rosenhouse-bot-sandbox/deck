@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { WORLD } from '../src/cameras.js';
+import { WORLD, project } from '../src/cameras.js';
 import { crop, layout } from '../src/layout.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
+import { SIGNAL } from '../src/world.js';
 
 const NOTCH = { top: 0, right: 47, bottom: 21, left: 47 };
 const SCREENS = {
@@ -59,6 +60,16 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     };
     for (const box of [picture, finale]) shows(crop(box, scene, { whole: true }));
     if (!isCards) for (const choice of choices) shows(crop(choice, scene));
+  });
+
+  test.runIf(scene.signal)('every picture shows the whole traffic light', () => {
+    const { x, y, size } = scene.signal;
+    const foot = project(scene.camera, x, y);
+    for (const choice of choices) {
+      const view = crop(choice, scene);
+      expect(foot.y - SIGNAL.height * size).toBeGreaterThan(view.y);
+      expect(foot.x + (SIGNAL.width / 2) * size).toBeLessThan(right(view));
+    }
   });
 
   test('the landmark is in the picture', () => {

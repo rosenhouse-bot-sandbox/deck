@@ -9,11 +9,11 @@ const CURB = [600, 304];
 export default {
   id: 'bus',
   name: 'School bus',
-  title: 'Where does the red car stop?',
+  title: 'What does the red car do?',
   picture: 'gorge',
   camera: 'street',
-  wide: [404, 96, 380, 540],
-  near: [404, 400, 380, 230],
+  wide: [390, 190, 396, 440],
+  near: [390, 400, 396, 230],
   ask: [454, 474],
   actors: {
     bus: { model: 'bus', at: [...BUS, LEFT] },

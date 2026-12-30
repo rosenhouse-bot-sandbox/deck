@@ -9,8 +9,8 @@ export const PALM =
 
 export const equals = '<b>=</b>';
 export const space = '<i></i>';
-export const one = '<span class="one">1</span>';
 export const thing = (name) => `<img src="./things/${name}.webp" alt="">`;
+export const first = (name) => `<span class="first">${thing(name)}<b>1</b></span>`;
 export const light = (color) => svg(34, `<rect width="34" height="34" rx="5" fill="${INK}"/><circle cx="17" cy="17" r="11.5" fill="${LIGHTS[color]}"/>`);
 export const hand = svg(40, `<circle cx="20" cy="20" r="20" fill="${RED}"/><path d="${PALM}" fill="#fff"/>`);
 const goArrow = (className) => svg(40, `<circle cx="20" cy="20" r="20" fill="${GREEN}"/><path d="M16 31V20H9L20 8L31 20H24V31Z" fill="#fff"/>`, className);

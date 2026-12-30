@@ -2,7 +2,8 @@ import { DOWN, UP, leg, straight } from '../motion.js';
 import { equals, noPassing, thing } from '../pictograms.js';
 import { LEFT_LANE, RIGHT_LANE } from '../road.js';
 
-const BEYOND_THE_HILL = [LEFT_LANE, -1500];
+const BEYOND_THE_HILL = [LEFT_LANE, -900];
+const ON_THE_HILL = [LEFT_LANE, -380];
 const BEHIND = [RIGHT_LANE, 570];
 
 // The red car trusts the line, passes the tractor, and meets a truck.
@@ -15,7 +16,7 @@ const passes = (line, why) => ({
   why,
   moves: {
     red: [leg(0.7, 1.9, straight(BEHIND, [LEFT_LANE, 545]))],
-    truck: [leg(0.6, 2.5, straight(BEYOND_THE_HILL, [LEFT_LANE, 436]), 'stop')],
+    truck: [leg(0.6, 2.5, straight(ON_THE_HILL, [LEFT_LANE, 436]), 'stop')],
   },
 });
 
@@ -29,12 +30,12 @@ export default {
   near: [392, 300, 400, 380],
   ask: [552, 590],
   actors: {
-    truck: { model: 'truck', at: [...BEYOND_THE_HILL, DOWN] },
+    truck: { model: 'truck', at: [...ON_THE_HILL, DOWN] },
     tractor: { model: 'tractor', at: [RIGHT_LANE, 410, UP] },
     red: { model: 'car', color: 'red', at: [...BEHIND, UP] },
   },
-  // A truck shows that the hill hides what comes.
-  intro: { time: 3, moves: { truck: [leg(0.2, 3, straight(BEYOND_THE_HILL, [LEFT_LANE, 900]), 'start')] } },
+  // The truck waits where the hill still hides most of it.
+  intro: { time: 1.6, moves: { truck: [leg(0.2, 1.6, straight(BEYOND_THE_HILL, ON_THE_HILL), 'stop')] } },
   options: [
     { label: 'Broken yellow line', ...passes('broken', 'A truck! That line lets cars pass.') },
     {
@@ -45,7 +46,7 @@ export default {
       right: true,
       end: 4.2,
       lights: { red: { brake: [0.9, 2.6] } },
-      moves: { truck: [leg(0.7, 4.4, straight(BEYOND_THE_HILL, [LEFT_LANE, 900]), 'start')] },
+      moves: { truck: [leg(0.7, 4.4, straight(ON_THE_HILL, [LEFT_LANE, 900]), 'start')] },
     },
     { label: 'Broken white line', oneWay: true, ...passes('white', 'A truck! White is for lanes that go the same way.') },
   ],

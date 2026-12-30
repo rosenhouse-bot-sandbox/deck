@@ -10,6 +10,7 @@ import { startPreview } from './preview.js';
 
 const YELLOW = '#f2b12e';
 const CREAM = '#fbf0d9';
+const LIT_LANE = '#7fcdd6';
 // The main color of everything that can be on the road.
 const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', tractor: '#1b2338', deer: '#c26a3a' };
 
@@ -135,7 +136,7 @@ test('the lane that a picture turns into is lit up', async () => {
   const pictures = await picturesOn(page);
   const parts = await countColors(
     page,
-    pictures.flatMap((picture) => [FAR_LANE, NEAR_LANE].map((lane) => circleAt(scene, picture, [440, lane + 24], 4, YELLOW))),
+    pictures.flatMap((picture) => [FAR_LANE, NEAR_LANE].map((lane) => circleAt(scene, picture, [440, lane + 24], 4, LIT_LANE))),
   );
   const lit = pictures.map((_, i) => [FAR_LANE, NEAR_LANE].filter((_, j) => parts[2 * i + j] > 0.8));
   assert.deepEqual(lit, pictures.map(({ label }) => [scene.options.find((option) => option.label === label).lane]));
@@ -145,7 +146,7 @@ test('the lane that a picture turns into is lit up', async () => {
 test('the line that the player picks is painted on the road, as far as the hill', async () => {
   const { page, context } = await open(browser, { at: '#line' });
   const scene = sceneOf('line');
-  const ends = [-700, 680];
+  const ends = [-250, 680];
   // Whether the middle of the road is yellow or cream at both ends, and whether the right lane has an arrow.
   const look = async () => {
     const [picture] = await picturesOn(page);

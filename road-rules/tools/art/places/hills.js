@@ -1,3 +1,4 @@
+import { CAMERAS } from '../../../src/cameras.js';
 import { CREAM, INK, ROAD, cloud, createKit, fill, moved, poster } from '../kit.js';
 
 const SHADOW = 'opacity=".26"';
@@ -47,16 +48,17 @@ export default function hills() {
     [435, 346, 170, 122, deep],
     [591, 344, 110, 74, bright.map(([up, color]) => [up * 1.1, color])],
   ];
+  const valley = fill('M-10 390 Q300 336 591 334 Q880 336 1190 386 V850 H-10Z', '#b98a52');
   const slopes =
-    fill('M-10 390 Q300 324 591 322 Q880 324 1190 386 V850 H-10Z', '#d9a24e') +
-    fill('M-10 560 Q330 420 567 340 L495 660 L455 850 H-10Z', '#e7b765') +
-    fill('M1190 540 Q840 400 621 334 L695 660 L735 850 H1190Z', '#c48a3a') +
+    fill('M-10 470 Q300 362 591 357 Q880 362 1190 462 V850 H-10Z', '#d9a24e') +
+    fill('M-10 600 Q330 450 548 364 L495 660 L455 850 H-10Z', '#e7b765') +
+    fill('M1190 580 Q840 440 634 362 L695 660 L735 850 H1190Z', '#c48a3a') +
     fill('M-10 730 Q160 640 380 700 L330 850 H-10Z', '#d9a24e') +
     fill('M1190 720 Q1010 640 830 700 L870 850 H1190Z', '#b57a30');
-  const along = (x0, x1, color) => rect(x0, -878, x1, 780, color);
+  const along = (x0, x1, color) => rect(x0, CAMERAS.highway.crest, x1, 780, color);
   const road = along(509, 673, '#b07c38') + along(523, 659, ROAD) + along(529, 534, CREAM) + along(648, 653, CREAM);
   const junipers = [[461, 372, 0.55], [429, 392, 0.75], [729, 376, 0.62], [761, 408, 0.8], [230, 420, 0.9], [176, 446, 1.1], [60, 470, 1], [960, 430, 0.9], [1030, 470, 1.15], [1130, 452, 0.9]];
   const sages = [[495, 424, 0.7], [419, 500, 1], [725, 470, 0.9], [763, 560, 1.2], [437, 610, 1.3], [745, 660, 1.2], [320, 560, 1.1], [240, 660, 1.4], [100, 580, 1.2], [60, 740, 1.6], [900, 570, 1.1], [1010, 640, 1.4], [1120, 570, 1.2], [930, 760, 1.6]];
   const plants = [...junipers.map((place) => [...place, juniper]), ...sages.map((place) => [...place, sage])];
-  return poster(sky + clouds + ridge + painted.map((each, i) => hill(...each, i)).join('') + slopes + road + plants.map((plant) => moved(...plant)).join(''), 9);
+  return poster(sky + clouds + ridge + painted.map((each, i) => hill(...each, i)).join('') + valley + slopes + road + plants.map((plant) => moved(...plant)).join(''), 9);
 }

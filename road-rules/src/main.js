@@ -61,7 +61,8 @@ function openMap(isOnTheWay) {
   // The way back must not lead to the drive.
   if (isOnTheWay) history.replaceState(null, '', '#');
   const next = progress.next(lastScene);
-  const stop = !isOnTheWay && lastScene && !progress.has(lastScene) ? lastScene : next;
+  const isUnfinished = lastScene && !progress.has(lastScene);
+  const stop = isUnfinished && !isOnTheWay ? lastScene : next;
   stage.load(sceneOf(stop)).catch(console.warn);
   if (hasWon) {
     hasWon = false;

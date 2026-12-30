@@ -15,7 +15,7 @@ export default {
   title: 'How do you turn left?',
   picture: 'city',
   camera: 'crossing',
-  wide: [370, 90, 440, 700],
+  wide: [370, 0, 440, 664],
   near: [392, 328, 360, 336],
   ask: [623, 500],
   signal: { x: 722, y: 312, size: 0.72 },
@@ -81,5 +81,5 @@ export default {
       marks: (draw) => stopFirst(draw) + arrowInto(draw, NEAR_LANE, 478),
     },
   ],
-  lesson: { text: 'Red light: stop and wait. Then turn left into the nearest lane of a one-way street.', picture: light('red') + equals + hand + goLeft },
+  lesson: { text: 'One-way street: stop on red, then turn left into the near lane.', picture: light('red') + equals + hand + goLeft },
 };

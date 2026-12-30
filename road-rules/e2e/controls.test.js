@@ -116,7 +116,7 @@ test('a keyboard plays a scene, and Escape goes back', async () => {
   await context.close();
 });
 
-test('the hand shows a finger what to do, but not a controller', async () => {
+test('until the first choice, a hand shows a finger what to do, but not a controller', async () => {
   const { page, context } = await open(browser, { device: IPHONE, init: connectPad, at: '#sign' });
   const hand = page.locator('.pointer.shown');
   await sceneIs(page, 'sign', 'choose');
@@ -127,6 +127,11 @@ test('the hand shows a finger what to do, but not a controller', async () => {
   assert.equal(await hand.count(), 0);
   await page.touchscreen.tap(250, 30);
   await hand.waitFor();
+  await pick(page, 'Winding road sign');
+  await page.evaluate(() => (location.hash = 'line'));
+  await sceneIs(page, 'line', 'choose');
+  await page.waitForTimeout(3000);
+  assert.equal(await hand.count(), 0);
   await context.close();
 });
 

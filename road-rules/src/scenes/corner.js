@@ -1,11 +1,11 @@
 import { LEFT, RIGHT, UP, leg, straight } from '../motion.js';
-import { equals, one, thing } from '../pictograms.js';
+import { first, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE, RIGHT_LANE } from '../road.js';
 
 const YELLOW = [452, NEAR_LANE];
 const BLUE = [712, FAR_LANE];
 const RED = [RIGHT_LANE, 545];
-const why = 'Look to your right!';
+const why = 'Look to the right!';
 
 export default {
   id: 'corner',
@@ -13,7 +13,7 @@ export default {
   title: 'Who goes first?',
   picture: 'lake',
   camera: 'crossing',
-  wide: [380, 90, 420, 580],
+  wide: [380, 72, 420, 580],
   near: [404, 416, 372, 236],
   ask: [590, 402],
   actors: {
@@ -41,7 +41,7 @@ export default {
         red: [leg(0, 1.5, straight(RED, [RIGHT_LANE, 215]))],
         blue: [leg(0.2, 0.8, straight(BLUE, [694, FAR_LANE]))],
       },
-      marks: (draw) => draw.arrow([[RIGHT_LANE, 470], [RIGHT_LANE, 384]]) + draw.first(562, 604),
+      marks: (draw) => draw.arrow([[RIGHT_LANE, 470], [RIGHT_LANE, 384]]) + draw.first(580, 590),
       look: (draw) => draw.look([[640, 470], [690, 460], [700, 424]], 700, FAR_LANE),
     },
     {
@@ -70,8 +70,8 @@ export default {
         red: [leg(1.4, 2.9, straight(RED, [RIGHT_LANE, -80]), 'start')],
         yellow: [leg(2.7, 4.3, straight(YELLOW, [860, NEAR_LANE]), 'start')],
       },
-      marks: (draw) => draw.arrow([[644, FAR_LANE], [574, FAR_LANE]]) + draw.first(752, 492),
+      marks: (draw) => draw.arrow([[644, FAR_LANE], [574, FAR_LANE]]) + draw.first(738, 474),
     },
   ],
-  lesson: { text: 'No signs? The car on the right goes first.', picture: thing('car-red') + thing('car-blue') + equals + one },
+  lesson: { text: 'No signs? The car on the right goes first.', picture: thing('car-red') + first('car-blue') },
 };

@@ -83,11 +83,10 @@ export function crop(size, scene, { whole = false } = {}) {
   const target = whole || hasLandscape(size, scene) ? wide : near;
   const scale = whole ? least : Math.max(least, fit(size, target));
   const [width, height] = [size.width / scale, size.height / scale];
-  // A whole picture leaves out the empty road in front first, because the landscape is at the top.
-  const y = whole ? near[1] + near[3] - height : target[1] + (target[3] - height) / 2;
   return {
     x: clamp(target[0] + target[2] / 2 - width / 2, 0, WORLD.width - width),
-    y: clamp(y, 0, WORLD.height - height),
+    // The landscape is at the top, so the empty road in front gets no extra room.
+    y: clamp(target[1] + target[3] - height, 0, WORLD.height - height),
     width,
     height,
   };

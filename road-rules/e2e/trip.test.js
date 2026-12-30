@@ -49,8 +49,7 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
   assert.equal(await finishedStops(page), '6 of 6 stops finished');
   await page.waitForSelector('.prize');
   assert.equal(await page.locator('.badge').count(), 6);
-  await page.locator('.prize').click();
-  await page.waitForSelector('.license:not(.prize)');
+  assert.equal(await page.getByRole('link', { name: 'Play again' }).getAttribute('href'), '#light');
   await page.reload();
   await mapIs(page);
   assert.equal(await finishedStops(page), '6 of 6 stops finished');
@@ -93,6 +92,35 @@ test('a tap on the introduction skips it, and chooses nothing', async () => {
   await page.touchscreen.tap(200, 500);
   await sceneIs(page, 'light', 'choose');
   assert.equal(await page.locator('.chosen').count(), 0);
+  await context.close();
+});
+
+test('a tap on the finished license puts it back on the map', async () => {
+  const { page, context } = await open(browser, { device: IPHONE, init: finishAll(SCENES.slice(1).map(({ id }) => id)), at: '#light' });
+  await sceneIs(page, 'light', 'choose');
+  await pick(page, 'Stop at the line');
+  await goOn(page);
+  await page.waitForSelector('.prize');
+  await page.locator('.prize').tap();
+  await page.waitForSelector('.prize', { state: 'detached' });
+  await page.getByRole('link', { name: 'Next: School bus' }).waitFor();
+  await context.close();
+});
+
+test('the buttons of the lesson show only when they work', async () => {
+  const { page, context } = await open(browser, { at: '#light' });
+  await sceneIs(page, 'light', 'choose');
+  await pick(page, 'Stop at the line');
+  await sceneIs(page, 'light', 'done');
+  await page.waitForSelector('.lesson:not([inert])');
+  const scales = await page.evaluate(() => {
+    const lesson = document.querySelector('.lesson');
+    const scale = () => getComputedStyle(lesson.querySelector('.next')).scale;
+    const shown = scale();
+    lesson.inert = true;
+    return [shown, scale()];
+  });
+  assert.deepEqual(scales, ['none', '0']);
   await context.close();
 });
 

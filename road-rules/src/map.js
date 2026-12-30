@@ -30,7 +30,7 @@ export function createMap(section, { scenes, progress, calm }) {
   function licenseCard() {
     const finished = scenes.filter(({ id }) => progress.has(id)).length;
     const { x, y, width } = hasWon ? layout.prize : layout.license;
-    return `<svg class="license${hasWon ? ' prize' : ''}" style="translate: ${x}px ${y}px; --unit: ${width / 100}px" viewBox="0 0 100 66" role="img" aria-label="${finished} of ${scenes.length} stops finished">${license(scenes.length, finished)}</svg>`;
+    return `<svg class="license" style="translate: ${x}px ${y}px; --unit: ${width / 100}px" viewBox="0 0 100 66" role="img" aria-label="${finished} of ${scenes.length} stops finished">${license(scenes.length, finished)}</svg>`;
   }
 
   // The car waits on the road beside its stop.
@@ -55,9 +55,8 @@ export function createMap(section, { scenes, progress, calm }) {
     frame.innerHTML = `${drawLand(size, layout)}
       <img class="car" src="./things/car-side.webp" alt="">
       <ul>${scenes.map(stopLink).join('')}</ul>
-      ${licenseCard()}
-      ${hasWon && !calm() ? confetti() : ''}
-      <a class="go" href="#${at}" aria-label="Next: ${next.name}">${medal(next)}<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M4 13h13V5l14 12-14 12v-8H4z" /></svg></a>`;
+      ${hasWon ? `<div class="prize">${licenseCard()}${calm() ? '' : confetti()}</div>` : licenseCard()}
+      <a class="go" href="#${at}" aria-label="${hasWon ? 'Play again' : `Next: ${next.name}`}">${hasWon ? '' : medal(next)}<svg aria-hidden="true"><use href="#${hasWon ? 'again' : 'forward'}" /></svg></a>`;
     frame.querySelector(`[data-id=${at}]`).classList.add('next');
     car = frame.querySelector('.car');
     const places = Object.values(layout.stops);
