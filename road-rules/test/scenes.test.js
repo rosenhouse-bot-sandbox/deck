@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { CAMERAS } from '../src/cameras.js';
+import { lamps } from '../src/lamps.js';
 import { marksFor } from '../src/marks.js';
 import { DOWN, LEFT, RIGHT, UP, poseAt } from '../src/motion.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
-import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, ROAD_EDGES, STOP_LINE } from '../src/road.js';
+import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, RING, ROAD_EDGES, STOP_LINE } from '../src/road.js';
 import { SIZES } from './sizes.js';
 
 const STEP = 0.05;
 const CLOSE = 14;
-// The child jumps back from the car that drives past the bus.
-const NEAR_MISSES = ['bus'];
+// The child jumps back from the car.
+const NEAR_MISSES = ['past', 'go'];
 
 const optionOf = (sceneId, id) => sceneOf(sceneId).options.find((option) => option.id === id);
 const at = (scene, option, name, time) => poseAt(scene.actors[name].at, option.moves?.[name], time);
@@ -68,14 +69,26 @@ describe.each(SCENES.map((scene) => [scene.id, scene]))('%s', (_, scene) => {
     }
   });
 
+  test('nothing jumps from one place to another', () => {
+    for (const { moves = {} } of [scene.intro, ...scene.options]) {
+      for (const legs of Object.values(moves)) {
+        legs.slice(1).forEach(({ path }, i) => {
+          const [from, to] = [legs[i].path(1), path(0)];
+          expect(to.x).toBeCloseTo(from.x);
+          expect(to.y).toBeCloseTo(from.y);
+        });
+      }
+    }
+  });
+
   test('nothing touches when the right choice plays', () => {
     const option = scene.options.find(({ right }) => right);
     for (const time of times(option.end)) expect(closest(scene, option, time), `at ${time}`).toBeGreaterThan(0);
   });
 
   test('a wrong choice ends just as things get too close', () => {
-    if (NEAR_MISSES.includes(scene.id)) return;
     for (const option of scene.options.filter(({ right }) => !right)) {
+      if (option.moves.kid && NEAR_MISSES.includes(option.id)) continue;
       expect(closest(scene, option, option.oops.time), option.id).toBeLessThan(CLOSE);
       expect(closest(scene, option, option.oops.time), option.id).toBeGreaterThan(-CLOSE);
       expect(closest(scene, option, option.oops.time / 2), option.id).toBeGreaterThan(CLOSE);
@@ -129,6 +142,111 @@ test('the red car stays before the bus while the bus flashes and the child cross
   const past = optionOf('bus', 'past');
   expect(at(scene, past, 'red', past.oops.time).x).toBeGreaterThan(busFront);
   expect(at(scene, past, 'kid', 0.5).y).toBeGreaterThan(at(scene, past, 'kid', past.oops.time).y);
+});
+
+test('the red car waits before the stripes until the people are across', () => {
+  const scene = sceneOf('walk');
+  const stripes = 438;
+  const front = (id, time) => at(scene, optionOf('walk', id), 'red', time).y - SIZES.car[0];
+  const option = optionOf('walk', 'before');
+  const across = times(option.end).find((time) => ['kid', 'farmer'].every((name) => at(scene, option, name, time).x < ROAD_EDGES.left));
+  for (const time of times(across)) expect(front('before', time)).toBeGreaterThan(stripes);
+  expect(front('before', option.end)).toBeLessThan(ROAD_EDGES.far);
+  expect(front('on', optionOf('walk', 'on').rest)).toBeLessThan(stripes);
+
+  const { oops } = optionOf('walk', 'go');
+  const kid = (time) => at(scene, optionOf('walk', 'go'), 'kid', time).x;
+  expect(front('go', oops.time)).toBeLessThan(stripes);
+  expect(kid(0.6)).toBeLessThan(kid(0));
+  expect(kid(oops.time)).toBeGreaterThan(kid(0.6));
+});
+
+test('everyone stands on the right side of the road until the ambulance is past', () => {
+  const scene = sceneOf('siren');
+  const option = optionOf('siren', 'right');
+  const place = (name, time) => at(scene, option, name, time);
+  const [halfLength, halfWidth] = SIZES.car;
+  const front = (time) => place('ambulance', time).x + SIZES.ambulance[0];
+  const meets = times(option.end).filter((time) => front(time) > place('blue', time).x - halfLength);
+  expect(meets.length).toBeGreaterThan(5);
+  for (const time of meets) {
+    expect(place('red', time).moving).toBe(false);
+    expect(place('red', time).y - halfWidth).toBeGreaterThan(ROAD_EDGES.near);
+    expect(place('blue', time).y + halfWidth).toBeLessThan(ROAD_EDGES.far);
+  }
+  expect(place('red', option.end).heading).toBeCloseTo(RIGHT, -1);
+  expect(place('blue', option.end).heading).toBeCloseTo(LEFT, -1);
+  expect(front(option.end)).toBeGreaterThan(1300);
+});
+
+test('the red car waits behind the gate until the train is gone, the gate is up, and the lights are off', () => {
+  const scene = sceneOf('train');
+  const option = optionOf('train', 'wait');
+  const [, gateLine] = scene.actors.gate.at;
+  const front = (time) => at(scene, option, 'red', time).y - SIZES.car[0];
+  const trainEnd = (time) => at(scene, option, 'train', time).x + SIZES.train[0];
+  const starts = option.moves.red[1].begin;
+  for (const time of times(starts)) expect(front(time)).toBeGreaterThan(gateLine);
+  for (const gate of ['gate', 'farGate']) {
+    const raised = (time) => at(scene, option, gate, time).raised;
+    const arrives = (time) => poseAt(scene.actors[gate].at, scene.intro.moves[gate], time).raised;
+    const [on, off] = option.lights[gate].flash;
+    expect([arrives(0), arrives(scene.intro.time)]).toEqual([1, 0]);
+    expect(trainEnd(times(off).find((time) => raised(time) > 0))).toBeLessThan(ROAD_EDGES.left);
+    expect([on, raised(off)]).toEqual([0, 1]);
+    expect(off).toBeLessThan(starts);
+  }
+  expect(front(option.end)).toBeLessThan(ROAD_EDGES.far);
+  const around = optionOf('train', 'around');
+  expect(at(scene, around, 'red', around.oops.time).x).toBeLessThan(MIDDLE);
+});
+
+describe('in the roundabout', () => {
+  const scene = sceneOf('circle');
+  const { end } = optionOf('circle', 'wait');
+  const fromMiddle = (id, name, time) => {
+    const { x, y } = at(scene, optionOf('circle', id), name, time);
+    return { right: x - RING.x, up: RING.y - y, away: Math.hypot(x - RING.x, y - RING.y) };
+  };
+  // How far counterclockwise something goes around the middle, in degrees.
+  const goesAround = (id, name, until) => {
+    const angles = times(until)
+      .map((time) => fromMiddle(id, name, time))
+      .filter(({ away }) => away < RING.outer)
+      .map(({ right, up }) => (Math.atan2(up, right) * 180) / Math.PI);
+    return angles.slice(1).reduce((sum, angle, i) => sum + ((angle - angles[i] + 540) % 360) - 180, 0);
+  };
+
+  test('only the wrong way is clockwise', () => {
+    expect(goesAround('wait', 'red', end)).toBeGreaterThan(90);
+    expect(goesAround('wait', 'blue', end)).toBeGreaterThan(90);
+    expect(goesAround('left', 'red', optionOf('circle', 'left').oops.time)).toBeLessThan(0);
+  });
+
+  test('the car inside goes first', () => {
+    const isInside = (id, time) => fromMiddle(id, 'red', time).away < RING.outer + SIZES.car[0];
+    const bluePasses = times(end).find((time) => fromMiddle('wait', 'blue', time).right > RING.inner);
+    for (const time of times(bluePasses)) expect(isInside('wait', time)).toBe(false);
+    expect(isInside('push', optionOf('circle', 'push').oops.time)).toBe(true);
+  });
+
+  test('cars signal to the right before they leave', () => {
+    for (const name of ['red', 'blue']) {
+      const inside = times(end).filter((time) => fromMiddle('wait', name, time).away < RING.outer);
+      const leaves = inside.at(-1);
+      const [on, off] = optionOf('circle', 'wait').lights[name].blinkRight;
+      expect(on).toBeGreaterThan(inside[0]);
+      expect(on).toBeLessThan(leaves - 0.4);
+      expect(off).toBeGreaterThanOrEqual(leaves);
+    }
+  });
+});
+
+test.each(['light', 'walk', 'bus', 'siren', 'train', 'circle'])('%s: the red car shows its brakes while it waits', (id) => {
+  const scene = sceneOf(id);
+  const option = scene.options.find(({ right }) => right);
+  const [stops, starts = { begin: option.end }] = option.moves.red;
+  for (const time of times(starts.begin - 0.3)) if (time > stops.end) expect(lamps(option.lights.red, time, 0), `at ${time}`).toContain('brake');
 });
 
 test('without signs, the car on the right goes first', () => {

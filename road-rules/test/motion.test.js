@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LEFT, RIGHT, UP, leg, part, poseAt, straight, turn } from '../src/motion.js';
+import { LEFT, RIGHT, UP, curve, leg, part, poseAt, straight, turn } from '../src/motion.js';
 
 const HOME = [10, 20, RIGHT];
 
@@ -35,6 +35,18 @@ test('a turn rounds its corner, and points where it goes', () => {
   const middle = path(0.5);
   expect(middle.heading).toBeCloseTo(-45, 0);
   expect(Math.hypot(middle.x - 100, middle.y - 100)).toBeGreaterThan(15);
+});
+
+test('a curve goes evenly and smoothly through all of its places', () => {
+  const places = [[0, 100], [40, 60], [100, 50], [160, 0]];
+  const path = curve(places);
+  const points = Array.from({ length: 201 }, (_, i) => path(i / 200));
+  for (const [x, y] of places) expect(Math.min(...points.map((point) => Math.hypot(point.x - x, point.y - y)))).toBeLessThan(0.7);
+  const steps = points.slice(1).map((point, i) => Math.hypot(point.x - points[i].x, point.y - points[i].y));
+  expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.05);
+  const turns = points.slice(1).map(({ heading }, i) => Math.abs(heading - points[i].heading));
+  expect(Math.max(...turns)).toBeLessThan(5);
+  expect(path(0).heading).toBeCloseTo(41, 0);
 });
 
 test('a part of a path starts and ends inside it', () => {

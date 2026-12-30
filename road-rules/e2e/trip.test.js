@@ -23,7 +23,7 @@ const goTo = (page, id) => page.evaluate((id) => (location.hash = id), id);
 
 test('a player makes the whole trip, tries every wrong choice, and the map remembers it', async () => {
   const { page, errors, context } = await open(browser);
-  assert.equal(await finishedStops(page), '0 of 6 stops finished');
+  assert.equal(await finishedStops(page), '0 of 10 stops finished');
   await page.getByRole('link', { name: 'Next: Red light' }).click();
   for (const scene of SCENES) {
     for (const { label, why, id } of wrongs(scene)) {
@@ -35,7 +35,11 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
       if (scene.id === 'corner') assert.equal(await opacityOf(page, '.chosen .look'), '1');
     }
     await sceneIs(page, scene.id, 'choose');
-    for (const { label } of wrongs(scene)) assert.equal(await page.getByRole('button', { name: label, exact: true }).isEnabled(), false, `${label} is not to be tried again`);
+    for (const { label } of wrongs(scene)) {
+      const button = page.getByRole('button', { name: label, exact: true });
+      assert.equal(await button.isEnabled(), false, `${label} is not to be tried again`);
+      assert.equal(await button.evaluate((element) => getComputedStyle(element, '::after').opacity), '1', `${label} is faded`);
+    }
     await pick(page, rightOf(scene).label);
     await sceneIs(page, scene.id, 'done');
     assert.equal(await page.getByRole('status').textContent(), scene.lesson.text);
@@ -46,13 +50,13 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
     await goOn(page);
   }
   await mapIs(page);
-  assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  assert.equal(await finishedStops(page), '10 of 10 stops finished');
   await page.waitForSelector('.prize');
-  assert.equal(await page.locator('.badge').count(), 6);
+  assert.equal(await page.locator('.badge').count(), SCENES.length);
   assert.equal(await page.getByRole('link', { name: 'Play again' }).getAttribute('href'), '#light');
   await page.reload();
   await mapIs(page);
-  assert.equal(await finishedStops(page), '6 of 6 stops finished');
+  assert.equal(await finishedStops(page), '10 of 10 stops finished');
   assert.equal(await page.locator('.prize').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
@@ -78,7 +82,7 @@ test('the scene plays, shows what each picture means, and drives on to the next 
   assert.deepEqual(await mapButton.boundingBox(), place);
   await goOn(page, { force: true });
   await mapIs(page);
-  await sceneIs(page, 'bus', 'intro');
+  await sceneIs(page, SCENES[1].id, 'intro');
   await page.goBack();
   await sceneIs(page, 'light', 'intro');
   assert.deepEqual(errors, []);
@@ -103,7 +107,7 @@ test('a tap on the finished license puts it back on the map', async () => {
   await page.waitForSelector('.prize');
   await page.locator('.prize').tap();
   await page.waitForSelector('.prize', { state: 'detached' });
-  await page.getByRole('link', { name: 'Next: School bus' }).waitFor();
+  await page.getByRole('link', { name: `Next: ${SCENES[1].name}` }).waitFor();
   await context.close();
 });
 
@@ -191,7 +195,7 @@ test('the map fetches the landscape of the stop that its button leads to', async
 
 test('the car still finds its stop when the screen turns while it drives', async () => {
   const { page, context } = await open(browser, { device: IPHONE, calm: false, init: finishAll(['light']) });
-  await page.route('**/places/hood*', () => {}); // Never arrives, so that the map stays.
+  await page.route('**/places/vines*', () => {}); // Never arrives, so that the map stays.
   const carAt = () => page.locator('.car').evaluate(({ style }) => style.translate);
   const { width, height } = page.viewportSize();
   await goTo(page, 'bus');
@@ -237,6 +241,6 @@ test('the game plays on when nothing can be saved', async () => {
   await pick(page, 'Stop at the line');
   await sceneIs(page, 'light', 'done');
   await goOn(page);
-  await sceneIs(page, 'bus', 'choose');
+  await sceneIs(page, SCENES[1].id, 'choose');
   await context.close();
 });

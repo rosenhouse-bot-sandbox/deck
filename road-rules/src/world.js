@@ -184,12 +184,12 @@ export function createWorld(scene, pictures, landscape) {
 
   const matrix = new THREE.Matrix4();
   const lean = new THREE.Matrix4();
-  function placeVehicle(vehicle, { x, y, heading, moving }, lit, clock) {
+  function placeVehicle(vehicle, { x, y, heading, moving, raised }, lit, clock) {
     // Raises what is nearer to the viewer, as if it was seen from lower.
     lean.identity().elements[9] = (height * (1 - low)) / (distance - y);
     matrix.makeTranslation(x - x0, Math.min(0, (y - crest) * DESCENT), y).multiply(lean);
     vehicle.shadow.visible = y > crest;
-    vehicle.place(matrix, heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0 });
+    vehicle.place(matrix, heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised });
   }
 
   return {

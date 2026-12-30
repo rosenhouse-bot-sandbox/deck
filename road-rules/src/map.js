@@ -53,8 +53,8 @@ export function createMap(section, { scenes, progress, calm }) {
     frame.style.setProperty('--stop', `${layout.stop}px`);
     frame.style.setProperty('--unit', `${layout.unit}px`);
     frame.innerHTML = `${drawLand(size, layout)}
-      <img class="car" src="./things/car-side.webp" alt="">
       <ul>${scenes.map(stopLink).join('')}</ul>
+      <img class="car" src="./things/car-side.webp" alt="">
       ${hasWon ? `<div class="prize">${licenseCard()}${calm() ? '' : confetti()}</div>` : licenseCard()}
       <a class="go" href="#${at}" aria-label="${hasWon ? 'Play again' : `Next: ${next.name}`}">${hasWon ? '' : medal(next)}<svg aria-hidden="true"><use href="#${hasWon ? 'again' : 'forward'}" /></svg></a>`;
     frame.querySelector(`[data-id=${at}]`).classList.add('next');

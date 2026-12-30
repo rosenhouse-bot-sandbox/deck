@@ -31,6 +31,27 @@ export function turn(start, corner, end, radius = 62) {
     points.push({ x: bend('x', corner[0]), y: bend('y', corner[1]) });
   }
   points.push({ x: end[0], y: end[1] });
+  return follow(points);
+}
+
+// Goes from b to c, on a curve that a and d belong to.
+export const spline = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3);
+
+// Goes smoothly through all `places`.
+export function curve(places) {
+  const place = (i) => places[clamp(i, 0, places.length - 1)];
+  const between = places.slice(1).flatMap((_, i) =>
+    Array.from({ length: 12 }, (_, step) => {
+      const [x, y] = [0, 1].map((axis) => spline(...[-1, 0, 1, 2].map((n) => place(i + n)[axis]), step / 12));
+      return { x, y };
+    }),
+  );
+  const [x, y] = places.at(-1);
+  return follow([...between, { x, y }]);
+}
+
+// Moves evenly along points that are close together, and heads where it goes.
+function follow(points) {
   const far = [0];
   for (let i = 1; i < points.length; i++) far.push(far[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
   const total = far.at(-1);

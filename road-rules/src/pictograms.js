@@ -1,4 +1,4 @@
-import { CREAM, GREEN, INK, RED } from './svg.js';
+import { CREAM, GREEN, INK, RED, ROAD } from './svg.js';
 
 const LIGHTS = { red: '#ff4b33', green: '#3fd98a' };
 
@@ -16,6 +16,11 @@ export const hand = svg(40, `<circle cx="20" cy="20" r="20" fill="${RED}"/><path
 const goArrow = (className) => svg(40, `<circle cx="20" cy="20" r="20" fill="${GREEN}"/><path d="M16 31V20H9L20 8L31 20H24V31Z" fill="#fff"/>`, className);
 export const go = goArrow();
 export const goLeft = goArrow('left');
+// From above: out of the lane, and to the right edge of the road.
+export const pullOver = svg(
+  40,
+  `<rect width="40" height="40" rx="6" fill="${ROAD}"/><path d="M34 0H40V40H34Z" fill="#c79a5b"/><path d="M9 3V37" stroke="${CREAM}" stroke-width="3" stroke-dasharray="7 6"/><path d="M18 38C18 26 29 28 29 17" fill="none" stroke="#fff" stroke-width="5"/><path d="M20.5 18L29 5L37.5 18Z" fill="#fff"/>`,
+);
 export const noPassing = svg(
   40,
   `<circle cx="20" cy="20" r="17.5" fill="${CREAM}" stroke="${RED}" stroke-width="5"/><path d="M25 31V24C25 18 15 20 15 13" fill="none" stroke="${INK}" stroke-width="4"/><path d="M15 6.5l-5.5 7.500h11z" fill="${INK}"/><path d="M8 8L32 32" stroke="${RED}" stroke-width="4.5"/>`,

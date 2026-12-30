@@ -4,6 +4,10 @@ export const SIZES = {
   truck: [62, 27],
   bus: [88, 28],
   tractor: [41, 32],
-  kid: [10, 11],
+  ambulance: [62, 27],
+  train: [480, 30],
+  kid: [16, 15],
+  farmer: [20, 20],
   deer: [34, 9],
+  gate: [7, 7],
 };

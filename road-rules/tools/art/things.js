@@ -59,6 +59,8 @@ export const things = {
   'sign-train': picture(signs.train, 100, 104, -50, -52),
   'sign-deer': picture(signs.deer, 108, 108),
   'sign-winding': picture(signs.winding, 108, 108),
+  'sign-yield': picture(signs.yieldSign, 112, 108, -56, -50),
+  'sign-crossbuck': picture(signs.crossbuck, 100, 100, -50, -42),
   'signal-red': picture(signal('red'), 64, 184, -32, -184),
   'signal-green': picture(signal('green'), 64, 184, -32, -184),
   deer: picture(deer, 172, 140, 6, -18),
@@ -68,7 +70,7 @@ export const things = {
 };
 
 // The map shows a circle [x, y, radius] of each landscape.
-const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112] };
+const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112], tulips: [470, 290, 150], vines: [560, 222, 136], wheat: [500, 210, 150], canyon: [560, 196, 158] };
 
 export function medal(place, landscape, size) {
   const [x, y, radius] = VIEWS[place];

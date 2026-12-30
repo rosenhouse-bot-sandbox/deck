@@ -224,9 +224,9 @@ a, button { cursor: pointer; }
   .card img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   &[data-scene='sign'] .card img { padding: 6%; }
   &[data-scene='line'] .card img { object-fit: cover; }
-  .tried { border-color: #1b233866; }
+  .choices [aria-disabled='true'] { border-color: #1b233866; }
   .choices .frame::after { content: ''; position: absolute; inset: 0; background: #fbf0d9c0; opacity: 0; }
-  .choices .tried::after { opacity: 1; }
+  .choices [aria-disabled='true']::after { opacity: 1; }
   .chosen.card { box-shadow: 0 0 0 5px var(--amber); }
   &:not([data-phase='choose'], [data-phase='intro']) .choices .frame:not(.chosen, .card),
   &[data-phase='done'] .card { visibility: hidden; opacity: 0; }

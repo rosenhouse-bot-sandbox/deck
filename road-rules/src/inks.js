@@ -14,6 +14,7 @@ export const PAINTS = {
   cream: ['#b79f7c', '#ead8b4', CREAM],
   teal: ['#17454b', '#2c7a78', '#66afa1'],
   brick: ['#6e2a2b', '#a8402f', '#d06a47'],
+  orange: ['#9c4a1a', '#e07b2e', '#f5a04a', '#ffe2b0'],
   jacket: ['#17575b', '#35a093', '#7fcdb4'],
   skin: ['#7a4526', '#b4713f', '#d99a62'],
 };

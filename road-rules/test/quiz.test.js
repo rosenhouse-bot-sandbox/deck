@@ -80,6 +80,27 @@ describe('pictures', () => {
     expect(quiz.rounds).toBe(Math.floor((shown.length - 1) / 3));
   });
 
+  test('a picture that a controller points at plays alone', () => {
+    runUntil('choose');
+    quiz.point(SILLY);
+    expect(quiz.showing).toBe(SILLY);
+    const most = PICTURES.options.map(() => 0);
+    for (let i = 0; i < 500; i++) {
+      quiz.step(0.02);
+      quiz.times.forEach((time, option) => (most[option] = Math.max(most[option], time)));
+    }
+    expect(most).toEqual([0.5, 1, 1]);
+    quiz.point(WRONG);
+    expect(quiz.showing).toBe(WRONG);
+    quiz.choose(WRONG);
+    runUntil('oops');
+    runUntil('choose');
+    run(2);
+    expect(quiz.showing).toBe(RIGHT);
+    quiz.point(WRONG);
+    expect(quiz.showing).toBe(RIGHT);
+  });
+
   test('each preview plays from its start to its end, and then rests', () => {
     runUntil('choose');
     run(0.4);
