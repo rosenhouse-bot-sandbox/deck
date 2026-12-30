@@ -150,8 +150,9 @@ test('the train comes, the gate is down while its lights flash, and goes up afte
   const { page, context } = await open(browser, { at: '#train' });
   const scene = sceneOf('train');
   const [x, y] = scene.actors.gate.at;
+  const pictureOf = async (option) => (await picturesOn(page)).find(({ label }) => label === option.label);
   const look = async () => {
-    const picture = (await picturesOn(page)).find(({ label }) => label === rightOf(scene).label);
+    const picture = await pictureOf(rightOf(scene));
     return (await countColors(page, [circleAt(scene, picture, [x - 40, y, 27], 14, CREAM), circleAt(scene, picture, [x, y, 60], 24, '#ff4b33')])).map((part) => part > 0.02);
   };
   await sceneIs(page, 'train', 'choose');
@@ -159,7 +160,7 @@ test('the train comes, the gate is down while its lights flash, and goes up afte
   const [around] = wrongs(scene);
   await pick(page, around.label);
   await sceneIs(page, 'train', 'oops');
-  const [picture] = await picturesOn(page);
+  const picture = await pictureOf(around);
   const train = poseAt(scene.actors.train.at, around.moves.train, around.oops.time);
   const [engine, coach] = await countColors(page, [-380, -70].map((along) => circleAt(scene, picture, [train.x + along, train.y, 51], 14, '#e8802e')));
   assert.ok(engine > 0.2 && coach > 0.2, `${engine} ${coach}`);
