@@ -118,22 +118,25 @@ test('a keyboard plays a scene, and Escape goes back', async () => {
   await context.close();
 });
 
-test('until the first choice, a hand shows a finger what to do, but not a controller', async () => {
-  const { page, context } = await open(browser, { device: IPHONE, init: connectPad, at: '#sign' });
-  const hand = page.locator('.pointer.shown');
+test('the choices hop together to ask for a tap, but not for a controller', async () => {
+  // Returns the ways in which the choices are above their places, as long as they hop.
+  const watchHops = () =>
+    page.evaluate(async () => {
+      const heights = () => [...document.querySelectorAll('.choices button')].map((button) => button.getBoundingClientRect().y);
+      const start = heights();
+      const seen = new Set();
+      for (const end = performance.now() + 5000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        seen.add(heights().map((y, i) => (start[i] - y > 1 ? 'up' : 'down')).join());
+      }
+      return [...seen].toSorted();
+    });
+  const { page, context } = await open(browser, { device: IPHONE, calm: false, init: connectPad, at: '#sign' });
   await sceneIs(page, 'sign', 'choose');
-  await hand.waitFor();
+  assert.deepEqual(await watchHops(), ['down,down,down', 'up,up,up']);
   await page.evaluate(() => window.plugIn());
-  await hand.waitFor({ state: 'detached' });
-  await press(page, DOWN);
-  assert.equal(await hand.count(), 0);
-  await page.touchscreen.tap(250, 30);
-  await hand.waitFor();
-  await pick(page, 'Winding road sign');
-  await page.evaluate(() => (location.hash = 'line'));
-  await sceneIs(page, 'line', 'choose');
-  await page.waitForTimeout(3000);
-  assert.equal(await hand.count(), 0);
+  await page.waitForFunction(() => document.activeElement.matches('.choices button'));
+  assert.deepEqual(await watchHops(), ['down,down,down']);
   await context.close();
 });
 

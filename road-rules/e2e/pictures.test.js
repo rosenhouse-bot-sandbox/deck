@@ -4,6 +4,7 @@ import { CAMERAS, project } from '../src/cameras.js';
 import { poseAt } from '../src/motion.js';
 import { FAR_LANE, MIDDLE, NEAR_LANE, RIGHT_LANE } from '../src/road.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
+import { partAt } from '../src/stance.js';
 import { launch } from './browser.js';
 import { open, pick, rightOf, sceneIs, wrongs } from './player.js';
 import { startPreview } from './preview.js';
@@ -28,9 +29,9 @@ after(async () => {
   stopPreview?.();
 });
 
-// Returns the part of each circle on the page that has its color.
+// Returns the part of each circle on the page that has its color, without the dark around a mistake.
 async function countColors(page, circles) {
-  const picture = await page.screenshot();
+  const picture = await page.screenshot({ style: '.wrong { display: none }' });
   const eye = await page.context().newPage();
   const parts = await eye.evaluate(
     async ([base64, circles, width]) => {
@@ -59,22 +60,23 @@ const picturesOn = (page) =>
     frames.map((frame) => ({ label: frame.ariaLabel, box: frame.getBoundingClientRect().toJSON(), view: frame.querySelector('svg').getAttribute('viewBox').split(' ').map(Number) })),
   );
 
-// A circle on the page around a place on the plan. `radius` is in units of the plan.
-function circleAt(scene, { box, view }, [x, y, z = 0], radius, color) {
-  const place = project(scene.camera, x, y, z);
+// A circle on the page around a place in the world. `radius` is in units of the plan.
+function circleOn({ box, view }, place, radius, color) {
   const scale = box.width / view[2];
   return { x: box.x + (place.x - view[0]) * scale, y: box.y + (place.y - view[1]) * scale, radius: radius * place.scale * scale, color };
 }
+const circleAt = ({ camera }, picture, place, radius, color) => circleOn(picture, project(camera, ...place), radius, color);
+const circleOnPart = ({ camera }, picture, pose, part, radius, color) => circleOn(picture, partAt(camera, pose, part), radius, color);
 
 // Without an option, the introduction is over.
 function circleOf(scene, name, picture, option = scene.intro) {
   const { model, coat, color = coat, at } = scene.actors[name];
-  const { x, y } = poseAt(at, option.moves?.[name], option.rest ?? Infinity);
+  const pose = poseAt(at, option.moves?.[name], option.rest ?? Infinity);
   const { box } = picture;
   const up = NARROW[model];
-  const circle = circleAt(scene, picture, [x, y, up ?? 25], up ? 24 : 34, COLORS[color ?? model]);
+  const circle = circleOnPart(scene, picture, pose, [0, 0, up ?? 25], up ? 24 : 34, COLORS[color ?? model]);
   const isInside = (middle, start, size) => middle > start + circle.radius && middle < start + size - circle.radius;
-  const isShown = y > (CAMERAS[scene.camera].crest ?? -Infinity) && isInside(circle.x, box.x, box.width) && isInside(circle.y, box.y, box.height);
+  const isShown = pose.y > (CAMERAS[scene.camera].crest ?? -Infinity) && isInside(circle.x, box.x, box.width) && isInside(circle.y, box.y, box.height);
   return isShown && { ...circle, name };
 }
 
@@ -118,10 +120,10 @@ test('the school bus flashes, and the car that stops for it lights its brakes', 
   await sceneIs(page, 'bus', 'choose');
   const [past, before] = scene.options.map(({ label }) => label);
   const pictures = await picturesOn(page);
-  const see = (name, [dx, dy, z], radius, color) => (label) => {
+  const see = (name, part, radius, color) => (label) => {
     const option = scene.options.find((each) => each.label === label);
-    const { x, y } = poseAt(scene.actors[name].at, option.moves[name], option.rest);
-    return circleAt(scene, pictures.find((picture) => picture.label === label), [x + dx, y + dy, z], radius, color);
+    const pose = poseAt(scene.actors[name].at, option.moves[name], option.rest);
+    return circleOnPart(scene, pictures.find((picture) => picture.label === label), pose, part, radius, color);
   };
   const sign = see('bus', [-44, 33, 34], 20, '#b3202c');
   const flash = see('bus', [-60, 20, 64], 14, '#ff4b33');
@@ -138,8 +140,7 @@ test('the ambulance flashes in every picture', async () => {
   await sceneIs(page, 'siren', 'choose');
   const flashes = (await picturesOn(page)).map((picture) => {
     const { moves, rest } = scene.options.find(({ label }) => label === picture.label);
-    const { x, y } = poseAt(scene.actors.ambulance.at, moves.ambulance, rest);
-    return circleAt(scene, picture, [x + 14, y, 65], 14, '#ff4b33');
+    return circleOnPart(scene, picture, poseAt(scene.actors.ambulance.at, moves.ambulance, rest), [14, 0, 65], 14, '#ff4b33');
   });
   const parts = await countColors(page, flashes);
   assert.ok(parts.every((part) => part > 0.05), parts.join(' '));
@@ -149,11 +150,11 @@ test('the ambulance flashes in every picture', async () => {
 test('the train comes, the gate is down while its lights flash, and goes up after the train', async () => {
   const { page, context } = await open(browser, { at: '#train' });
   const scene = sceneOf('train');
-  const [x, y] = scene.actors.gate.at;
+  const gate = poseAt(scene.actors.gate.at, [], 0);
   const pictureOf = async (option) => (await picturesOn(page)).find(({ label }) => label === option.label);
   const look = async () => {
     const picture = await pictureOf(rightOf(scene));
-    return (await countColors(page, [circleAt(scene, picture, [x - 40, y, 27], 14, CREAM), circleAt(scene, picture, [x, y, 60], 24, '#ff4b33')])).map((part) => part > 0.02);
+    return (await countColors(page, [circleOnPart(scene, picture, gate, [-40, 0, 27], 14, CREAM), circleOnPart(scene, picture, gate, [0, 0, 60], 24, '#ff4b33')])).map((part) => part > 0.02);
   };
   await sceneIs(page, 'train', 'choose');
   assert.deepEqual(await look(), [true, true]);
@@ -162,7 +163,7 @@ test('the train comes, the gate is down while its lights flash, and goes up afte
   await sceneIs(page, 'train', 'oops');
   const picture = await pictureOf(around);
   const train = poseAt(scene.actors.train.at, around.moves.train, around.oops.time);
-  const [engine, coach] = await countColors(page, [-380, -70].map((along) => circleAt(scene, picture, [train.x + along, train.y, 51], 14, '#e8802e')));
+  const [engine, coach] = await countColors(page, [-380, -70].map((along) => circleOnPart(scene, picture, train, [along, 0, 51], 14, '#e8802e')));
   assert.ok(engine > 0.2 && coach > 0.2, `${engine} ${coach}`);
   await sceneIs(page, 'train', 'choose');
   await pick(page, rightOf(scene).label);

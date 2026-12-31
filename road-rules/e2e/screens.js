@@ -33,6 +33,14 @@ async function assertFits(page, where) {
   assert.deepEqual(problems, [], where);
 }
 
+// Fails if the words about a mistake cover it, or do not fit on the picture.
+async function assertExplains(page, where) {
+  const [light, words, picture] = await page.locator('.wrong > i, .wrong > p, .wrong').evaluateAll(([frame, light, words]) => [light, words, frame].map((element) => element.getBoundingClientRect().toJSON()));
+  assert.ok(words.bottom <= light.top || words.top >= light.bottom, `${where}: the words are beside the light`);
+  for (const side of ['left', 'top']) assert.ok(words[side] > picture[side], `${where}: the words are on the picture`);
+  for (const side of ['right', 'bottom']) assert.ok(words[side] < picture[side], `${where}: the words are on the picture`);
+}
+
 // Two files share these tests, so that two machines can run them.
 export function testScreens(names) {
   let stopPreview;
@@ -58,6 +66,7 @@ export function testScreens(names) {
         await pick(page, wrongs(scene)[0].label);
         await sceneIs(page, scene.id, 'oops');
         await assertFits(page, `${scene.id} shows a mistake`);
+        await assertExplains(page, `${scene.id}`);
         await sceneIs(page, scene.id, 'choose');
         await pick(page, rightOf(scene).label);
         await sceneIs(page, scene.id, 'done');

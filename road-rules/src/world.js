@@ -4,6 +4,7 @@ import { flat } from './inks.js';
 import { ribbon } from './marks.js';
 import { mix } from './motion.js';
 import { LANE_WIDTH, LEFT_LANE, MIDDLE, RIGHT_LANE, ROAD_EDGES } from './road.js';
+import { standAt } from './stance.js';
 import { CREAM, YELLOW } from './svg.js';
 import { createVehicle } from './vehicles.js';
 
@@ -143,7 +144,7 @@ export function createWorld(scene, pictures, landscape) {
     root.add(group);
     return group;
   };
-  const { x0, height, distance, low, crest = -Infinity } = CAMERAS[scene.camera];
+  const { x0, crest = -Infinity } = CAMERAS[scene.camera];
   const back = backdrop(landscape);
   layer(ORDER.background, back);
 
@@ -182,14 +183,9 @@ export function createWorld(scene, pictures, landscape) {
     deer.rotation.z = moving ? Math.cos(phase) * 0.08 : 0;
   }
 
-  const matrix = new THREE.Matrix4();
-  const lean = new THREE.Matrix4();
   function placeVehicle(vehicle, { x, y, heading, moving, raised }, lit, clock) {
-    // Raises what is nearer to the viewer, as if it was seen from lower.
-    lean.identity().elements[9] = (height * (1 - low)) / (distance - y);
-    matrix.makeTranslation(x - x0, Math.min(0, (y - crest) * DESCENT), y).multiply(lean);
     vehicle.shadow.visible = y > crest;
-    vehicle.place(matrix, heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised });
+    vehicle.place(standAt(scene.camera, x, y, Math.max(0, (crest - y) * DESCENT)), heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised });
   }
 
   return {

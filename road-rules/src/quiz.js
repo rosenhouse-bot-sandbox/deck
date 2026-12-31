@@ -6,12 +6,17 @@ const SETTLE_TIME = 0.35;
 const FIRST_WAIT = 1.2;
 const NEXT_WAIT = 1.4;
 const HOLD_TIME = 0.5;
-const OOPS_TIME = 2.6;
+const OOPS_TIME = 3;
 // Nobody can skip something before they saw it.
 const SEEN_TIME = 0.8;
 const REWIND = 5;
+// After every option was shown, they stand still so that the player can think. Then they hop together.
+const THINK_TIME = 1.3;
+const HOP_TIME = 0.6;
+const HOPS = 3;
+const TURN_TIME = 5;
 
-// Runs one scene: it plays, asks, shows every option in turn, and then plays the chosen one to its end.
+// Runs one scene: it plays, asks, shows every option in turn, lets the player think, and then plays the chosen one to its end.
 // A wrong choice shows its mistake, and the player chooses again.
 // `calm` is for players who want less motion: nothing moves on its own.
 export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
@@ -24,14 +29,19 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
     chosen: null,
     tried: new Set(),
     showing: null,
-    rounds: 0,
     get open() {
       return quiz.phase === 'choose' && quiz.time >= SETTLE_TIME;
     },
     get seen() {
       return quiz.time >= SEEN_TIME;
     },
+    // How high the options are above the page, from 0 to 1.
+    get hop() {
+      const hops = (turn - THINK_TIME) / HOP_TIME;
+      return hops > 0 && hops < HOPS ? Math.abs(Math.sin(hops * Math.PI)) : 0;
+    },
   };
+  let turn = -Infinity; // Seconds since every option was shown.
   let wait = 0;
   let hold = 0;
   let rewinding = false;
@@ -45,25 +55,43 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
 
   function ask(seconds) {
     quiz.chosen = null;
-    quiz.showing = null;
     pointed = null;
-    wait = seconds;
+    if (previews) rest(seconds);
+    else giveTurn();
     enter('choose');
   }
 
-  function show(from) {
-    const order = options.map((_, i) => (from + 1 + i) % options.length);
-    quiz.showing = pointed ?? order.find((i) => !quiz.tried.has(i));
-    if (quiz.showing <= from) quiz.rounds++;
+  function rest(seconds) {
+    quiz.showing = null;
+    wait = seconds;
+  }
+
+  function giveTurn() {
+    turn = 0;
+    rest(TURN_TIME);
+  }
+
+  function show(i) {
+    quiz.showing = i;
     rewinding = true;
+    turn = -Infinity;
+  }
+
+  function showAfter(from) {
+    const next = options.findIndex((_, i) => previews && i > from && !quiz.tried.has(i));
+    if (pointed !== null) show(pointed);
+    else if (next >= 0) show(next);
+    else giveTurn();
   }
 
   function preview(dt) {
-    if (!previews || calm) return;
+    if (calm) return;
+    turn += dt;
     if (wait > 0) {
       wait -= dt;
-      if (wait <= 0) show(-1);
+      if (wait <= 0) showAfter(-1);
     }
+    if (!previews) return;
     options.forEach(({ rest, preview: end }, i) => {
       const time = quiz.times[i];
       if (i !== quiz.showing) {
@@ -76,7 +104,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
         hold = HOLD_TIME;
       } else {
         hold -= dt;
-        if (hold <= 0) show(i);
+        if (hold <= 0) showAfter(i);
       }
     });
   }
@@ -110,6 +138,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       if (!quiz.open || quiz.tried.has(i)) return false;
       quiz.chosen = i;
       quiz.showing = null;
+      turn = -Infinity;
       rewinding = !calm;
       enter('play');
       return true;

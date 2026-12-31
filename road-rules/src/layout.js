@@ -1,5 +1,6 @@
+import { mixBox } from './boxes.js';
 import { WORLD } from './cameras.js';
-import { clamp } from './motion.js';
+import { clamp, mix } from './motion.js';
 
 // A picture among others shows its landscape only if that leaves the cars at least this large.
 const READABLE = 0.48;
@@ -90,4 +91,21 @@ export function crop(size, scene, { whole = false } = {}) {
     width,
     height,
   };
+}
+
+// Returns a function that finds where a place in the world is on the page, when `view` of the world fills `box`.
+export function placeOn(box, view) {
+  const scale = box.width / view.width;
+  return ({ x, y }) => ({ x: box.x + (x - view.x) * scale, y: box.y + (y - view.y) * scale, scale });
+}
+
+// Returns the box and the view of a picture that grows from one box and view to another. The view keeps the shape of the box, so nothing is stretched.
+export function between([fromBox, fromView], [toBox, toView], k) {
+  const size = mixBox(fromBox, toBox, k);
+  const scale = mix(fromBox.width / fromView.width, toBox.width / toView.width, k);
+  const [width, height] = [size.width / scale, size.height / scale];
+  const middle = (from, to, length) => mix(from, to, k) - length / 2;
+  const x = middle(fromView.x + fromView.width / 2, toView.x + toView.width / 2, width);
+  const y = middle(fromView.y + fromView.height / 2, toView.y + toView.height / 2, height);
+  return [size, { x: clamp(x, 0, WORLD.width - width), y: clamp(y, 0, WORLD.height - height), width, height }];
 }
