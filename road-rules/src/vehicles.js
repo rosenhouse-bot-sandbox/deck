@@ -69,10 +69,14 @@ function builder() {
     return mesh;
   };
   const wheel = (x, z, radius = 9.5, width = 7) => {
-    const outer = x + (Math.sign(x) * width) / 2;
-    add(WHEEL, plain('tire'), x, radius, z, [width, radius, radius]);
-    add(WHEEL, plain('cream'), outer, radius, z, [0.6, radius * 0.72, radius * 0.72]);
-    add(WHEEL, plain('brick'), outer + Math.sign(x) * 0.4, radius, z, [0.6, radius * 0.42, radius * 0.42]);
+    const axle = new THREE.Object3D();
+    axle.position.set(x, radius, z);
+    model.add(axle);
+    const outer = (Math.sign(x) * width) / 2;
+    add(WHEEL, plain('tire'), 0, 0, 0, [width, radius, radius], axle);
+    add(WHEEL, plain('cream'), outer, 0, 0, [0.6, radius * 0.72, radius * 0.72], axle);
+    add(WHEEL, plain('brick'), outer + Math.sign(x) * 0.4, 0, 0, [0.6, radius * 0.42, radius * 0.42], axle);
+    return axle;
   };
   return { model, add, wheel };
 }
@@ -110,10 +114,10 @@ function car({ color }) {
     const sections = [[z - 19, 2, 6, 9], [z - 16, 4.6, 5, 17], [z - 7, 6.4, 5, 23.5], [z + 2, 6.6, 5, 24], [z + 11, 5.6, 5, 17], [z + 19, 3, 5, 8]];
     add(hull(sections, { x }), paint(inks, { cut: arch(z, 10.8) }));
   };
+  const front = SIDES.map((side) => wheel(side * 21, -26));
   for (const side of SIDES) {
     fender(side * 21, -26);
     fender(side * 20.5, 25);
-    wheel(side * 21, -26);
     wheel(side * 20.5, 25);
     add(CUBE, plain('dark'), side * 21, 6, -1, [6.5, 1.8, 24]);
     add(BALL, plain('cream'), side * 14.5, 21, -38, [3.7, 3.7, 3.7]);
@@ -129,7 +133,7 @@ function car({ color }) {
     blinkLeft: blinker(-1),
     blinkRight: blinker(1),
   };
-  return { model, lamps, chains: SIDES.map((side) => chain(side, side * 20.5, 25)) };
+  return { model, lamps, front, chains: SIDES.map((side) => chain(side, side * 20.5, 25)) };
 }
 
 const heavyFender = (z, side, half, top) => hull([[z - 19, 2, 6, 10], [z - 14, 5, 5, 20], [z - 5, half, 5, top], [z + 4, half, 5, top], [z + 13, 6, 5, 18], [z + 21, 3, 5, 9]], { x: side });
@@ -402,9 +406,9 @@ function lampOf({ color, at, radius }) {
   return lamp;
 }
 
-// `place` moves the `body` and the `shadow`. `lit` names the lamps and chains that are on.
+// `place` moves the `body` and the `shadow`. `lit` names the lamps and chains that are on. `steer` turns the front wheels to the right, in degrees.
 export function createVehicle({ model: kind, ...details }, pictures) {
-  const { model, lamps = {}, sign, walk, arm, chains = [] } = MODELS[kind](details);
+  const { model, lamps = {}, sign, walk, arm, front = [], chains = [] } = MODELS[kind](details);
   const body = new THREE.Group();
   const cast = new THREE.Mesh(silhouette(model), shadow());
   cast.frustumCulled = false;
@@ -426,7 +430,8 @@ export function createVehicle({ model: kind, ...details }, pictures) {
   return {
     body,
     shadow: cast,
-    place(matrix, heading, { lit = [], swing = 0, raised = 0 } = {}) {
+    isPerson: Boolean(walk),
+    place(matrix, heading, { lit = [], swing = 0, raised = 0, steer = 0 } = {}) {
       const turned = (-heading * Math.PI) / 180;
       body.matrix.copy(matrix);
       cast.matrix.copy(matrix);
@@ -434,6 +439,7 @@ export function createVehicle({ model: kind, ...details }, pictures) {
       cast.material.uniforms.heading.value = turned;
       walk?.(swing);
       if (arm) arm.rotation.z = -raised * RAISED;
+      for (const axle of front) axle.rotation.y = (-steer * Math.PI) / 180;
       for (const each of chains) each.visible = lit.includes('chains');
       if (kind === 'driver') model.visible = cast.visible = lit.includes('outside');
       for (const each of facing) {

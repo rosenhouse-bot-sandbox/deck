@@ -18,11 +18,16 @@ const PLACES = {
   sign: [-121.7, 45.37], // Mount Hood
   train: [-117.3, 45.35], // Wallowa Mountains
   line: [-120.27, 44.66], // Painted Hills
+  gravel: [-117.3, 43.3], // Leslie Gulch
+  half: [-118.58, 42.64], // Steens Mountain
   circle: [-121.14, 44.37], // Smith Rock
   chains: [-121.77, 44.1], // Three Sisters
   corner: [-122.11, 42.94], // Crater Lake
+  merge: [-122.87, 42.33], // Medford
   siren: [-123.35, 43.21], // Umpqua Valley
+  street: [-123.09, 44.05], // Eugene
   oncoming: [-124.08, 44.68], // Yaquina Head
+  hill: [-123.83, 46.19], // Astoria
   left: [-122.77, 45.59], // Portland
 };
 
@@ -74,9 +79,9 @@ describe.each(Object.entries(FRAMES))('on the map of an %s', (_, [width, height]
 });
 
 test('the license has a star for each stop, and fills those that are finished', () => {
-  const stars = [...license(12, 4).matchAll(/translate\(([\d.]+) ([\d.]+)\)[^>]*><path[^>]*fill="(#\w+)"/g)].map(([, x, y, color]) => ({ x: Number(x), y: Number(y), color }));
-  expect(stars.map(({ color }) => color === YELLOW)).toEqual(Array.from({ length: 12 }, (_, i) => i < 4));
-  expect(new Set(stars.map(({ x, y }) => `${x} ${y}`)).size).toBe(12);
+  const stars = [...license(17, 4).matchAll(/translate\(([\d.]+) ([\d.]+)\)[^>]*><path[^>]*fill="(#\w+)"/g)].map(([, x, y, color]) => ({ x: Number(x), y: Number(y), color }));
+  expect(stars.map(({ color }) => color === YELLOW)).toEqual(Array.from({ length: 17 }, (_, i) => i < 4));
+  expect(new Set(stars.map(({ x, y }) => `${x} ${y}`)).size).toBe(17);
   for (const { x, y } of stars) {
     expect(x).toBeGreaterThan(44);
     expect(x).toBeLessThan(94);

@@ -1,5 +1,6 @@
 import { CREAM, GREEN, INK, RED, ROAD } from './svg.js';
 
+export const AMBER = '#ffc23a';
 const LIGHTS = { red: '#ff4b33', green: '#3fd98a' };
 
 const svg = (size, inner, className = '') => `<svg class="${className}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${inner}</svg>`;
@@ -31,3 +32,25 @@ export const noPassing = svg(
   40,
   `<circle cx="20" cy="20" r="17.5" fill="${CREAM}" stroke="${RED}" stroke-width="5"/><path d="M25 31V24C25 18 15 20 15 13" fill="none" stroke="${INK}" stroke-width="4"/><path d="M15 6.5l-5.5 7.500h11z" fill="${INK}"/><path d="M8 8L32 32" stroke="${RED}" stroke-width="4.5"/>`,
 );
+export const passing = svg(
+  40,
+  `<circle cx="20" cy="20" r="17.5" fill="${CREAM}" stroke="${GREEN}" stroke-width="5"/><path d="M25 31V24C25 18 15 20 15 13" fill="none" stroke="${INK}" stroke-width="4"/><path d="M15 6.500l-5.5 7.500h11z" fill="${INK}"/>`,
+);
+// From above: a gravel road.
+export const keepRight = svg(40, `<rect width="40" height="40" rx="6" fill="#6f9a6a"/><path d="M4 0H36V40H4Z" fill="#c9a877"/><path d="M28 37V19" stroke="${INK}" stroke-width="5.5"/><path d="M19.5 20L28 5L36.5 20Z" fill="${INK}"/>`);
+// From above: a ramp comes from the right.
+export const merging = svg(
+  40,
+  `<rect width="40" height="40" rx="6" fill="${ROAD}"/><path d="M13 3V37" stroke="${CREAM}" stroke-width="3" stroke-dasharray="7 6"/><path d="M33 38C33 26 23 28 23 17" fill="none" stroke="#fff" stroke-width="5"/><path d="M14.5 18L23 5L31.5 18Z" fill="#fff"/>`,
+);
+const TURN_ARROW = '<path d="M-68 0L-6 -58V-24H62V24H-6V58Z"/>';
+export const blinkArrow = (side) => `<g transform="scale(${side === 'left' ? 1 : -1} 1)" fill="${INK}">${TURN_ARROW}</g>`;
+const around100 = (inner, color) => svg(40, `<g transform="translate(20 20) scale(.2)"><circle r="100" fill="${color}"/>${inner}</g>`);
+export const blinker = (side) => around100(blinkArrow(side), AMBER);
+// From above: the front of a car beside the curb, within a circle of radius 96. `steer` turns the wheels to the right.
+export const parkedCar = (steer) =>
+  `<path d="M-72 63A96 96 0 0 0 72 63Z" fill="#d8cdb8"/><path d="M-80 53H80L72 63H-72Z" fill="${CREAM}"/>` +
+  [-46, 32].map((y) => `<rect x="-27" y="-12" width="54" height="24" rx="7" fill="${INK}" stroke="${AMBER}" stroke-width="6" transform="translate(22 ${y}) rotate(${steer})"/>`).join('') +
+  `<path d="M-86 -41H30Q62 -36 62 -7Q62 22 30 27H-86Q-96 0 -86 -41Z" fill="#cf3a2b"/><path d="M-60 -30H-20Q-6 -7 -20 16H-60Z" fill="#22304a"/><path d="M-87 -30H-48V16H-87Q-93 -7 -87 -30Z" fill="#e2573f"/>`;
+export const awayFromCurb = around100(parkedCar(-38), ROAD);
+export const uphill = `<span class="uphill">${thing('car-side')}</span>`;

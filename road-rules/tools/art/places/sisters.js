@@ -7,7 +7,7 @@ import { snowZone } from '../signs.js';
 const [SNOW, SHADE, BLUE] = ['#fdf6e4', '#c6d3e0', '#94a8c6'];
 
 export default function sisters() {
-  const { ground, rect, stand, post, cottage, put } = createKit('street');
+  const { ground, rect, stand, post, cottage, put } = createKit('climb');
   const sky = band(0, 40, '#4f86a0') + wash(34, '#7fb0b4', 6, 3) + wash(84, '#b5d0bd', 6, 8) + wash(132, '#ead9a8', 6, 5) + wash(170, '#f3bf82', 5, 2) + wash(204, '#e99c74', 4, 9);
 
   // South Sister, Middle Sister, and craggy North Sister, as seen from the east.
@@ -42,7 +42,7 @@ export default function sisters() {
   const ridges =
     fill('M-10 300 V226 Q60 196 150 218 Q250 236 340 224 Q440 250 560 246 Q700 252 800 230 Q920 196 1010 214 Q1100 206 1190 190 V320 H-10Z', BLUE) +
     treeline(262, [16, 30], 74, ['#4d6d8c', '#dfe6ea'], 5) +
-    fill('M-10 340 V270 Q120 252 260 268 T560 268 T860 262 T1190 246 V360 H-10Z', '#dbe5ea') +
+    fill('M-10 440 V270 Q120 252 260 268 T560 268 T860 262 T1190 246 V440 H-10Z', '#dbe5ea') +
     treeline(296, [26, 46], 50, ['#2f5d74', '#eef0e8'], 8);
 
   // The road climbs to the pass on the right.
@@ -144,9 +144,11 @@ export default function sisters() {
     const [x, y, r] = [random() * 1180, random() * 844, 1.1 + random() * 2.6];
     return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${SNOW}" opacity=".85"/>`;
   }).join('');
+  // What is not on the plan leans like the road.
+  const lean = (art) => `<g transform="translate(590 0) skewY(-6.5) translate(-590 0)">${art}</g>`;
   const front = fill('M-10 850 V800 Q120 776 300 806 T700 800 T1190 796 V850Z', '#e6ebe8');
   return poster(
-    sky + cloud(270, 96, 150, '#b5d0bd', 9) + cloud(820, 84, 170, '#b5d0bd', 9) + south + north + middle + ridges + pass + field + near + road + pullOut + props + nameSign('sisters') + banks + front + flakes,
+    sky + cloud(270, 96, 150, '#b5d0bd', 9) + cloud(820, 84, 170, '#b5d0bd', 9) + south + north + middle + ridges + pass + lean(field) + near + road + pullOut + props + nameSign('sisters') + lean(banks + front) + flakes,
     37,
   );
 }

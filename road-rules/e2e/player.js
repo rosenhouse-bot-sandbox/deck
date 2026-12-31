@@ -31,6 +31,11 @@ const WAIT = { timeout: 60000 };
 export const mapIs = (page) => page.waitForSelector('body[data-screen=map]', WAIT);
 export const sceneIs = (page, id, phase) => page.waitForSelector(`body[data-screen=scene] #scene[data-scene=${id}][data-phase=${phase}]`, WAIT);
 export const pick = (page, label) => page.getByRole('button', { name: label, exact: true }).click(WAIT);
+// A tap ends the words about a mistake, but only after a moment.
+export async function readOn(page) {
+  await page.waitForTimeout(900);
+  await page.locator('#scene').dispatchEvent('click');
+}
 export const goOn = (page, options) => page.getByRole('link', { name: 'Next road' }).click(options);
 export const wrongs = ({ options }) => options.filter(({ right }) => !right);
 export const rightOf = ({ options }) => options.find(({ right }) => right);

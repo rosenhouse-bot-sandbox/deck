@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SCENES } from '../src/scenes/index.js';
 import { launch } from './browser.js';
-import { SCREENS, finishAll, open, pick, rightOf, sceneIs, wrongs } from './player.js';
+import { SCREENS, finishAll, open, pick, readOn, rightOf, sceneIs, wrongs } from './player.js';
 import { startPreview } from './preview.js';
 
 const SMALLEST_TARGET = 44;
@@ -72,6 +72,7 @@ export function testScreens(names) {
         await sceneIs(page, scene.id, 'oops');
         await assertFits(page, `${scene.id} shows a mistake`);
         await assertExplains(page, `${scene.id}`);
+        await readOn(page);
         await sceneIs(page, scene.id, 'choose');
         await pick(page, rightOf(scene).label);
         await sceneIs(page, scene.id, 'done');

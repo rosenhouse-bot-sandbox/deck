@@ -4,7 +4,7 @@ import { statesAt } from '../src/states.js';
 import { marksFor } from '../src/marks.js';
 import { DOWN, LEFT, RIGHT, UP, poseAt } from '../src/motion.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
-import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, RING, ROAD_EDGES, STOP_LINE } from '../src/road.js';
+import { AT_LINE, FAR_LANE, LEFT_LANE, MIDDLE, NEAR_LANE, RIGHT_LANE, RING, ROAD_EDGES, STOP_LINE } from '../src/road.js';
 import { SIZES } from './sizes.js';
 
 const STEP = 0.05;
@@ -107,7 +107,7 @@ describe.each(SCENES.map((scene) => [scene.id, scene]))('%s', (_, scene) => {
   test('pictures can be told apart while they are still', () => {
     if (!scene.options[0].marks) return;
     const draw = marksFor(scene.camera);
-    const drawn = scene.options.map(({ marks }) => marks(draw));
+    const drawn = scene.options.map(({ marks, line }) => marks(draw) + (line ?? ''));
     expect(new Set(drawn).size).toBe(scene.options.length);
     for (const marks of drawn) expect(marks).not.toMatch(/NaN|undefined/);
   });
@@ -340,6 +340,74 @@ test('the red car passes only where the line allows it, and meets a truck there'
   expect(['broken', 'double', 'white'].map(crosses)).toEqual([true, false, true]);
   expect(scene.actors.truck.at[2]).toBe(DOWN);
   expect(at(scene, optionOf('line', 'double'), 'truck', 4.4).y).toBeGreaterThan(700);
+});
+
+test('the red car passes the tractor only when the broken line is on its own side', () => {
+  const scene = sceneOf('half');
+  const { crest } = CAMERAS.highway;
+  expect(scene.options.map(({ line, right = false }) => [line, right])).toEqual([['theirs', false], ['double', false], ['mine', true]]);
+  const option = optionOf('half', 'mine');
+  const y = (name, time) => at(scene, option, name, time).y;
+  const x = (time) => at(scene, option, 'red', time).x;
+  expect(x(0)).toBe(RIGHT_LANE);
+  expect(Math.min(...times(option.end).map(x))).toBeLessThan(MIDDLE - SIZES.car[1]);
+  expect(x(option.end)).toBeGreaterThan(MIDDLE + SIZES.car[1]);
+  expect(y('red', option.end) + SIZES.car[0]).toBeLessThan(y('tractor', option.end) - SIZES.tractor[0]);
+  for (const time of times(option.end)) expect(y('truck', time)).toBeLessThan(crest);
+});
+
+test('the red car is on the right side of the gravel road before the blue car is near', () => {
+  const scene = sceneOf('gravel');
+  expect(scene.options.map(({ id }) => at(scene, optionOf('gravel', id), 'red', 1).x)).toEqual([LEFT_LANE, MIDDLE, RIGHT_LANE]);
+  const option = optionOf('gravel', 'right');
+  const meets = times(option.end).find((time) => at(scene, option, 'blue', time).y > at(scene, option, 'red', time).y);
+  expect(meets).toBeGreaterThan(1);
+  expect(at(scene, option, 'blue', meets).x).toBe(LEFT_LANE);
+});
+
+test('the red car signals to the left before it moves over, behind the truck and before the blue car', () => {
+  const scene = sceneOf('merge');
+  const option = optionOf('merge', 'left');
+  const [on, off] = option.states.red.blinkLeft;
+  const red = (time) => at(scene, option, 'red', time);
+  const movesOver = times(option.end).find((time) => red(time).x < red(0).x - 5);
+  const isOver = times(option.end).find((time) => red(time).x < scene.actors.blue.at[0] + 1);
+  expect(on).toBeLessThan(movesOver);
+  expect(off).toBeGreaterThanOrEqual(isOver);
+  expect(at(scene, option, 'blue', isOver).y).toBeGreaterThan(red(isOver).y);
+  expect(at(scene, option, 'truck', isOver).x).toBeLessThan(red(isOver).x);
+  expect(optionOf('merge', 'none').states.red).toBeUndefined();
+  expect(Object.keys(optionOf('merge', 'right').states.red)).toEqual(['blinkRight']);
+});
+
+test('the red car waits behind the parked car until the blue car is past', () => {
+  const scene = sceneOf('street');
+  const option = optionOf('street', 'wait');
+  const red = (time) => at(scene, option, 'red', time);
+  const past = times(option.end).find((time) => at(scene, option, 'blue', time).x + SIZES.car[0] < red(time).x - SIZES.car[0]);
+  for (const time of times(past)) expect(red(time).y).toBe(NEAR_LANE);
+  expect(red(option.end)).toMatchObject({ y: NEAR_LANE });
+  expect(red(option.end).x).toBeGreaterThan(scene.actors.yellow.at[0]);
+  const { oops } = optionOf('street', 'go');
+  expect(at(scene, optionOf('street', 'go'), 'red', oops.time).y).toBeLessThan(NEAR_LANE - 10);
+});
+
+describe('parked on a hill', () => {
+  const scene = sceneOf('hill');
+  const red = (id, time) => at(scene, optionOf('hill', id), 'red', time);
+
+  test('the front wheels turn first, and only the wheels that point away from the curb hold the car', () => {
+    const wheels = scene.options.map(({ id }) => [id, Math.sign(red(id, 0.6).steer), scene.actors.red.at[0] - red(id, 9).x > 20]);
+    expect(wheels).toEqual([['straight', 0, true], ['curb', 1, true], ['street', -1, false]]);
+    for (const { id } of scene.options) expect(red(id, 0.6)).toMatchObject({ x: scene.actors.red.at[0] });
+  });
+
+  test('the driver gets out when the car stands still', () => {
+    const { states, end } = optionOf('hill', 'street');
+    const [out] = states.driver.outside;
+    expect(out).toBeLessThan(end - 1);
+    for (const time of times(end)) if (time >= out) expect(red('street', time).moving).toBe(false);
+  });
 });
 
 test('each card paints its own line', () => {

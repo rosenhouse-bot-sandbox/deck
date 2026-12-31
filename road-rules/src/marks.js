@@ -1,9 +1,8 @@
 import { project } from './cameras.js';
-import { CHAINED_TIRE, PALM } from './pictograms.js';
-import { CREAM, INK, RED } from './svg.js';
+import { AMBER, CHAINED_TIRE, PALM, blinkArrow, parkedCar } from './pictograms.js';
+import { CREAM, INK, RED, ROAD } from './svg.js';
 
 // Marks explain a picture before it moves. They lie on the road plan.
-const AMBER = '#ffc23a';
 const SNOW = '#cfe0e6';
 
 const between = ([x0, y0], [x1, y1]) => {
@@ -66,6 +65,8 @@ export function marksFor(camera) {
     hand: (x, y, radius) => badge(x, y, radius, RED, `<path transform="translate(-.98 -1) scale(.0495)" d="${PALM}" fill="${CREAM}"/>`),
     first: (x, y, radius = 21) => badge(x, y, radius, INK, `<path d="M-.33 -.29L.1 -.62H.29V.62H-.05V-.19L-.33 -.05Z" fill="${CREAM}"/>`),
     chains: (x, y, radius) => badge(x, y, radius, SNOW, `<g transform="scale(.0165)">${CHAINED_TIRE}</g>`),
+    blinker: (x, y, radius, side) => badge(x, y, radius, AMBER, `<g transform="scale(.0095)">${blinkArrow(side)}</g>`),
+    wheels: (x, y, radius, steer) => badge(x, y, radius, ROAD, `<g transform="scale(.01)">${parkedCar(steer)}</g>`),
     // An arrow turns the driver's eyes to a car at (x, y).
     look: (points, x, y) => ring(x, y, 62, 17, INK) + ring(x, y, 62, 9, AMBER) + arrow(bend(...points), { width: 11, length: 26, span: 19, color: AMBER, edge: 5 }),
   };

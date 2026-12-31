@@ -72,15 +72,20 @@ function standee(texture, { width, height, foot }) {
   return new THREE.Mesh(geometry, flat('#ffffff', { map: texture, depthTest: false, depthWrite: false }));
 }
 
-const dashes = () => {
+const APART = 8;
+const side = (across) => ribbon([CREST, VIEWER].map((y) => [MIDDLE + across, y]), 7);
+const dashes = (across = 0) => {
   const [on, off] = [46, 38];
   const starts = Array.from({ length: Math.ceil((VIEWER - CREST) / (on + off)) }, (_, i) => CREST + i * (on + off));
-  return starts.map((y) => ribbon([[MIDDLE, y], [MIDDLE, y + on]], 7));
+  return starts.map((y) => ribbon([[MIDDLE + across, y], [MIDDLE + across, y + on]], 7));
 };
 const LINES = {
   broken: () => onGround(dashes(), YELLOW),
   white: () => onGround(dashes(), CREAM),
-  double: () => onGround([-6, 6].map((side) => ribbon([CREST, VIEWER].map((y) => [MIDDLE + side, y]), 5)), YELLOW),
+  // The dashes are on the side of the red car, or on the other one.
+  mine: () => onGround([...dashes(APART), side(-APART)], YELLOW),
+  theirs: () => onGround([...dashes(-APART), side(APART)], YELLOW),
+  double: () => onGround([side(-APART), side(APART)], YELLOW),
 };
 const wayArrow = (x, y) => [[x - 7, y + 60], [x - 7, y], [x - 20, y], [x, y - 60], [x + 20, y], [x + 7, y], [x + 7, y + 60]];
 
@@ -170,7 +175,7 @@ export function createWorld(scene, pictures, landscape) {
     post.position.set(...signal.position);
     post.scale.setScalar(signal.scale);
   }
-  if (scene.camera === 'highway') {
+  if (crest > -Infinity) {
     // Hides what is beyond the crest of the hill.
     const hill = new THREE.Mesh(new THREE.PlaneGeometry(4000, 900), flat('#000000', { colorWrite: false, depthWrite: true }));
     hill.position.set(0, -450, crest);
@@ -183,9 +188,9 @@ export function createWorld(scene, pictures, landscape) {
     deer.rotation.z = moving ? Math.cos(phase) * 0.08 : 0;
   }
 
-  function placeVehicle(vehicle, { x, y, heading, moving, raised }, lit, clock) {
+  function placeVehicle(vehicle, { x, y, heading, moving, raised, steer }, lit, clock) {
     vehicle.shadow.visible = y > crest;
-    vehicle.place(standAt(scene.camera, x, y, Math.max(0, (crest - y) * DESCENT)), heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised });
+    vehicle.place(standAt(scene.camera, x, y, { drop: Math.max(0, (crest - y) * DESCENT), isUpright: vehicle.isPerson }), heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised, steer });
   }
 
   return {

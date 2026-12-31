@@ -19,7 +19,7 @@ export default {
   name: 'Snow',
   title: 'What does the red car do?',
   picture: 'sisters',
-  camera: 'street',
+  camera: 'climb',
   wide: [378, 110, 438, 545],
   near: [378, 405, 438, 250],
   ask: [574, 474],
