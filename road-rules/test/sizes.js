@@ -8,6 +8,7 @@ export const SIZES = {
   train: [480, 30],
   kid: [16, 15],
   farmer: [20, 20],
+  driver: [15, 17],
   deer: [34, 9],
   gate: [7, 7],
 };

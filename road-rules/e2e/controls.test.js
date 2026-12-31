@@ -54,6 +54,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await press(page, A);
   await sceneIs(page, 'light', 'choose');
   await choose(page, 'Drive on', () => press(page, RIGHT));
+  assert.match(await page.evaluate(() => getComputedStyle(document.activeElement).boxShadow), /^rgb\(255, 255, 255\) 0px 0px 0px 10px/);
   await press(page, A);
   await sceneIs(page, 'light', 'oops');
   await sceneIs(page, 'light', 'choose');
@@ -65,6 +66,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await sceneIs(page, SCENES[1].id, 'choose');
   await press(page, B);
   await mapIs(page);
+  await page.waitForFunction(() => document.activeElement.matches('.go'));
   await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
   await press(page, B).catch(() => {}); // The page may be gone before the button is up.
   await page.waitForURL(HUB);
@@ -118,22 +120,30 @@ test('a keyboard plays a scene, and Escape goes back', async () => {
   await context.close();
 });
 
-test('until the first choice, a hand shows a finger what to do, but not a controller', async () => {
-  const { page, context } = await open(browser, { device: IPHONE, init: connectPad, at: '#sign' });
-  const hand = page.locator('.pointer.shown');
+test('the choices that are left hop together to ask for a tap, but not for a controller', async () => {
+  // Returns the ways in which the choices are above their places, as long as they hop.
+  const watchHops = () =>
+    page.evaluate(async () => {
+      const heights = () => [...document.querySelectorAll('.choices button')].map((button) => button.getBoundingClientRect().y);
+      const start = heights();
+      const seen = new Set();
+      for (const end = performance.now() + 5000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        seen.add(heights().map((y, i) => (start[i] - y > 1 ? 'up' : 'down')).join());
+      }
+      return [...seen].toSorted();
+    });
+  const { page, context } = await open(browser, { device: IPHONE, calm: false, init: connectPad, at: '#sign' });
   await sceneIs(page, 'sign', 'choose');
-  await hand.waitFor();
+  assert.deepEqual(await watchHops(), ['down,down,down', 'up,up,up']);
+  await pick(page, 'Railroad crossing sign');
+  await sceneIs(page, 'sign', 'oops');
+  await sceneIs(page, 'sign', 'choose');
+  const labels = await page.locator('.choices button').evaluateAll((buttons) => buttons.map(({ ariaLabel }) => ariaLabel));
+  assert.deepEqual(await watchHops(), ['down,down,down', labels.map((label) => (label === 'Railroad crossing sign' ? 'down' : 'up')).join()].toSorted());
   await page.evaluate(() => window.plugIn());
-  await hand.waitFor({ state: 'detached' });
-  await press(page, DOWN);
-  assert.equal(await hand.count(), 0);
-  await page.touchscreen.tap(250, 30);
-  await hand.waitFor();
-  await pick(page, 'Winding road sign');
-  await page.evaluate(() => (location.hash = 'line'));
-  await sceneIs(page, 'line', 'choose');
-  await page.waitForTimeout(3000);
-  assert.equal(await hand.count(), 0);
+  await page.waitForFunction(() => document.activeElement.matches('.choices button'));
+  assert.deepEqual(await watchHops(), ['down,down,down']);
   await context.close();
 });
 

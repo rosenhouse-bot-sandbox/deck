@@ -11,7 +11,7 @@ const surprise = {
   end: 3,
   oops: { time: 2, at: [668, 420] },
   why,
-  lights: { red: { brake: [1.4, 9] } },
+  states: { red: { brake: [1.4, 9] } },
   moves: {
     red: [leg(0.6, 1.4, straight(START, [400, NEAR_LANE]), 'steady'), leg(1.4, 2, straight([400, NEAR_LANE], [548, NEAR_LANE]), 'stop')],
     deer: [leg(1.1, 2, straight(WOODS, [632, 412]), 'steady')],
@@ -39,8 +39,8 @@ export default {
       label: 'Deer crossing sign',
       card: 'sign-deer',
       right: true,
-      end: 5.4,
-      lights: { red: { brake: [1, 4] } },
+      end: 5,
+      states: { red: { brake: [1, 4] } },
       moves: {
         red: [leg(0.6, 2.4, straight(START, [508, NEAR_LANE]), 'stop'), leg(4.1, 5.6, straight([508, NEAR_LANE], [1000, NEAR_LANE]), 'start')],
         deer: [leg(1.9, 4.1, straight(WOODS, ROADSIDE), 'steady'), leg(4.1, 5.4, straight(ROADSIDE, [860, 590]), 'steady')],

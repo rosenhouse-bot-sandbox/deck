@@ -1,4 +1,4 @@
-import { ALWAYS } from '../lamps.js';
+import { ALWAYS } from '../states.js';
 import { LEFT, UP, leg, part, straight, turn } from '../motion.js';
 import { equals, goLeft, hand, light } from '../pictograms.js';
 import { AT_LINE, FAR_LANE, NEAR_LANE, RIGHT_LANE } from '../road.js';
@@ -12,7 +12,7 @@ const stopFirst = (draw) => draw.hand(706, 596, 36) + draw.stopBar(598, 497, 652
 
 export default {
   id: 'left',
-  name: 'Left turn',
+  name: 'Left turn on red',
   title: 'How do you turn left?',
   picture: 'city',
   camera: 'crossing',
@@ -27,7 +27,7 @@ export default {
   },
   intro: {
     time: 1.2,
-    lights: { red: { blinkLeft: ALWAYS } },
+    states: { red: { blinkLeft: ALWAYS } },
     moves: {
       red: [leg(0, 1.2, straight([RIGHT_LANE, 740], ARRIVES), 'stop')],
       blue: [leg(0, 1.2, straight([960, NEAR_LANE], BLUE), 'stop')],
@@ -42,7 +42,7 @@ export default {
       oops: { time: 1.05, at: [590, 390] },
       why: 'Red light? Stop first!',
       lane: NEAR_LANE,
-      lights: { red: { blinkLeft: ALWAYS } },
+      states: { red: { blinkLeft: ALWAYS } },
       moves: {
         red: [leg(0, 0.5, straight(ARRIVES, STOPPED), 'steady'), leg(0.5, 1.3, part(intoNearLane, 0, 0.2), 'steady')],
         blue: [leg(0, 0.8, straight(BLUE, [694, NEAR_LANE]), 'stop')],
@@ -54,10 +54,10 @@ export default {
       label: 'Stop, then turn into the far lane',
       rest: 0.65,
       preview: 3.9,
-      oops: { time: 3.15, at: [548, 440] },
+      oops: { time: 3.15, at: [548, 440], with: ['white'] },
       why: 'Use the near lane!',
       lane: FAR_LANE,
-      lights: { red: { blinkLeft: ALWAYS, brake: [0.1, 2.1] } },
+      states: { red: { blinkLeft: ALWAYS, brake: [0.1, 2.1] } },
       moves: {
         red: [leg(0, 0.6, straight(ARRIVES, STOPPED), 'stop'), leg(2.1, 3.9, intoFarLane)],
         blue: [leg(0.7, 3.2, straight(BLUE, [-320, NEAR_LANE]))],
@@ -71,9 +71,9 @@ export default {
       right: true,
       rest: 0.65,
       preview: 4.2,
-      end: 5,
+      end: 4.5,
       lane: NEAR_LANE,
-      lights: { red: { blinkLeft: [0, 3.7], brake: [0.1, 2.1] } },
+      states: { red: { blinkLeft: [0, 3.7], brake: [0.1, 2.1] } },
       moves: {
         red: [leg(0, 0.6, straight(ARRIVES, STOPPED), 'stop'), leg(2.1, 3.1, part(intoNearLane, 0, 0.36), 'start'), leg(3.1, 5.1, part(intoNearLane, 0.36, 1), 'steady')],
         blue: [leg(0.7, 3.2, straight(BLUE, [-320, NEAR_LANE]))],
@@ -82,5 +82,9 @@ export default {
       marks: (draw) => stopFirst(draw) + arrowInto(draw, NEAR_LANE, 478),
     },
   ],
-  lesson: { text: 'One-way street: stop on red, then turn left into the near lane.', picture: light('red') + equals + hand + goLeft },
+  lesson: {
+    text: 'One-way street: stop on red, then turn left.',
+    picture: light('red') + equals + hand + goLeft,
+    source: { text: 'Surprised? Oregon allows this.', link: 'Driver manual', href: 'https://www.oregon.gov/odot/dmv/pages/online_manual/study-section_1.aspx' },
+  },
 };

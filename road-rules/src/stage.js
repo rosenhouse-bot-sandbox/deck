@@ -5,6 +5,7 @@ import { THINGS, createWorld } from './world.js';
 
 const NEAR = 20;
 const FAR = 9000;
+const EDGE = 2;
 const MOST_PIXELS = 2; // For each pixel of the page.
 
 export function createStage(canvas) {
@@ -94,7 +95,8 @@ export function createStage(canvas) {
       world.show(view, moment);
       const bottom = size.height - box.y - box.height;
       renderer.setViewport(box.x, bottom, box.width, box.height);
-      renderer.setScissor(box.x, bottom, box.width, box.height);
+      // The edge is under the frame, whose corners are round.
+      renderer.setScissor(box.x + EDGE, bottom + EDGE, box.width - 2 * EDGE, box.height - 2 * EDGE);
       renderer.clear();
       aim(view);
       renderer.render(world.root, lens);

@@ -1,4 +1,5 @@
 import { CREAM, ROAD, YELLOW, cloud, createKit, createRandom, fill, grass, poster } from '../kit.js';
+import { nameSign } from '../names.js';
 
 const RINGS = [[1200, '#5f9ea0'], [430, '#76aca4'], [330, '#8db9a8'], [262, '#bfd0a8'], [200, '#ebdda6'], [144, '#f3c678'], [96, '#ee9f57'], [54, CREAM]];
 
@@ -61,5 +62,5 @@ export default function hood() {
   const tufts = [[40, 700, 1], [150, 742, 1.3], [262, 690, 0.8], [413, 690, 0.9], [515, 684, 0.8], [623, 690, 0.7], [725, 688, 1], [860, 700, 0.9], [980, 736, 1.3], [1100, 694, 1]];
   const grasses = tufts.map(([x, y, scale], i) => grass(x, y, scale, i % 2 ? '#2f6b66' : '#1d4a50')).join('');
   const clouds = cloud(631, 118, 150, '#ebdda6', 8) + cloud(355, 226, 120, '#f6e6b8', 7) + cloud(60, 150, 190, '#bfd0a8', 9) + cloud(930, 190, 180, '#a9cbb4', 9);
-  return poster(sky + clouds + mountain + foothills + woods + meadow + road + near + grasses, 6);
+  return poster(sky + clouds + mountain + foothills + woods + meadow + road + nameSign('hood') + near + grasses, 6);
 }

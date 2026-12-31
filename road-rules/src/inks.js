@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SLOPE, lean } from './stance.js';
 import { CREAM, INK } from './svg.js';
 
 // Each paint has the colors [shade, body, lit, glint].
@@ -9,6 +10,7 @@ export const PAINTS = {
   white: ['#a89f92', '#e6dbc4', '#fbf3e0', '#ffffff'],
   dark: ['#141a2b', '#1f2740', '#38435f'],
   chrome: ['#7e7f86', '#c9c3b4', '#f4ebd6'],
+  chain: ['#c98420', '#f2b12e', '#ffd980'],
   tire: ['#12172a', INK, '#2c3650'],
   bus: ['#b66f14', '#efaa22', '#ffcb4f', '#fff1cc'],
   cream: ['#b79f7c', '#ead8b4', CREAM],
@@ -24,6 +26,10 @@ THREE.ColorManagement.enabled = false;
 // The low sun on the left throws long shadows to the right and to the back.
 export const SUN = new THREE.Vector3(-0.74, 0.62, 0.3).normalize();
 const color = (hex) => ({ value: new THREE.Color(hex) });
+// The light falls on a vehicle as if it did not lean.
+const upright = { value: new THREE.Matrix3().setFromMatrix4(lean()).transpose() };
+const VIEWER = new THREE.Vector3(0, SLOPE, 1).normalize();
+const halfway = { value: SUN.clone().add(VIEWER).normalize() };
 
 // The transparent pass draws everything in the order of `renderOrder`.
 const base = { transparent: true, side: THREE.DoubleSide };
@@ -31,14 +37,12 @@ const base = { transparent: true, side: THREE.DoubleSide };
 const vertexShader = `
   varying vec3 vNormal;
   varying vec3 vPlace;
-  varying vec3 vWorld;
+  uniform mat3 upright;
   void main() {
     vPlace = position;
     // The camera never turns, so its space has the directions of the world.
-    vNormal = normalMatrix * normal;
-    vec4 world = modelMatrix * vec4(position, 1.);
-    vWorld = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vNormal = upright * normalMatrix * normal;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`;
 
 // `cut` and `detail` are GLSL. `vPlace` is a point on the vehicle, and `detail` may change the color `ink` there.
@@ -55,18 +59,19 @@ export function paint([shade, body, lit, glint = lit], { cut = '', detail = '' }
       dark: color(INK),
       cream: color(CREAM),
       sun: { value: SUN },
+      halfway,
+      upright,
     },
     vertexShader,
     fragmentShader: `
       varying vec3 vNormal;
       varying vec3 vPlace;
-      varying vec3 vWorld;
-      uniform vec3 shade, body, lit, glint, glass, shine, dark, cream, sun;
+      uniform vec3 shade, body, lit, glint, glass, shine, dark, cream, sun, halfway;
       void main() {
         ${cut}
         vec3 normal = normalize(vNormal) * (gl_FrontFacing ? 1. : -1.);
         float light = dot(normal, sun);
-        float gleam = pow(max(0., dot(normal, normalize(sun + normalize(cameraPosition - vWorld)))), 60.);
+        float gleam = pow(max(0., dot(normal, halfway)), 60.);
         vec3 ink = light < .16 ? shade : (light < .72 ? body : lit);
         if (gleam > .55) ink = glint;
         ${detail}

@@ -48,7 +48,7 @@ export default {
       preview: 2.5,
       end: 4.6,
       green: 2.9,
-      lights: { red: { brake: [0.1, 3.1] } },
+      states: { red: { brake: [0.1, 3.1] } },
       moves: {
         red: [leg(0, 0.7, straight(ARRIVES, STOPPED), 'stop'), leg(3.2, 4.9, straight(STOPPED, [RIGHT_LANE, -80]), 'start')],
         truck: [leg(0.1, 2.9, straight(TRUCK, [-120, FAR_LANE]))],

@@ -1,4 +1,5 @@
 // The signs are around (0, 0), and about 100 units high.
+import { CHAINED_TIRE } from '../../src/pictograms.js';
 import { fill, moved } from './kit.js';
 
 const BLACK = '#1c1a17';
@@ -36,3 +37,8 @@ const plank = (angle, ink, width, length) => `<rect transform="rotate(${angle})"
 const lamp = (x, color, glow) => `<circle cx="${x}" cy="34" r="16" fill="${BLACK}"/>${glow ? `<circle cx="${x}" cy="34" r="19" fill="${color}" opacity=".35"/>` : ''}<circle cx="${x}" cy="34" r="10.5" fill="${color}"/>`;
 export const crossbuck =
   fill('M-3 0H3V56H-3Z', '#7e7f86') + [-42, 42].map((angle) => plank(angle, BLACK, 21, 94) + plank(angle, '#fff', 16, 89)).join('') + `<rect x="-24" y="30" width="48" height="8" fill="${BLACK}"/>` + lamp(-24, '#ff4b33', true) + lamp(24, '#7a1d1f');
+
+export const snowZone =
+  `<rect x="-46" y="-52" width="92" height="104" rx="6" fill="#fff"/><rect x="-43" y="-49" width="86" height="98" rx="4" fill="none" stroke="${BLACK}" stroke-width="2.4"/>` +
+  letters('CHAINS', 21, 0, -27, BLACK) +
+  moved(0, 14, 0.58, CHAINED_TIRE);

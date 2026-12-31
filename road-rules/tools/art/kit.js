@@ -166,16 +166,31 @@ export function crossing({ rect, line }, { edge = CREAM, far }) {
   const { left, right, near, far: back } = ROAD_EDGES;
   const pair = (a, b, x0, y0, x1, y1) => line(x0 - a, y0 - b, x1 - a, y1 - b, 3.4, YELLOW) + line(x0 + a, y0 + b, x1 + a, y1 + b, 3.4, YELLOW);
   const bars = (bar) => Array.from({ length: 7 }, (_, i) => bar(i * 18)).join('');
+  const roads =
+    rect(left - curb, far, right + curb, front, edge) +
+    rect(-side, back - curb, side, near + curb, edge) +
+    rect(left, far, right, front, ROAD) +
+    rect(-side, back, side, near, ROAD);
+  const double = (...ends) => (ends[0] === ends[2] ? pair(4, 0, ...ends) : pair(0, 4, ...ends));
+  const crosswalks =
+    [300, 474].map((y) => bars((d) => rect(left + 9 + d, y, left + 19 + d, y + 26, CREAM))).join('') +
+    [490, 664].map((x) => bars((d) => rect(x, back + 9 + d, x + 26, back + 19 + d, CREAM))).join('');
   return {
-    roads:
-      rect(left - curb, far, right + curb, front, edge) +
-      rect(-side, back - curb, side, near + curb, edge) +
-      rect(left, far, right, front, ROAD) +
-      rect(-side, back, side, near, ROAD),
-    double: (...ends) => (ends[0] === ends[2] ? pair(4, 0, ...ends) : pair(0, 4, ...ends)),
-    crosswalks:
-      [300, 474].map((y) => bars((d) => rect(left + 9 + d, y, left + 19 + d, y + 26, CREAM))).join('') +
-      [490, 664].map((x) => bars((d) => rect(x, back + 9 + d, x + 26, back + 19 + d, CREAM))).join(''),
+    roads,
+    double,
+    crosswalks,
+    // Both roads go both ways, and stop at a light.
+    streets:
+      roads +
+      double(590, 512, 590, 760) +
+      double(590, 288, 590, far) +
+      double(-1200, 400, 476, 400) +
+      double(704, 400, 2200, 400) +
+      crosswalks +
+      rect(596, 508, 654, 518, CREAM) +
+      rect(526, 282, 584, 291, CREAM) +
+      rect(476, 406, 485, 464, CREAM) +
+      rect(695, 336, 704, 394, CREAM),
   };
 }
 

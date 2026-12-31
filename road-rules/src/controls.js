@@ -16,6 +16,7 @@ export function createControls({ targets, onSkip, onBack }) {
   const focused = () => targets().indexOf(document.activeElement);
   // The way back gets the focus only from a move toward it.
   const best = () => targets().find((target) => !target.matches('.back'));
+  const focusBest = () => focused() < 0 && focus(best());
   function move(dir) {
     const all = targets();
     const from = focused();
@@ -40,13 +41,15 @@ export function createControls({ targets, onSkip, onBack }) {
   addEventListener('pageshow', () => readers.clear());
 
   return {
+    // Focuses the best target again after a new screen appeared.
+    refocus: () => document.body.dataset.input === 'buttons' && focusBest(),
     poll(now) {
       let dir = null;
       for (const pad of navigator.getGamepads()) {
         if (!pad?.connected) continue;
         if (!readers.has(pad.index)) {
           readers.set(pad.index, createButtons());
-          if (focused() < 0) focus(best());
+          focusBest();
         }
         const pressed = readers.get(pad.index)(pad);
         dir ??= direction(pad);

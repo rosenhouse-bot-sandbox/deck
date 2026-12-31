@@ -1,4 +1,5 @@
 import { CREAM, GLASS, YELLOW, band, createKit, createRandom, crossing, fill, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 import { oneWay } from '../signs.js';
 
 export default function city() {
@@ -130,5 +131,5 @@ export default function city() {
     oneWaySign(486, 306),
     oneWaySign(830, 306),
   );
-  return poster(sky + mountain + hills + river + bridge + land + near + lawn + streets + props, 16);
+  return poster(sky + mountain + hills + river + bridge + land + near + lawn + streets + props + nameSign('city'), 16);
 }

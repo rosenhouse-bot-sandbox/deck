@@ -93,8 +93,16 @@ a, button { cursor: pointer; }
     border-radius: 6px;
 
     > * { position: absolute; }
-    > svg:first-child { inset: 0; }
-    > svg text { font-family: inherit; }
+  }
+  .ground {
+    inset: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    > div { position: relative; }
+    > div > svg { position: absolute; }
+    > div > svg text { font-family: inherit; }
   }
   .license {
     position: absolute;
@@ -116,6 +124,7 @@ a, button { cursor: pointer; }
     animation: fall 3s linear 3 backwards;
   }
   .car {
+    position: absolute;
     left: 0;
     top: 0;
     width: calc(74 * var(--unit));
@@ -210,7 +219,7 @@ a, button { cursor: pointer; }
     z-index: 6;
     pointer-events: none;
   }
-  &:is([data-phase='play'], [data-phase='done']) h1 { opacity: 0; }
+  &:is([data-phase='play'], [data-phase='oops'], [data-phase='done']) h1 { opacity: 0; }
   .frame { overflow: hidden; }
   svg { display: block; }
   .frame svg { width: 100%; height: 100%; pointer-events: none; }
@@ -225,10 +234,13 @@ a, button { cursor: pointer; }
   &[data-scene='sign'] .card img { padding: 6%; }
   &[data-scene='line'] .card img { object-fit: cover; }
   .choices [aria-disabled='true'] { border-color: #1b233866; }
+  /* The pictures are thick, so that they look like buttons. */
+  &[data-phase='choose'] .choices .frame:not([aria-disabled='true']) { box-shadow: 0 7px 0 var(--ink), 0 calc(7px + var(--hop)) 0 #1b233830; }
+  &[data-phase='choose'] .choices .frame:focus-visible { box-shadow: 0 0 0 10px #fff, 0 14px 0 var(--ink); }
   .choices .frame::after { content: ''; position: absolute; inset: 0; background: #fbf0d9c0; opacity: 0; }
   .choices [aria-disabled='true']::after { opacity: 1; }
   .chosen.card { box-shadow: 0 0 0 5px var(--amber); }
-  &:not([data-phase='choose'], [data-phase='intro']) .choices .frame:not(.chosen, .card),
+  .behind,
   &[data-phase='done'] .card { visibility: hidden; opacity: 0; }
 
   .sign { pointer-events: none; }
@@ -252,17 +264,17 @@ a, button { cursor: pointer; }
     scale: 0;
     &.shown { scale: 1; }
   }
-  .pointer {
-    width: clamp(48px, 9vmin, 76px);
-    fill: #fff;
-    stroke: var(--ink);
-    stroke-width: 4;
-    stroke-linejoin: round;
+  .wrong {
+    overflow: hidden;
+    border-radius: 6px;
     pointer-events: none;
-    opacity: 0;
+    visibility: hidden;
     z-index: 5;
-    &.shown { opacity: 1; }
+    > * { position: absolute; left: 0; top: 0; }
+    i { border: 5px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 200vmax #1b2338d9; }
+    p { width: max-content; max-width: 88%; color: var(--paper); font-size: clamp(30px, 9.5vmin, 62px); font-weight: 800; line-height: 1.02; text-align: center; text-wrap: balance; }
   }
+  &[data-phase='oops'] .wrong { visibility: visible; }
   .back {
     display: grid;
     place-items: center;
@@ -312,6 +324,9 @@ a, button { cursor: pointer; }
     svg { width: 70%; }
   }
   .lesson p { margin-top: 0.35em; font-size: clamp(17px, 3.4vmin, 28px); text-wrap: balance; }
+  .source { display: block; margin-top: 0.3em; font-size: clamp(13px, 2vmin, 18px); text-wrap: balance; }
+  .source:empty { display: none; }
+  .source a { color: inherit; text-decoration: underline; }
 }
 
 .pictograms {
@@ -330,6 +345,11 @@ a, button { cursor: pointer; }
   .first b { position: absolute; right: -0.5em; top: -0.5em; display: grid; place-items: center; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--go); color: #fff; font-size: 0.55em; }
 }
 
+/* A Steam Deck that shows the game on the whole screen has no way back from another page. */
+@media (display-mode: fullscreen) {
+  .source a { text-decoration: none; pointer-events: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: scale 120ms; }
   a:active, button:active { scale: 0.95; }
@@ -338,18 +358,18 @@ a, button { cursor: pointer; }
   #scene {
     .marks, .look, .slot { transition: opacity 200ms; }
     .choices .frame::after { transition: opacity 500ms; }
-    .choices .frame { transition: opacity 150ms, box-shadow 150ms; }
+    .choices .frame { transition: opacity 150ms; }
     .oops > g { transition: scale 180ms cubic-bezier(0.3, 1.8, 0.5, 1); }
     .ask { transition: scale 220ms cubic-bezier(0.3, 1.8, 0.5, 1); }
     .ask.shown { animation: bob 1s ease-in-out infinite; }
-    .pointer { transition: translate 350ms ease-out, opacity 200ms; animation: press 1s ease-in-out infinite; }
+    &[data-phase='oops'] .wrong { i { animation: close 420ms ease-out backwards; } p { animation: appear 250ms 250ms backwards; } }
     .board { animation: rise 350ms cubic-bezier(0.2, 1.4, 0.5, 1); }
     .lesson:not([inert]) .next { animation: beat 1.4s ease-in-out 600ms infinite; }
   }
 }
 @keyframes beat { 50% { scale: 1.07; } }
 @keyframes bob { 50% { margin-top: calc(clamp(62px, 14vmin, 104px) / -2 - 10px); } }
-@keyframes press { 50% { scale: 0.88; } }
+@keyframes close { from { scale: 5; opacity: 0; } }
 @keyframes rise { from { translate: 0 60px; opacity: 0; } }
 @keyframes win { from { scale: 0.2; rotate: -40deg; } }
 @keyframes fall { to { top: 105%; rotate: 720deg; } }

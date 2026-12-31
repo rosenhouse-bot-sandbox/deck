@@ -50,7 +50,7 @@ export default {
       preview: 2,
       oops: { time: 1.8, at: [700, 392] },
       why: 'Stop before the stripes!',
-      lights: { red: { brake: [0.4, 9] } },
+      states: { red: { brake: [0.4, 9] } },
       moves: {
         red: [leg(0, 1, straight(ARRIVES, ON_STRIPES), 'stop')],
         kid: [leg(1, 1.5, walk(KID, STEP), 'steady')],
@@ -64,7 +64,7 @@ export default {
       rest: 2.2,
       preview: 3.4,
       end: 5.6,
-      lights: { red: { brake: [0.1, 4.2] } },
+      states: { red: { brake: [0.1, 4.2] } },
       moves: {
         red: [leg(0, 0.7, straight(ARRIVES, STOPPED), 'stop'), leg(4.3, 6, straight(STOPPED, [RIGHT_LANE, -80]), 'start')],
         kid: [leg(0.9, 5.4, walk(KID, ACROSS), 'steady')],

@@ -1,20 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { WORLD, project } from '../src/cameras.js';
-import { crop, layout } from '../src/layout.js';
+import { between, crop, layout, placeOn } from '../src/layout.js';
+import { poseAt } from '../src/motion.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
+import { partAt } from '../src/stance.js';
 import { SIGNAL } from '../src/world.js';
+import { nameBox } from '../tools/art/names.js';
+import { SCREENS } from './screens.js';
 
-const NOTCH = { top: 0, right: 47, bottom: 21, left: 47 };
-const SCREENS = {
-  'iPhone upright': { width: 390, height: 664 },
-  'iPhone SE upright': { width: 375, height: 548 },
-  'iPhone sideways': { width: 844, height: 340, insets: NOTCH },
-  'iPad upright': { width: 834, height: 1194 },
-  'iPad sideways': { width: 1194, height: 834 },
-  'Steam Deck': { width: 1280, height: 800 },
-};
 // The place in the picture, as [x, y, width, height].
-const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250] };
+const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250], sisters: [362, 84, 440, 170], lighthouse: [541, 112, 85, 150] };
 const every = Object.entries(SCREENS).flatMap(([name, screen]) => SCENES.map((scene) => [name, scene.id, screen, scene]));
 
 const right = ({ x, width }) => x + width;
@@ -72,6 +67,14 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     }
   });
 
+  test('the red car is still in the picture at the end', () => {
+    const option = scene.options.find(({ right }) => right);
+    const view = crop(finale, scene, { whole: true });
+    const { x, scale } = partAt(scene.camera, poseAt(scene.actors.red.at, option.moves?.red, option.end), [0, 0, 15]);
+    expect(x - 40 * scale).toBeGreaterThan(view.x);
+    expect(x + 40 * scale).toBeLessThan(right(view));
+  });
+
   test('the landmark is in the picture', () => {
     const [x, y, width, height] = LANDMARKS[scene.picture];
     const view = crop(picture, scene, { whole: true });
@@ -80,8 +83,23 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     expect((y + height - Math.max(y, view.y)) / height).toBeGreaterThan(0.35);
   });
 
-  test('no picture shows more than the world, or stretches it', () => {
-    const views = [[picture, crop(picture, scene, { whole: true })], ...choices.map((choice) => [choice, crop(choice, scene)])];
+  test('the sign with the name of the place is in the picture, and clear of the question and the way back', () => {
+    const view = crop(picture, scene, { whole: true });
+    const sign = nameBox(scene.picture);
+    const { x, y, scale } = placeOn(picture, view)(sign);
+    const box = { x, y, width: sign.width * scale, height: sign.height * scale };
+    expect(sign.x).toBeGreaterThan(view.x);
+    expect(right(sign)).toBeLessThan(right(view));
+    expect(sign.y).toBeGreaterThan(view.y);
+    expect(bottom(sign)).toBeLessThan(bottom(view));
+    expect(apart(box, heading)).toBe(true);
+    expect(apart(box, back)).toBe(true);
+  });
+
+  test('no picture shows more than the world, or stretches it, even while it grows', () => {
+    const whole = [picture, crop(picture, scene, { whole: true })];
+    const parts = choices.map((choice) => [choice, crop(choice, scene)]);
+    const views = [whole, ...parts, ...parts.flatMap((part) => [0.1, 0.5, 0.8].map((k) => between(part, whole, k)))];
     for (const [box, view] of views) {
       expect(view.x).toBeGreaterThanOrEqual(-1e-6);
       expect(view.y).toBeGreaterThanOrEqual(-1e-6);
@@ -105,4 +123,15 @@ test('two pictures on a phone have room for the landscape, and three come closer
   expect(shown('light').y).toBeLessThanOrEqual(top);
   expect(shown('light').height).toBeGreaterThanOrEqual(height - 1e-6);
   expect(shown('left').height).toBeLessThan(400);
+});
+
+test('a picture grows from one place to the other', () => {
+  const scene = sceneOf('walk');
+  const { picture, choices } = layout(scene, SCREENS['iPhone upright']);
+  const [part, whole] = [[choices[2], crop(choices[2], scene)], [picture, crop(picture, scene, { whole: true })]];
+  for (const [k, expected] of [[0, part], [1, whole]]) {
+    between(part, whole, k).forEach((box, i) => {
+      for (const side of ['x', 'y', 'width', 'height']) expect(box[side]).toBeCloseTo(expected[i][side]);
+    });
+  }
 });

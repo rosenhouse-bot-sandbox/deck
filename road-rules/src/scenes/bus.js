@@ -1,4 +1,4 @@
-import { ALWAYS } from '../lamps.js';
+import { ALWAYS } from '../states.js';
 import { DOWN, LEFT, RIGHT, leg, straight } from '../motion.js';
 import { equals, hand, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
@@ -23,7 +23,7 @@ export default {
   },
   intro: {
     time: 1.2,
-    lights: { bus: { flash: ALWAYS } },
+    states: { bus: { flash: ALWAYS } },
     moves: { red: [leg(0, 1.2, straight([180, NEAR_LANE], ARRIVES), 'stop')] },
   },
   options: [
@@ -34,7 +34,7 @@ export default {
       preview: 1.5,
       oops: { time: 1.15, at: [598, 470] },
       why: 'Stop! A child may cross.',
-      lights: { bus: { flash: ALWAYS } },
+      states: { bus: { flash: ALWAYS } },
       moves: {
         red: [leg(0, 1.5, straight(ARRIVES, [920, NEAR_LANE]), 'start')],
         kid: [leg(0.1, 0.5, straight(CURB, [601, 348])), leg(0.68, 0.9, straight([601, 348], [600, 290]), 'stop')],
@@ -48,7 +48,7 @@ export default {
       rest: 1.75,
       preview: 3,
       end: 5.1,
-      lights: { bus: { flash: [0, 3.4] }, red: { brake: [0.1, 3.9] } },
+      states: { bus: { flash: [0, 3.4] }, red: { brake: [0.1, 3.9] } },
       moves: {
         red: [leg(0, 0.8, straight(ARRIVES, STOPPED), 'stop'), leg(4, 5.7, straight(STOPPED, [930, NEAR_LANE]), 'start')],
         kid: [leg(0.5, 3, straight(CURB, [604, 498]), 'steady'), leg(3, 5.1, straight([604, 498], [616, 662]), 'steady')],

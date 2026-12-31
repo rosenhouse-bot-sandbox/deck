@@ -1,5 +1,6 @@
 import { CAMERAS } from '../../../src/cameras.js';
 import { CREAM, INK, ROAD, cloud, createKit, fill, moved, poster } from '../kit.js';
+import { nameSign } from '../names.js';
 
 const SHADOW = 'opacity=".26"';
 // Stripes are [height, color], from the top of a hill to its foot.
@@ -60,5 +61,5 @@ export default function hills() {
   const junipers = [[461, 372, 0.55], [429, 392, 0.75], [729, 376, 0.62], [761, 408, 0.8], [230, 420, 0.9], [176, 446, 1.1], [60, 470, 1], [960, 430, 0.9], [1030, 470, 1.15], [1130, 452, 0.9]];
   const sages = [[495, 424, 0.7], [419, 500, 1], [725, 470, 0.9], [763, 560, 1.2], [437, 610, 1.3], [745, 660, 1.2], [320, 560, 1.1], [240, 660, 1.4], [100, 580, 1.2], [60, 740, 1.6], [900, 570, 1.1], [1010, 640, 1.4], [1120, 570, 1.2], [930, 760, 1.6]];
   const plants = [...junipers.map((place) => [...place, juniper]), ...sages.map((place) => [...place, sage])];
-  return poster(sky + clouds + ridge + painted.map((each, i) => hill(...each, i)).join('') + valley + slopes + road + plants.map((plant) => moved(...plant)).join(''), 9);
+  return poster(sky + clouds + ridge + painted.map((each, i) => hill(...each, i)).join('') + valley + slopes + road + plants.map((plant) => moved(...plant)).join('') + nameSign('hills'), 9);
 }
