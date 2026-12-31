@@ -1,4 +1,5 @@
 import { CREAM, GLASS, ROAD, YELLOW, band, createKit, createRandom, fill, grass, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 
 export default function gorge() {
   const { at, ground, rect, dash, cast, fir, bush, cottage, put } = createKit('street');
@@ -124,5 +125,5 @@ export default function gorge() {
     grass(700, 858, 1.2, '#2c6a5c') +
     grass(746, 854, 1.6, '#17454b') +
     fill('M-10 850 V660 Q60 730 90 850Z M1190 850 V640 Q1110 720 1080 850Z', '#17454b');
-  return poster(sky + ridges + rimFirs + columns + ledges + bowl + fall + low + slope + bridge + meadow + walk + trees + roads + nearProps + front, 8);
+  return poster(sky + ridges + rimFirs + columns + ledges + bowl + fall + low + slope + bridge + meadow + walk + trees + nameSign('gorge') + roads + nearProps + front, 8);
 }

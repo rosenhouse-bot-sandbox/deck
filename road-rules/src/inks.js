@@ -10,6 +10,7 @@ export const PAINTS = {
   white: ['#a89f92', '#e6dbc4', '#fbf3e0', '#ffffff'],
   dark: ['#141a2b', '#1f2740', '#38435f'],
   chrome: ['#7e7f86', '#c9c3b4', '#f4ebd6'],
+  chain: ['#c98420', '#f2b12e', '#ffd980'],
   tire: ['#12172a', INK, '#2c3650'],
   bus: ['#b66f14', '#efaa22', '#ffcb4f', '#fff1cc'],
   cream: ['#b79f7c', '#ead8b4', CREAM],

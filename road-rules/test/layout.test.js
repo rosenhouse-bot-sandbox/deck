@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { WORLD, project } from '../src/cameras.js';
-import { between, crop, layout } from '../src/layout.js';
+import { between, crop, layout, placeOn } from '../src/layout.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
 import { SIGNAL } from '../src/world.js';
+import { nameBox } from '../tools/art/names.js';
 import { SCREENS } from './screens.js';
 
 // The place in the picture, as [x, y, width, height].
-const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250] };
+const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250], sisters: [362, 84, 440, 170], lighthouse: [541, 112, 85, 150] };
 const every = Object.entries(SCREENS).flatMap(([name, screen]) => SCENES.map((scene) => [name, scene.id, screen, scene]));
 
 const right = ({ x, width }) => x + width;
@@ -70,6 +71,18 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     expect(view.x).toBeLessThanOrEqual(x);
     expect(right(view)).toBeGreaterThanOrEqual(x + width);
     expect((y + height - Math.max(y, view.y)) / height).toBeGreaterThan(0.35);
+  });
+
+  test('the sign with the name of the place is in the picture, and clear of the question and the way back', () => {
+    const view = crop(picture, scene, { whole: true });
+    const sign = nameBox(scene.picture);
+    const { x, y, scale } = placeOn(picture, view)(sign);
+    const box = { x, y, width: sign.width * scale, height: sign.height * scale };
+    expect(sign.x).toBeGreaterThan(view.x);
+    expect(right(sign)).toBeLessThan(right(view));
+    expect(sign.y).toBeGreaterThan(view.y);
+    expect(apart(box, heading)).toBe(true);
+    expect(apart(box, back)).toBe(true);
   });
 
   test('no picture shows more than the world, or stretches it, even while it grows', () => {

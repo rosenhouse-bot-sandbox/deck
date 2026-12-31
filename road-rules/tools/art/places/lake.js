@@ -1,4 +1,5 @@
 import { CREAM, GLASS, INK, band, cloud, createKit, createRandom, crossing, fill, grass, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 
 export default function lake() {
   const kit = createKit('crossing');
@@ -117,6 +118,7 @@ export default function lake() {
       roads +
       crest +
       props +
+      nameSign('lake') +
       front,
     12,
   );

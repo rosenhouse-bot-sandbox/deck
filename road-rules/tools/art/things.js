@@ -64,13 +64,14 @@ export const things = {
   'signal-red': picture(signal('red'), 64, 184, -32, -184),
   'signal-green': picture(signal('green'), 64, 184, -32, -184),
   deer: picture(deer, 172, 140, 6, -18),
+  chains: picture(signs.chains, 112, 112),
   'line-broken': picture(road('broken'), 104, 124, 0, 0),
   'line-double': picture(road('double'), 104, 124, 0, 0),
   'line-white': picture(road('white'), 104, 124, 0, 0),
 };
 
 // The map shows a circle [x, y, radius] of each landscape.
-const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112], tulips: [470, 290, 150], vines: [560, 222, 136], wheat: [500, 210, 150], canyon: [560, 196, 158] };
+const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112], tulips: [470, 290, 150], vines: [560, 222, 136], wheat: [500, 210, 150], canyon: [560, 196, 158], sisters: [560, 186, 128], lighthouse: [560, 196, 108] };
 
 export function medal(place, landscape, size) {
   const [x, y, radius] = VIEWS[place];

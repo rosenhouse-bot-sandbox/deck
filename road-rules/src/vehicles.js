@@ -77,6 +77,13 @@ function builder() {
   return { model, add, wheel };
 }
 
+// Goes over a wheel at (x, z), and is larger than life.
+function chain(side, x, z, radius = 9.5) {
+  const parts = Array.from({ length: 9 }, (_, i) => CUBE.clone().scale(9, 3.4, 2.6).translate(0, radius + 0.8, 0).rotateX((i / 9) * Math.PI * 2));
+  parts.push(new THREE.TorusGeometry(radius * 0.8, 1.1, 6, 28).rotateY(Math.PI / 2).translate(side * 4.6, 0, 0));
+  return new THREE.Mesh(mergeGeometries(parts).translate(x, radius, z), plain('chain'));
+}
+
 const pane = (where, shines = 'false') => `if (${where}) ink = (${shines}) ? shine : glass;`;
 const grille = (where, bars) => `if (${where}) ink = abs(fract(vPlace.x * ${bars}) - .5) < .22 ? dark : cream;`;
 // Cuts the wheel out of a fender.
@@ -121,7 +128,7 @@ function car({ color }) {
     blinkLeft: blinker(-1),
     blinkRight: blinker(1),
   };
-  return { model, lamps };
+  return { model, lamps, chains: SIDES.map((side) => chain(side, side * 20.5, 25)) };
 }
 
 const heavyFender = (z, side, half, top) => hull([[z - 19, 2, 6, 10], [z - 14, 5, 5, 20], [z - 5, half, 5, top], [z + 4, half, 5, top], [z + 13, 6, 5, 18], [z + 21, 3, 5, 9]], { x: side });
@@ -214,6 +221,13 @@ function person({ coat, hip = 17, stretch = 1 }) {
     }
   };
   return { model, add, torso, head, up, walk };
+}
+
+function driver() {
+  const { model, add, head, walk } = person({ coat: 'jacket', hip: 24, stretch: 1.15 });
+  add(BALL, plain('red'), 0, head + 6, 0, [11.4, 8, 11]);
+  add(BALL, plain('white'), 0, head + 15, 0, [4, 4, 4]);
+  return { model, walk };
 }
 
 function kid({ coat = 'jacket', hat = 'red' }) {
@@ -358,7 +372,7 @@ function tractor() {
   return { model };
 }
 
-const MODELS = { car, truck, bus, kid, farmer, tractor, ambulance, train, gate };
+const MODELS = { car, truck, bus, kid, farmer, driver, tractor, ambulance, train, gate };
 
 // The model becomes one geometry, which only has to look right as a shadow.
 function silhouette(model) {
@@ -387,14 +401,15 @@ function lampOf({ color, at, radius }) {
   return lamp;
 }
 
-// `place` moves the `body` and the `shadow`. `lit` names the lamps that are on.
+// `place` moves the `body` and the `shadow`. `lit` names the lamps and chains that are on.
 export function createVehicle({ model: kind, ...details }, pictures) {
-  const { model, lamps = {}, sign, walk, arm } = MODELS[kind](details);
+  const { model, lamps = {}, sign, walk, arm, chains = [] } = MODELS[kind](details);
   const body = new THREE.Group();
   const cast = new THREE.Mesh(silhouette(model), shadow());
   cast.frustumCulled = false;
   body.add(model);
   if (arm) model.add(arm);
+  if (chains.length) model.add(...chains);
   for (const group of [body, cast]) group.matrixAutoUpdate = false;
 
   // Lamps and signs face the player, so they do not turn with the model.
@@ -418,6 +433,8 @@ export function createVehicle({ model: kind, ...details }, pictures) {
       cast.material.uniforms.heading.value = turned;
       walk?.(swing);
       if (arm) arm.rotation.z = -raised * RAISED;
+      for (const each of chains) each.visible = lit.includes('chains');
+      if (kind === 'driver') model.visible = cast.visible = lit.includes('outside');
       for (const each of facing) {
         each.position.copy(each.userData.at).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turned);
         each.visible = lit.includes(each.name);

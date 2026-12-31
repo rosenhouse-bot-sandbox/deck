@@ -1,4 +1,5 @@
 import { CREAM, GLASS, INK, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 import { walk } from '../signs.js';
 
 const RED = ['#b32c2c', '#d8432f', '#f0764c'];
@@ -106,7 +107,7 @@ export default function tulips() {
   );
   const sign = put([560, post(736, 560, 84, moved(0, 0, 0.62, walk))]);
   return poster(
-    sky + cloud(640, 92, 170, '#e6ecc8', 9) + cloud(250, 120, 190, '#d8dfb4', 9) + cloud(900, 70, 150, '#a9d0b8', 8) + hills + firs + field + rows.join('') + path + road + mill(330, 20) + props + blooms + sign,
+    sky + cloud(640, 92, 170, '#e6ecc8', 9) + cloud(250, 120, 190, '#d8dfb4', 9) + cloud(900, 70, 150, '#a9d0b8', 8) + hills + firs + field + rows.join('') + path + road + mill(330, 20) + props + nameSign('tulips') + blooms + sign,
     21,
   );
 }

@@ -1,4 +1,5 @@
 import { CREAM, GLASS, INK, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, grass, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 
 const LEAF = ['#2f6b3f', '#5c9148', '#9ab95a'];
 
@@ -110,7 +111,7 @@ export default function vines() {
     grass(742, 854, 1.5, '#2f6b3f') +
     grass(470, 858, 1, '#4f8b4a');
   return poster(
-    sky + cloud(300, 74, 170, '#a4c8ae', 9) + cloud(770, 66, 150, '#a4c8ae', 9) + cloud(610, 214, 150, '#f4dca6', 7) + ridges + hills + balloons + hay + verge + barn + trellis(244, -900, 2100, 74, 5) + road + near + trellis(606, -200, 1400, 74, 9) + trellis(676, -100, 1300, 74, 14) + front,
+    sky + cloud(300, 74, 170, '#a4c8ae', 9) + cloud(770, 66, 150, '#a4c8ae', 9) + cloud(610, 214, 150, '#f4dca6', 7) + ridges + hills + balloons + hay + verge + barn + nameSign('vines') + trellis(244, -900, 2100, 74, 5) + road + near + trellis(606, -200, 1400, 74, 9) + trellis(676, -100, 1300, 74, 14) + front,
     31,
   );
 }

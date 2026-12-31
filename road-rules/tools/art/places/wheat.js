@@ -1,4 +1,5 @@
 import { CREAM, GLASS, INK, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 
 export default function wheat() {
   const { at, ground, rect, line, fir, block, cottage, put } = createKit('crossing');
@@ -107,7 +108,7 @@ export default function wheat() {
     .join('');
   const near = ground([[-1500, 478], [500, 478], [500, 760], [-1500, 760]], '#d59a36') + ground([[680, 478], [2700, 478], [2700, 760], [680, 760]], '#d59a36');
   return poster(
-    sky + cloud(560, 56, 170, '#8dbbb0', 9) + cloud(180, 66, 170, '#8dbbb0', 9) + cloud(860, 62, 190, '#d5dba8', 9) + mountains + foothills + field + waves + mown + near + streets + elevator(330, 120) + props + wires + poles.map(pole).join('') + ears,
+    sky + cloud(560, 56, 170, '#8dbbb0', 9) + cloud(180, 66, 170, '#8dbbb0', 9) + cloud(860, 62, 190, '#d5dba8', 9) + mountains + foothills + field + waves + mown + near + streets + elevator(330, 120) + props + wires + poles.map(pole).join('') + nameSign('wheat') + ears,
     27,
   );
 }

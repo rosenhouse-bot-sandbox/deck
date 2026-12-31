@@ -12,7 +12,7 @@ const stopFirst = (draw) => draw.hand(706, 596, 36) + draw.stopBar(598, 497, 652
 
 export default {
   id: 'left',
-  name: 'Left turn',
+  name: 'Left turn on red',
   title: 'How do you turn left?',
   picture: 'city',
   camera: 'crossing',
@@ -82,5 +82,9 @@ export default {
       marks: (draw) => stopFirst(draw) + arrowInto(draw, NEAR_LANE, 478),
     },
   ],
-  lesson: { text: 'One-way street: stop on red, then turn left into the near lane.', picture: light('red') + equals + hand + goLeft },
+  lesson: {
+    text: 'One-way street: stop on red, then turn left into the near lane.',
+    picture: light('red') + equals + hand + goLeft,
+    source: { text: 'Yes, Oregon allows this! Read it in the driver manual.', href: 'https://www.oregon.gov/odot/dmv/pages/online_manual/study-section_1.aspx' },
+  },
 };

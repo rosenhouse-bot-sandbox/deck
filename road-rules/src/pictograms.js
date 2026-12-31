@@ -7,6 +7,12 @@ const svg = (size, inner, className = '') => `<svg class="${className}" viewBox=
 export const PALM =
   'M13.5 22V13a1.9 1.9 0 0 1 3.8 0V10.5a1.9 1.9 0 0 1 3.8 0V12a1.9 1.9 0 0 1 3.8 0V14.5a1.8 1.8 0 0 1 3.6 0V24c0 5-3 7.5-7.5 7.5c-4 0-5.8-2-7.5-5L10.8 22.5a1.8 1.8 0 0 1 2.7-1.6Z';
 
+// A tire of radius 46 around (0, 0), with a chain over it.
+const around = (count, draw) => Array.from({ length: count }, (_, i) => `<g transform="rotate(${(360 / count) * i})">${draw}</g>`).join('');
+export const CHAINED_TIRE =
+  `<circle r="46" fill="${INK}"/><circle r="25" fill="${CREAM}"/><circle r="15" fill="#a8402f"/><circle r="33" fill="none" stroke="#f2b12e" stroke-width="5" stroke-dasharray="9 4.8"/>` +
+  around(10, '<path d="M0 -32V-52" stroke="#f2b12e" stroke-width="7" stroke-linecap="round"/>');
+
 export const equals = '<b>=</b>';
 export const space = '<i></i>';
 export const thing = (name) => `<img src="./things/${name}.webp" alt="">`;

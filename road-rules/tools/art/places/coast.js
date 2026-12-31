@@ -1,9 +1,10 @@
 import { CREAM, GLASS, band, cloud, createKit, createRandom, crossing, fill, grass, gull, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 
 export default function coast() {
   const kit = createKit('crossing');
-  const { ground, rect, stand, fir, bush, cottage, put } = kit;
-  const { roads, double, crosswalks } = crossing(kit, { far: -400 });
+  const { ground, stand, fir, bush, cottage, put } = kit;
+  const { streets } = crossing(kit, { far: -400 });
   const sky =
     band(0, 60, '#3f8a93') +
     wash(50, '#6faeaa', 6, 3) +
@@ -54,17 +55,6 @@ export default function coast() {
     ground([[669, 480], [1600, 480], [1600, 760], [669, 760]], '#8fa06a') +
     ground([[-100, 520], [250, 500], [430, 560], [470, 700], [420, 760], [-200, 760]], '#a9b576') +
     ground([[700, 560], [860, 510], [1300, 520], [1300, 760], [720, 760]], '#a9b576');
-  const streets =
-    roads +
-    double(590, 512, 590, 760) +
-    double(590, 288, 590, -400) +
-    double(-1200, 400, 476, 400) +
-    double(704, 400, 2200, 400) +
-    crosswalks +
-    rect(596, 508, 654, 518, CREAM) +
-    rect(526, 282, 584, 291, CREAM) +
-    rect(476, 406, 485, 464, CREAM) +
-    rect(695, 336, 704, 394, CREAM);
   const wind = (x, y, h) =>
     stand(
       x,
@@ -142,6 +132,7 @@ export default function coast() {
       streets +
       crest +
       props +
+      nameSign('coast') +
       front,
     4,
   );

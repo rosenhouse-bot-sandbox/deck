@@ -7,6 +7,11 @@ test('lamps are lit only between their times', () => {
   expect(lamps(undefined, 1, 0)).toEqual([]);
 });
 
+test('chains are on the wheels, and the driver is outside, only between their times', () => {
+  const at = (time) => lamps({ chains: [1, 3], outside: [0, 2] }, time, 0);
+  expect([0, 1, 2, 3].map(at)).toEqual([['outside'], ['chains', 'outside'], ['chains'], []]);
+});
+
 test('a blinker goes on and off', () => {
   for (const side of ['blinkLeft', 'blinkRight']) {
     const at = (clock) => lamps({ [side]: [0, 9] }, 1, clock);

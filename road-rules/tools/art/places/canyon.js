@@ -1,5 +1,6 @@
 import { RING, ROAD_EDGES } from '../../../src/road.js';
 import { CREAM, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, grass, gull, moved, poster, wash } from '../kit.js';
+import { nameSign } from '../names.js';
 import { yieldSign } from '../signs.js';
 
 export default function canyon() {
@@ -135,7 +136,7 @@ export default function canyon() {
   const light = fill('M-10 560Q180 536 330 590Q440 640 420 740T360 850H-10Z M1190 548Q940 536 820 600Q740 650 790 750T850 850H1190Z', '#e9c684') + fill('M-10 690Q120 670 190 740T170 850H-10Z M1190 700Q1040 690 1010 760T1050 850H1190Z', '#f3d79c');
   const corner = grass(404, 856, 1.3, '#2f6b57') + grass(752, 856, 1.4, '#2f6b57') + grass(436, 860, 1, '#7d9468');
   return poster(
-    sky + cloud(130, 96, 180, '#93bfb4', 9) + cloud(760, 84, 190, '#d9d9a4', 9) + cloud(300, 128, 120, '#d9d9a4', 7) + gull(700, 60, 0.8) + gull(560, 70, 1) + moved(0, -14, 1, far + rocks + scree + river + bank + juniperFar) + light + roads + island + plants + corner,
+    sky + cloud(130, 96, 180, '#93bfb4', 9) + cloud(760, 84, 190, '#d9d9a4', 9) + cloud(300, 128, 120, '#d9d9a4', 7) + gull(700, 60, 0.8) + gull(560, 70, 1) + moved(0, -14, 1, far + rocks + scree + river + bank + juniperFar) + light + roads + island + plants + nameSign('canyon') + corner,
     35,
   );
 }

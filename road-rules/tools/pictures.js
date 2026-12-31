@@ -10,6 +10,7 @@ import { advert, medal, things } from './art/things.js';
 const MODELS = {
   'car-side': { model: 'car', color: 'red', heading: 90, width: 150, height: 74, left: 62, bottom: 12 },
   'car-red': { model: 'car', color: 'red', heading: 0, width: 106, height: 84, left: 34, bottom: 34 },
+  'car-chains': { model: 'car', color: 'red', heading: 90, lit: ['chains'], width: 150, height: 74, left: 62, bottom: 12 },
   'car-blue': { model: 'car', color: 'blue', heading: -90, width: 150, height: 74, left: 62, bottom: 12 },
   people: { model: 'farmer', heading: -130, width: 104, height: 124, left: 36, bottom: 14 },
   ambulance: { model: 'ambulance', heading: 90, lit: ['flash'], width: 190, height: 116, left: 78, bottom: 14 },

@@ -39,11 +39,16 @@ function distance(a, b) {
   return Math.max(...gaps);
 }
 
+// The driver of the red car is in it, or works at its wheels.
+const isThere = ({ lights }, name, time) => name !== 'driver' || lamps(lights?.driver, time, 0).includes('outside');
+
 function closest(scene, option, time) {
-  const names = Object.keys(scene.actors);
+  const names = Object.keys(scene.actors).filter((name) => isThere(option, name, time));
   const feet = names.map((name) => footprint(scene, option, name, time));
   let least = Infinity;
-  for (let i = 0; i < names.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, distance(feet[i], feet[j]));
+  for (let i = 0; i < names.length; i++) {
+    for (let j = 0; j < i; j++) if (names[i] !== 'driver' || names[j] !== 'red') least = Math.min(least, distance(feet[i], feet[j]));
+  }
   return least;
 }
 
@@ -63,7 +68,7 @@ describe.each(SCENES.map((scene) => [scene.id, scene]))('%s', (_, scene) => {
       for (const name of Object.keys(scene.actors)) {
         const { x, y } = at(scene, scene.intro, name, scene.intro.time);
         const isOutOfSight = Math.abs(x - MIDDLE) > 500 || y > 850;
-        if (isOutOfSight) continue;
+        if (isOutOfSight || !isThere(option, name, 0)) continue;
         expect(at(scene, option, name, 0)).toMatchObject({ x, y });
       }
     }
@@ -201,6 +206,28 @@ test('the red car waits behind the gate until the train is gone, the gate is up,
   expect(at(scene, around, 'red', around.oops.time).x).toBeLessThan(MIDDLE);
 });
 
+test('the red car gets its chains beside the road, and only then climbs', () => {
+  const scene = sceneOf('chains');
+  const has = (id, name, what, time) => lamps(optionOf('chains', id).lights[name], time, 0).includes(what);
+  const { end } = optionOf('chains', 'side');
+  const red = (time) => at(scene, optionOf('chains', 'side'), 'red', time);
+  const works = times(end).filter((time) => has('side', 'driver', 'outside', time));
+  expect(works.length).toBeGreaterThan(20);
+  for (const time of works) {
+    expect(red(time).moving).toBe(false);
+    expect(red(time).y - SIZES.car[1]).toBeGreaterThan(ROAD_EDGES.near);
+  }
+  expect([works[0], works.at(-1), end].map((time) => has('side', 'red', 'chains', time))).toEqual([false, true, true]);
+  expect(red(end)).toMatchObject({ y: NEAR_LANE });
+
+  const inLane = optionOf('chains', 'lane');
+  expect(has('lane', 'driver', 'outside', inLane.oops.time)).toBe(true);
+  expect(at(scene, inLane, 'red', inLane.oops.time).y).toBe(NEAR_LANE);
+  const slides = optionOf('chains', 'on');
+  expect(has('on', 'red', 'chains', slides.oops.time)).toBe(false);
+  expect(Math.abs(at(scene, slides, 'red', slides.oops.time).heading - RIGHT)).toBeGreaterThan(20);
+});
+
 describe('in the roundabout', () => {
   const scene = sceneOf('circle');
   const { end } = optionOf('circle', 'wait');
@@ -242,7 +269,7 @@ describe('in the roundabout', () => {
   });
 });
 
-test.each(['light', 'walk', 'bus', 'siren', 'train', 'circle'])('%s: the red car shows its brakes while it waits', (id) => {
+test.each(['light', 'walk', 'bus', 'siren', 'train', 'circle', 'oncoming'])('%s: the red car shows its brakes while it waits', (id) => {
   const scene = sceneOf(id);
   const option = scene.options.find(({ right }) => right);
   const [stops, starts = { begin: option.end }] = option.moves.red;
@@ -259,6 +286,18 @@ test('without signs, the car on the right goes first', () => {
   expect(scene.actors.yellow.at.slice(1)).toEqual([NEAR_LANE, RIGHT]);
   expect(start('blue')).toBeLessThan(start('red'));
   expect(start('red')).toBeLessThan(start('yellow'));
+});
+
+test('on green, the red car turns left only after the blue car is past', () => {
+  const scene = sceneOf('oncoming');
+  const front = (id, time) => at(scene, optionOf('oncoming', id), 'red', time).y - SIZES.car[0];
+  const option = optionOf('oncoming', 'wait');
+  const past = times(option.end).find((time) => at(scene, option, 'blue', time).y - SIZES.car[0] > ROAD_EDGES.near);
+  for (const time of times(past)) expect(front('wait', time)).toBeGreaterThan(STOP_LINE);
+  expect(at(scene, option, 'red', option.end)).toMatchObject({ y: FAR_LANE });
+  expect(at(scene, option, 'red', option.end).x).toBeLessThan(ROAD_EDGES.left);
+  expect(front('turn', optionOf('oncoming', 'turn').oops.time)).toBeLessThan(ROAD_EDGES.near);
+  for (const { green } of [scene.intro, ...scene.options]) expect(green).toBe(0);
 });
 
 describe('left on red', () => {
@@ -283,6 +322,10 @@ describe('left on red', () => {
     expect(laneAfter('far')).toBe(FAR_LANE);
     expect(optionOf('left', 'near').lane).toBe(NEAR_LANE);
     expect(optionOf('left', 'far').lane).toBe(FAR_LANE);
+  });
+
+  test('the lesson links to the driver manual', () => {
+    expect(scene.lesson.source.href).toMatch(/^https:\/\/www\.oregon\.gov\/odot\/dmv\//);
   });
 
   test('everyone on the street drives the same way', () => {
