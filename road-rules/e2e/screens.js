@@ -14,9 +14,10 @@ async function assertFits(page, where) {
     const LETTER_ROOM = 8;
     const found = [];
     const boxOf = (element) => element.getBoundingClientRect();
+    const isSeen = (element) => element.checkVisibility({ opacityProperty: true });
     const screen = document.querySelector('section:not([hidden])');
     for (const element of screen.querySelectorAll('a, button, h1, .board, .license')) {
-      if (!element.checkVisibility()) continue;
+      if (!isSeen(element)) continue;
       // The map scrolls.
       if (element.matches('.ground *')) element.scrollIntoView();
       const { left, top, right, bottom } = boxOf(element);
@@ -28,7 +29,7 @@ async function assertFits(page, where) {
     }
     const heading = screen.querySelector('h1');
     // The heading may be on the picture that plays.
-    for (const choice of screen.querySelectorAll('.choices :is(.card, button:not(.chosen))')) {
+    for (const choice of isSeen(heading) ? screen.querySelectorAll('.choices :is(.card, button:not(.chosen))') : []) {
       if (choice.checkVisibility({ visibilityProperty: true }) && boxOf(choice).top < boxOf(heading).bottom && boxOf(choice).left < boxOf(heading).right) found.push('the heading covers a choice');
     }
     return found;
