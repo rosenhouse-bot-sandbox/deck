@@ -1,4 +1,4 @@
-import { ALWAYS } from '../lamps.js';
+import { ALWAYS } from '../states.js';
 import { LEFT, RIGHT, curve, leg, mix, straight } from '../motion.js';
 import { equals, pullOver, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
@@ -38,7 +38,7 @@ export default {
       preview: 1.7,
       oops: { time: 1.5, at: [660, 420] },
       why: 'Too slippery! Chains first!',
-      lights: { red: { brake: [0.5, 9] }, blue: { chains: ALWAYS } },
+      states: { red: { brake: [0.5, 9] }, blue: { chains: ALWAYS } },
       moves: {
         red: [leg(0, 0.5, straight(RED, [620, NEAR_LANE]), 'steady'), leg(0.5, 1.5, slides, 'stop')],
         blue: [leg(0, 1.5, straight(BLUE, [779, FAR_LANE]), 'stop')],
@@ -52,9 +52,9 @@ export default {
       preview: 2.6,
       oops: { time: 2.4, at: [500, 440] },
       why: 'Get off the road first!',
-      lights: { red: { brake: ALWAYS }, driver: { outside: [0.4, 9] }, yellow: { brake: [1.7, 9], chains: ALWAYS } },
+      states: { red: { brake: ALWAYS }, driver: { outside: [0.4, 9] }, yellow: { brake: [1.7, 9], chains: ALWAYS } },
       moves: { driver: worksAt(RED), yellow: [leg(0.6, 2.4, straight(BEHIND, [447, NEAR_LANE]), 'stop')] },
-      marks: (draw) => draw.chains(664, 610, 32),
+      marks: (draw) => draw.chains(672, 548, 30),
     },
     {
       id: 'side',
@@ -62,8 +62,8 @@ export default {
       right: true,
       rest: 1.5,
       preview: 4,
-      end: 6.6,
-      lights: {
+      end: 5.8,
+      states: {
         red: { blinkRight: [0, 1.2], brake: [0.8, 4], chains: [2.9, 99], blinkLeft: [3.9, 5.6] },
         driver: { outside: [1.4, 3.7] },
         yellow: { chains: ALWAYS },

@@ -66,7 +66,7 @@ export default {
       rest: 0.5,
       preview: 4,
       end: 6,
-      lights: { red: { brake: [0.1, 2.5], blinkRight: [3.7, 4.9] }, blue: { blinkRight: [1.4, 2.8] } },
+      states: { red: { brake: [0.1, 2.5], blinkRight: [3.7, 4.9] }, blue: { blinkRight: [1.4, 2.8] } },
       moves: {
         red: [leg(0, 0.6, straight(ARRIVES, STOPPED), 'stop'), leg(2.6, 6, aroundToTheRight)],
         blue: [leg(0.5, 4.8, blueLeaves)],

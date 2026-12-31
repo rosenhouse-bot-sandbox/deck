@@ -1,5 +1,5 @@
 import { mixBox, moveTo } from './boxes.js';
-import { lamps } from './lamps.js';
+import { statesAt } from './states.js';
 import { between, crop, layout, placeOn } from './layout.js';
 import { marksFor } from './marks.js';
 import { BADGE, circleAround, wordsBeside } from './mistake.js';
@@ -10,7 +10,7 @@ import { CREAM, INK, RED } from './svg.js';
 
 const OPEN_TIME = 0.45;
 const PAINT_TIME = 0.6;
-const HOP_HEIGHT = 9;
+const HOP_HEIGHT = 14;
 
 function shuffled(list) {
   const left = [...list];
@@ -130,10 +130,10 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
 
   function moment(option, time) {
     const poses = Object.fromEntries(Object.entries(scene.actors).map(([name, { at }]) => [name, poseAt(at, option.moves?.[name], time)]));
-    const lit = Object.fromEntries(Object.keys(scene.actors).map((name) => [name, lamps(option.lights?.[name], time, clock)]));
+    const lit = Object.fromEntries(Object.keys(scene.actors).map((name) => [name, statesAt(option.states?.[name], time, clock)]));
     return { poses, lit, clock, green: time >= option.green, line: option.line, painted: clamp(time / PAINT_TIME, 0, 1), oneWay: option.oneWay && time > PAINT_TIME };
   }
-  const hopping = (box) => ({ ...box, y: box.y - quiz.hop * HOP_HEIGHT });
+  const choiceBox = (i) => ({ ...boxes.choices[i], y: boxes.choices[i].y - (quiz.tried.has(i) ? 0 : quiz.hop * HOP_HEIGHT) });
   const introMoment = () => moment(scene.intro, quiz.phase === 'intro' ? Math.min(quiz.time, scene.intro.time) : scene.intro.time);
 
   function drawPictures(box, whole) {
@@ -143,11 +143,12 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
     order.forEach((i, z) => {
       const option = scene.options[i];
       const small = boxes.choices[i];
-      const [cell, view] = between([hopping(small), crop(small, scene)], [box, whole], smooth(opened[i]));
+      const [cell, view] = between([choiceBox(i), crop(small, scene)], [box, whole], smooth(opened[i]));
       const choosing = quiz.phase === 'choose';
       const button = buttons[i];
       moveTo(button, cell);
       button.style.zIndex = z;
+      button.classList.toggle('behind', opened[i] < opened[top]);
       button.classList.toggle('still', choosing && opened[i] === 0 && (quiz.showing !== i || quiz.times[i] <= option.rest + 0.05));
       show(button.firstChild, view);
       if (i !== top && opened[top] === 1) return;
@@ -156,7 +157,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
   }
 
   function drawCards(box, whole) {
-    buttons.forEach((button, i) => moveTo(button, hopping(boxes.choices[i])));
+    buttons.forEach((button, i) => moveTo(button, choiceBox(i)));
     moveTo(frame, box);
     show(frame.firstChild, whole);
     stage.draw(box, whole, quiz.chosen === null ? introMoment() : moment(scene.options[quiz.chosen], quiz.times[quiz.chosen]));

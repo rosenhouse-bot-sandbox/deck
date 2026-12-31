@@ -14,6 +14,7 @@ export function createMap(section, { scenes, progress, calm }) {
   const frame = section.querySelector('.land');
   let layout;
   let route;
+  let ground;
   let car;
   let at;
   let hasWon;
@@ -43,6 +44,7 @@ export function createMap(section, { scenes, progress, calm }) {
     const ahead = route.getPointAtLength(length + 2 * direction);
     car.style.translate = `${x}px ${y}px`;
     car.style.scale = ahead.x < x ? '-1 1' : '1 1';
+    ground.scrollTo(x - ground.clientWidth / 2, y - ground.clientHeight / 2);
   }
 
   function draw() {
@@ -52,13 +54,15 @@ export function createMap(section, { scenes, progress, calm }) {
     const next = scenes.find(({ id }) => id === at);
     frame.style.setProperty('--stop', `${layout.stop}px`);
     frame.style.setProperty('--unit', `${layout.unit}px`);
-    frame.innerHTML = `${drawLand(size, layout)}
-      <ul>${scenes.map(stopLink).join('')}</ul>
-      <img class="car" src="./things/car-side.webp" alt="">
+    frame.innerHTML = `<div class="ground"><div style="width: ${layout.size.width}px; height: ${layout.size.height}px">
+        ${drawLand(layout)}
+        <ul>${scenes.map(stopLink).join('')}</ul>
+        <img class="car" src="./things/car-side.webp" alt="">
+      </div></div>
       ${hasWon ? `<div class="prize">${licenseCard()}${calm() ? '' : confetti()}</div>` : licenseCard()}
       <a class="go" href="#${at}" aria-label="${hasWon ? 'Play again' : `Next: ${next.name}`}">${hasWon ? '' : medal(next)}<svg aria-hidden="true"><use href="#${hasWon ? 'again' : 'forward'}" /></svg></a>`;
     frame.querySelector(`[data-id=${at}]`).classList.add('next');
-    car = frame.querySelector('.car');
+    [ground, car] = ['.ground', '.car'].map((selector) => frame.querySelector(selector));
     const places = Object.values(layout.stops);
     const path = (last) => {
       const element = document.createElementNS('http://www.w3.org/2000/svg', 'path');

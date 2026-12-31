@@ -1,4 +1,4 @@
-import { ALWAYS } from '../lamps.js';
+import { ALWAYS } from '../states.js';
 import { LEFT, RIGHT, curve, leg, straight } from '../motion.js';
 import { equals, hand, pullOver, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
@@ -27,7 +27,7 @@ export default {
   },
   intro: {
     time: 1.6,
-    lights: { ambulance: { flash: ALWAYS } },
+    states: { ambulance: { flash: ALWAYS } },
     moves: {
       red: [leg(0, 1.6, straight([400, NEAR_LANE], RED), 'stop')],
       ambulance: [leg(0, 1.6, straight([60, NEAR_LANE], BEHIND), 'stop')],
@@ -42,7 +42,7 @@ export default {
       preview: 1.5,
       oops: { time: 1.3, at: [560, 440] },
       why: 'Let the ambulance pass!',
-      lights: { ambulance: { flash: ALWAYS } },
+      states: { ambulance: { flash: ALWAYS } },
       moves: {
         red: [leg(0, 1.5, straight(RED, [672, NEAR_LANE]), 'steady')],
         ambulance: [leg(0.4, 1.3, straight(BEHIND, [552, NEAR_LANE]), 'stop')],
@@ -56,7 +56,7 @@ export default {
       preview: 1.4,
       oops: { time: 1.2, at: [700, 420] },
       why: 'Pull over to the right!',
-      lights: { ambulance: { flash: ALWAYS }, red: { blinkLeft: ALWAYS } },
+      states: { ambulance: { flash: ALWAYS }, red: { blinkLeft: ALWAYS } },
       moves: {
         red: [leg(0, 1.2, curve([RED, [644, 420], [674, 384]]))],
         blue: [leg(0, 1.2, straight(BLUE, [758, FAR_LANE]), 'stop')],
@@ -70,7 +70,7 @@ export default {
       rest: 1.4,
       preview: 3.2,
       end: 4,
-      lights: { ambulance: { flash: ALWAYS }, red: { blinkRight: [0, 1.4], brake: [0.8, 9] }, blue: { blinkRight: [0, 1.4], brake: [0.8, 9] } },
+      states: { ambulance: { flash: ALWAYS }, red: { blinkRight: [0, 1.4], brake: [0.8, 9] }, blue: { blinkRight: [0, 1.4], brake: [0.8, 9] } },
       moves: {
         red: [leg(0, 1.4, toNearSide, 'stop')],
         blue: [leg(0, 1.4, toFarSide, 'stop')],

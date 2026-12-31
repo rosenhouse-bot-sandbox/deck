@@ -45,7 +45,7 @@ export default {
       card: 'line-double',
       right: true,
       end: 4.2,
-      lights: { red: { brake: [0.9, 2.6] } },
+      states: { red: { brake: [0.9, 2.6] } },
       moves: { truck: [leg(0.7, 4.4, straight(ON_THE_HILL, [LEFT_LANE, 900]), 'start')] },
     },
     { label: 'Broken white line', oneWay: true, ...passes('white', 'A truck! White is for lanes that go the same way.') },

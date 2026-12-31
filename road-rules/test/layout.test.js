@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { WORLD, project } from '../src/cameras.js';
 import { between, crop, layout, placeOn } from '../src/layout.js';
+import { poseAt } from '../src/motion.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
+import { partAt } from '../src/stance.js';
 import { SIGNAL } from '../src/world.js';
 import { nameBox } from '../tools/art/names.js';
 import { SCREENS } from './screens.js';
@@ -65,6 +67,14 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     }
   });
 
+  test('the red car is still in the picture at the end', () => {
+    const option = scene.options.find(({ right }) => right);
+    const view = crop(finale, scene, { whole: true });
+    const { x, scale } = partAt(scene.camera, poseAt(scene.actors.red.at, option.moves?.red, option.end), [0, 0, 15]);
+    expect(x - 40 * scale).toBeGreaterThan(view.x);
+    expect(x + 40 * scale).toBeLessThan(right(view));
+  });
+
   test('the landmark is in the picture', () => {
     const [x, y, width, height] = LANDMARKS[scene.picture];
     const view = crop(picture, scene, { whole: true });
@@ -81,6 +91,7 @@ describe.each(every)('%s, %s', (_, __, screen, scene) => {
     expect(sign.x).toBeGreaterThan(view.x);
     expect(right(sign)).toBeLessThan(right(view));
     expect(sign.y).toBeGreaterThan(view.y);
+    expect(bottom(sign)).toBeLessThan(bottom(view));
     expect(apart(box, heading)).toBe(true);
     expect(apart(box, back)).toBe(true);
   });

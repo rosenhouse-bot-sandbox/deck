@@ -78,7 +78,8 @@ function builder() {
 }
 
 // Goes over a wheel at (x, z), and is larger than life.
-function chain(side, x, z, radius = 9.5) {
+function chain(side, x, z) {
+  const radius = 9.5;
   const parts = Array.from({ length: 9 }, (_, i) => CUBE.clone().scale(9, 3.4, 2.6).translate(0, radius + 0.8, 0).rotateX((i / 9) * Math.PI * 2));
   parts.push(new THREE.TorusGeometry(radius * 0.8, 1.1, 6, 28).rotateY(Math.PI / 2).translate(side * 4.6, 0, 0));
   return new THREE.Mesh(mergeGeometries(parts).translate(x, radius, z), plain('chain'));
@@ -224,8 +225,8 @@ function person({ coat, hip = 17, stretch = 1 }) {
 }
 
 function driver() {
-  const { model, add, head, walk } = person({ coat: 'jacket', hip: 24, stretch: 1.15 });
-  add(BALL, plain('red'), 0, head + 6, 0, [11.4, 8, 11]);
+  const { model, add, head, walk } = person({ coat: 'yellow', hip: 24, stretch: 1.15 });
+  add(BALL, plain('teal'), 0, head + 6, 0, [11.4, 8, 11]);
   add(BALL, plain('white'), 0, head + 15, 0, [4, 4, 4]);
   return { model, walk };
 }

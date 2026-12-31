@@ -54,6 +54,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await press(page, A);
   await sceneIs(page, 'light', 'choose');
   await choose(page, 'Drive on', () => press(page, RIGHT));
+  assert.match(await page.evaluate(() => getComputedStyle(document.activeElement).boxShadow), /^rgb\(255, 255, 255\) 0px 0px 0px 10px/);
   await press(page, A);
   await sceneIs(page, 'light', 'oops');
   await sceneIs(page, 'light', 'choose');
@@ -65,6 +66,7 @@ test('a controller plays a scene, goes on, and goes back', async () => {
   await sceneIs(page, SCENES[1].id, 'choose');
   await press(page, B);
   await mapIs(page);
+  await page.waitForFunction(() => document.activeElement.matches('.go'));
   await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
   await press(page, B).catch(() => {}); // The page may be gone before the button is up.
   await page.waitForURL(HUB);
@@ -118,7 +120,7 @@ test('a keyboard plays a scene, and Escape goes back', async () => {
   await context.close();
 });
 
-test('the choices hop together to ask for a tap, but not for a controller', async () => {
+test('the choices that are left hop together to ask for a tap, but not for a controller', async () => {
   // Returns the ways in which the choices are above their places, as long as they hop.
   const watchHops = () =>
     page.evaluate(async () => {
@@ -134,6 +136,11 @@ test('the choices hop together to ask for a tap, but not for a controller', asyn
   const { page, context } = await open(browser, { device: IPHONE, calm: false, init: connectPad, at: '#sign' });
   await sceneIs(page, 'sign', 'choose');
   assert.deepEqual(await watchHops(), ['down,down,down', 'up,up,up']);
+  await pick(page, 'Railroad crossing sign');
+  await sceneIs(page, 'sign', 'oops');
+  await sceneIs(page, 'sign', 'choose');
+  const labels = await page.locator('.choices button').evaluateAll((buttons) => buttons.map(({ ariaLabel }) => ariaLabel));
+  assert.deepEqual(await watchHops(), ['down,down,down', labels.map((label) => (label === 'Railroad crossing sign' ? 'down' : 'up')).join()].toSorted());
   await page.evaluate(() => window.plugIn());
   await page.waitForFunction(() => document.activeElement.matches('.choices button'));
   assert.deepEqual(await watchHops(), ['down,down,down']);

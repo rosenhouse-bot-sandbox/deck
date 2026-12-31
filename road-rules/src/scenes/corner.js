@@ -35,7 +35,7 @@ export default {
       label: 'The red car goes first',
       rest: 0.3,
       preview: 1.5,
-      oops: { time: 0.8, at: [545, 440] },
+      oops: { time: 0.8, at: [545, 440], with: ['blue'] },
       why,
       moves: {
         red: [leg(0, 1.5, straight(RED, [RIGHT_LANE, 215]))],

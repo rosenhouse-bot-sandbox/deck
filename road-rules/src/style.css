@@ -93,8 +93,16 @@ a, button { cursor: pointer; }
     border-radius: 6px;
 
     > * { position: absolute; }
-    > svg:first-child { inset: 0; }
-    > svg text { font-family: inherit; }
+  }
+  .ground {
+    inset: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    > div { position: relative; }
+    > div > svg { position: absolute; }
+    > div > svg text { font-family: inherit; }
   }
   .license {
     position: absolute;
@@ -116,6 +124,7 @@ a, button { cursor: pointer; }
     animation: fall 3s linear 3 backwards;
   }
   .car {
+    position: absolute;
     left: 0;
     top: 0;
     width: calc(74 * var(--unit));
@@ -227,10 +236,11 @@ a, button { cursor: pointer; }
   .choices [aria-disabled='true'] { border-color: #1b233866; }
   /* The pictures are thick, so that they look like buttons. */
   &[data-phase='choose'] .choices .frame:not([aria-disabled='true']) { box-shadow: 0 7px 0 var(--ink), 0 calc(7px + var(--hop)) 0 #1b233830; }
+  &[data-phase='choose'] .choices .frame:focus-visible { box-shadow: 0 0 0 10px #fff, 0 14px 0 var(--ink); }
   .choices .frame::after { content: ''; position: absolute; inset: 0; background: #fbf0d9c0; opacity: 0; }
   .choices [aria-disabled='true']::after { opacity: 1; }
   .chosen.card { box-shadow: 0 0 0 5px var(--amber); }
-  &:not([data-phase='choose'], [data-phase='intro']) .choices .frame:not(.chosen, .card),
+  .behind,
   &[data-phase='done'] .card { visibility: hidden; opacity: 0; }
 
   .sign { pointer-events: none; }

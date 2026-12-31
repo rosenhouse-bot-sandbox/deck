@@ -7,6 +7,7 @@ const FIRST_WAIT = 1.2;
 const NEXT_WAIT = 1.4;
 const HOLD_TIME = 0.5;
 const OOPS_TIME = 3;
+const WORD_TIME = 0.45; // It is long enough to read aloud.
 // Nobody can skip something before they saw it.
 const SEEN_TIME = 0.8;
 const REWIND = 5;
@@ -14,7 +15,9 @@ const REWIND = 5;
 const THINK_TIME = 1.3;
 const HOP_TIME = 0.6;
 const HOPS = 3;
-const TURN_TIME = 5;
+const HOPPING_TIME = 5;
+
+const readingTime = ({ why = '' }) => Math.max(OOPS_TIME, why.split(' ').length * WORD_TIME);
 
 // Runs one scene: it plays, asks, shows every option in turn, lets the player think, and then plays the chosen one to its end.
 // A wrong choice shows its mistake, and the player chooses again.
@@ -37,11 +40,11 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
     },
     // How high the options are above the page, from 0 to 1.
     get hop() {
-      const hops = (turn - THINK_TIME) / HOP_TIME;
+      const hops = (sinceShown - THINK_TIME) / HOP_TIME;
       return hops > 0 && hops < HOPS ? Math.abs(Math.sin(hops * Math.PI)) : 0;
     },
   };
-  let turn = -Infinity; // Seconds since every option was shown.
+  let sinceShown = -Infinity; // Seconds since every option was shown.
   let wait = 0;
   let hold = 0;
   let rewinding = false;
@@ -56,37 +59,37 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
   function ask(seconds) {
     quiz.chosen = null;
     pointed = null;
-    if (previews) rest(seconds);
-    else giveTurn();
+    if (previews) pause(seconds);
+    else askForTap();
     enter('choose');
   }
 
-  function rest(seconds) {
+  function pause(seconds) {
     quiz.showing = null;
     wait = seconds;
   }
 
-  function giveTurn() {
-    turn = 0;
-    rest(TURN_TIME);
+  function askForTap() {
+    sinceShown = 0;
+    pause(HOPPING_TIME);
   }
 
   function show(i) {
     quiz.showing = i;
     rewinding = true;
-    turn = -Infinity;
+    sinceShown = -Infinity;
   }
 
   function showAfter(from) {
     const next = options.findIndex((_, i) => previews && i > from && !quiz.tried.has(i));
     if (pointed !== null) show(pointed);
     else if (next >= 0) show(next);
-    else giveTurn();
+    else askForTap();
   }
 
   function preview(dt) {
     if (calm) return;
-    turn += dt;
+    sinceShown += dt;
     if (wait > 0) {
       wait -= dt;
       if (wait <= 0) showAfter(-1);
@@ -128,7 +131,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       if (quiz.phase === 'intro' && (calm || quiz.time >= intro.time + (previews ? LOOK_TIME : 0))) ask(FIRST_WAIT);
       else if (quiz.phase === 'choose') preview(dt);
       else if (quiz.phase === 'play') play(dt);
-      else if (quiz.phase === 'oops' && quiz.time >= OOPS_TIME) {
+      else if (quiz.phase === 'oops' && quiz.time >= readingTime(options[quiz.chosen])) {
         quiz.tried.add(quiz.chosen);
         ask(NEXT_WAIT);
       }
@@ -138,7 +141,7 @@ export function createQuiz(scene, { calm = false, onChange = () => {} } = {}) {
       if (!quiz.open || quiz.tried.has(i)) return false;
       quiz.chosen = i;
       quiz.showing = null;
-      turn = -Infinity;
+      sinceShown = -Infinity;
       rewinding = !calm;
       enter('play');
       return true;

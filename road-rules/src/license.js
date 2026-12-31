@@ -13,7 +13,7 @@ export function license(stops, finished) {
     `<text x="50" y="12.5" text-anchor="middle" font-size="11.5" font-weight="800" letter-spacing="1.5" fill="${CREAM}">OREGON</text>` +
     fill('M8 22H37V58H8Z', '#8db9a8') +
     '<circle cx="22.5" cy="35" r="7.5" fill="#b4713f"/>' +
-    fill('M10 58Q10 44 22.5 44T35 58Z', '#cf3a2b') +
+    fill('M10 58Q10 44 22.5 44T35 58Z', '#e6a329') +
     stars.join('') +
     (finished === stops ? moved(37, 56, 0.9, seal) : '')
   );

@@ -1,12 +1,13 @@
 import { CREAM, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
 import { nameSign } from '../names.js';
 import { ribbon } from '../../../src/marks.js';
+import { spline } from '../../../src/motion.js';
 import { snowZone } from '../signs.js';
 
 const [SNOW, SHADE, BLUE] = ['#fdf6e4', '#c6d3e0', '#94a8c6'];
 
 export default function sisters() {
-  const { ground, rect, line, stand, post, cottage, put } = createKit('street');
+  const { ground, rect, stand, post, cottage, put } = createKit('street');
   const sky = band(0, 40, '#4f86a0') + wash(34, '#7fb0b4', 6, 3) + wash(84, '#b5d0bd', 6, 8) + wash(132, '#ead9a8', 6, 5) + wash(170, '#f3bf82', 5, 2) + wash(204, '#e99c74', 4, 9);
 
   // South Sister, Middle Sister, and craggy North Sister, as seen from the east.
@@ -50,7 +51,7 @@ export default function sisters() {
     const [a, b, c, d] = [climb[Math.max(0, i - 1)], point, climb[Math.min(climb.length - 1, i + 1)], climb[Math.min(climb.length - 1, i + 2)]];
     return i === climb.length - 1 ? [point] : Array.from({ length: 8 }, (_, n) => {
       const k = n / 8;
-      return [0, 1].map((axis) => 0.5 * (2 * b[axis] + (c[axis] - a[axis]) * k + (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * k * k + (3 * b[axis] - a[axis] - 3 * c[axis] + d[axis]) * k ** 3));
+      return [0, 1].map((axis) => spline(a[axis], b[axis], c[axis], d[axis], k));
     });
   });
   const tapered = (grow) => {
@@ -91,11 +92,10 @@ export default function sisters() {
     ground([[520, 512], [848, 512], [842, 517], [526, 517]], '#dfe5e6', 'opacity=".4"') +
     ground([[526, 540], [856, 540], [852, 546], [534, 546]], '#dfe5e6', 'opacity=".55"');
   const near = rect(-1500, 466, 2700, 900, SNOW) + ground([[-600, 500], [440, 500], [500, 560], [420, 600], [-600, 640]], '#e6ebe8') + ground([[900, 490], [2000, 500], [2000, 620], [860, 590]], '#e6ebe8');
-  const bank = (points, lit) => fill(points, lit);
   const banks =
     fill('M392 700 Q470 664 560 676 T760 670 Q840 672 900 690 V720 H392Z', '#dfe6e8') +
-    bank('M-10 716 Q160 668 340 694 T700 690 T1000 684 T1190 690 V850 H-10Z', SHADE) +
-    bank('M-10 734 Q180 690 380 716 T760 710 T1190 712 V850 H-10Z', SNOW) +
+    fill('M-10 716 Q160 668 340 694 T700 690 T1000 684 T1190 690 V850 H-10Z', SHADE) +
+    fill('M-10 734 Q180 690 380 716 T760 710 T1190 712 V850 H-10Z', SNOW) +
     fill('M120 760 Q300 728 470 764 Q300 780 120 760Z M650 756 Q800 732 980 762 Q800 780 650 756Z', SHADE);
 
   const fir = (x, y, height) => {

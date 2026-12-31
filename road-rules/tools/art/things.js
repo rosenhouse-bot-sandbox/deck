@@ -1,3 +1,4 @@
+import { CHAINED_TIRE } from '../../src/pictograms.js';
 import { CREAM, INK, ROAD, YELLOW, fill, moved, svg } from './kit.js';
 import * as signs from './signs.js';
 
@@ -64,7 +65,7 @@ export const things = {
   'signal-red': picture(signal('red'), 64, 184, -32, -184),
   'signal-green': picture(signal('green'), 64, 184, -32, -184),
   deer: picture(deer, 172, 140, 6, -18),
-  chains: picture(signs.chains, 112, 112),
+  chains: picture(CHAINED_TIRE, 112, 112),
   'line-broken': picture(road('broken'), 104, 124, 0, 0),
   'line-double': picture(road('double'), 104, 124, 0, 0),
   'line-white': picture(road('white'), 104, 124, 0, 0),

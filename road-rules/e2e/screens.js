@@ -17,6 +17,8 @@ async function assertFits(page, where) {
     const screen = document.querySelector('section:not([hidden])');
     for (const element of screen.querySelectorAll('a, button, h1, .board, .license')) {
       if (!element.checkVisibility()) continue;
+      // The map scrolls.
+      if (element.matches('.ground *')) element.scrollIntoView();
       const { left, top, right, bottom } = boxOf(element);
       const name = element.ariaLabel ?? element.className ?? element.tagName;
       if (left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1) found.push(`${name} is not all on the screen`);
@@ -64,7 +66,8 @@ export function testScreens(names) {
         await page.goto(`${page.url().split('#')[0]}#${scene.id}`);
         await sceneIs(page, scene.id, 'choose');
         await assertFits(page, `${scene.id} asks`);
-        await pick(page, wrongs(scene)[0].label);
+        const longest = wrongs(scene).toSorted((a, b) => b.why.length - a.why.length)[0];
+        await pick(page, longest.label);
         await sceneIs(page, scene.id, 'oops');
         await assertFits(page, `${scene.id} shows a mistake`);
         await assertExplains(page, `${scene.id}`);

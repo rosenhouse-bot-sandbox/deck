@@ -105,6 +105,35 @@ describe('pictures', () => {
     expect(watch(20).slice(0, 4)).toEqual([RIGHT, SILLY, 'hop', RIGHT]);
   });
 
+  // Returns how often the pictures hop.
+  function countHops() {
+    let [hops, before] = [0, quiz.hop];
+    for (let i = 0; i < 200; i++) {
+      quiz.step(0.02);
+      if (before > 0.5 && quiz.hop <= 0.5) hops++;
+      before = quiz.hop;
+    }
+    return hops;
+  }
+  function runUntilHop() {
+    for (let i = 0; i < 1000 && quiz.hop < 0.5; i++) quiz.step(0.02);
+    expect(quiz.hop).toBeGreaterThan(0.5);
+  }
+
+  test('the pictures hop three times', () => {
+    runUntilHop();
+    expect(countHops()).toBe(3);
+  });
+
+  test('a choice ends the hop, and so does a controller', () => {
+    for (const act of [() => quiz.point(SILLY), () => quiz.choose(WRONG)]) {
+      start(PICTURES);
+      runUntilHop();
+      act();
+      expect(quiz.hop).toBe(0);
+    }
+  });
+
   test('nothing hops while a controller points at a picture', () => {
     runUntil('choose');
     quiz.point(SILLY);
@@ -177,6 +206,21 @@ describe('pictures', () => {
     run(10);
     expect(quiz.showing).not.toBe(WRONG);
     expect(quiz.choose(RIGHT)).toBe(true);
+  });
+
+  test('a longer explanation stays longer', () => {
+    const readingTime = (why) => {
+      start({ ...PICTURES, options: PICTURES.options.map((option) => ({ ...option, why })) });
+      runUntil('choose');
+      run(0.4);
+      quiz.choose(WRONG);
+      runUntil('oops');
+      let time = 0;
+      for (; quiz.phase === 'oops' && time < 20; time += 0.02) quiz.step(0.02);
+      return time;
+    };
+    expect(readingTime('Stop first!')).toBeCloseTo(3, 1);
+    expect(readingTime('A truck! White is for lanes that go the same way.')).toBeGreaterThan(4.5);
   });
 
   test('no second choice counts while the first one plays', () => {

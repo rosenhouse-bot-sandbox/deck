@@ -1,4 +1,4 @@
-import { CREAM, GLASS, INK, YELLOW, band, cloud, createKit, createRandom, crossing, fill, gull, moved, poster, wash } from '../kit.js';
+import { CREAM, GLASS, INK, band, cloud, createKit, createRandom, crossing, fill, gull, moved, poster, wash } from '../kit.js';
 import { nameSign } from '../names.js';
 
 export default function lighthouse() {

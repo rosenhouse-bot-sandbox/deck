@@ -1,6 +1,6 @@
 // The signs are around (0, 0), and about 100 units high.
 import { CHAINED_TIRE } from '../../src/pictograms.js';
-import { CREAM, fill, moved } from './kit.js';
+import { fill, moved } from './kit.js';
 
 const BLACK = '#1c1a17';
 const YELLOW = '#f7c51e';
@@ -42,4 +42,3 @@ export const snowZone =
   `<rect x="-46" y="-52" width="92" height="104" rx="6" fill="#fff"/><rect x="-43" y="-49" width="86" height="98" rx="4" fill="none" stroke="${BLACK}" stroke-width="2.4"/>` +
   letters('CHAINS', 21, 0, -27, BLACK) +
   moved(0, 14, 0.58, CHAINED_TIRE);
-export const chains = CHAINED_TIRE;

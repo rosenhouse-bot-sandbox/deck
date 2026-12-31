@@ -10,6 +10,9 @@ import { clickOnTouch } from './touch.js';
 
 const HUB = new URL('../', location.href).href;
 const LONGEST_STEP = 0.1; // Seconds.
+// The second tap of a double tap must not press what has just appeared on the map.
+const SETTLE_TIME = 400; // Milliseconds.
+const PRIZE_TIME = 1500;
 
 const [mapScreen, sceneScreen] = ['#map', '#scene'].map((id) => document.querySelector(id));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,7 +45,7 @@ const controls = createControls({
   },
   onSkip: player.skip,
   onBack() {
-    if (!sceneScreen.hidden) location.hash = '';
+    if (!sceneScreen.hidden) leaveScene();
     else if (hasHub) location.href = HUB;
   },
 });
@@ -56,7 +59,19 @@ function show(screen) {
   document.body.dataset.screen = screen.id;
 }
 
+// The way back in the browser must not lead to the scene that was left.
+const leaveScene = () => location.replace('#');
+
+function settleMap() {
+  mapScreen.inert = true;
+  setTimeout(() => {
+    mapScreen.inert = false;
+    if (!mapScreen.hidden) controls.refocus();
+  }, hasWon ? PRIZE_TIME : SETTLE_TIME);
+}
+
 function openMap(isOnTheWay) {
+  if (!sceneScreen.hidden) settleMap();
   show(mapScreen);
   // The way back must not lead to the drive.
   if (isOnTheWay) history.replaceState(null, '', '#');
@@ -85,7 +100,7 @@ async function openScene(id) {
     player.open(scene, textures);
   } catch (error) {
     console.warn(error);
-    if (visit === visits) location.hash = '';
+    if (visit === visits) leaveScene();
     return;
   }
   lastScene = id;
@@ -117,6 +132,10 @@ function loop(now) {
 }
 
 addEventListener('hashchange', route);
+sceneScreen.querySelector('.back').addEventListener('click', (event) => {
+  event.preventDefault();
+  leaveScene();
+});
 clickOnTouch(document.body);
 addEventListener('resize', resize);
 for (const type of ['touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), { capture: true });

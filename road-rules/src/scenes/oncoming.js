@@ -1,6 +1,6 @@
-import { ALWAYS } from '../lamps.js';
+import { ALWAYS } from '../states.js';
 import { DOWN, UP, leg, part, straight, turn } from '../motion.js';
-import { equals, first, goLeft, light, space, thing } from '../pictograms.js';
+import { equals, first, goLeft, light, space } from '../pictograms.js';
 import { AT_LINE, FAR_LANE, LEFT_LANE, RIGHT_LANE } from '../road.js';
 
 const [ARRIVES, STOPPED] = [[RIGHT_LANE, 612], [RIGHT_LANE, AT_LINE]];
@@ -25,7 +25,7 @@ export default {
   intro: {
     time: 1.2,
     green: 0,
-    lights: { red: { blinkLeft: ALWAYS } },
+    states: { red: { blinkLeft: ALWAYS } },
     moves: {
       red: [leg(0, 1.2, straight([RIGHT_LANE, 740], ARRIVES), 'stop')],
       blue: [leg(0, 1.2, straight([LEFT_LANE, -120], BLUE), 'stop')],
@@ -40,7 +40,7 @@ export default {
       oops: { time: 1.4, at: [560, 390] },
       why: 'Let the blue car pass first!',
       green: 0,
-      lights: { red: { blinkLeft: ALWAYS } },
+      states: { red: { blinkLeft: ALWAYS } },
       moves: {
         red: [leg(0, 0.5, straight(ARRIVES, STOPPED), 'steady'), leg(0.5, 1.4, part(turnsLeft, 0, 0.32), 'stop')],
         blue: [leg(0, 1.4, straight(BLUE, [LEFT_LANE, 293]), 'stop')],
@@ -53,9 +53,9 @@ export default {
       right: true,
       rest: 0.65,
       preview: 4.2,
-      end: 5,
+      end: 4.5,
       green: 0,
-      lights: { red: { blinkLeft: [0, 4], brake: [0.1, 2.4] } },
+      states: { red: { blinkLeft: [0, 4], brake: [0.1, 2.4] } },
       moves: {
         red: [leg(0, 0.6, straight(ARRIVES, STOPPED), 'stop'), leg(2.4, 5, turnsLeft)],
         blue: [leg(0, 2.8, straight(BLUE, [LEFT_LANE, 900]))],

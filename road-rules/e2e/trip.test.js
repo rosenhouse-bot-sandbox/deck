@@ -75,6 +75,10 @@ test('the scene plays, shows what each picture means, and drives on to the next 
   }
   await pick(page, 'Drive on');
   await sceneIs(page, 'light', 'oops');
+  await page.waitForFunction(() => {
+    const visible = [...document.querySelectorAll('.choices button')].filter((button) => button.checkVisibility({ visibilityProperty: true }));
+    return document.querySelector('#scene').dataset.phase === 'choose' && visible.length === 1 && visible[0].ariaLabel === 'Drive on';
+  });
   await sceneIs(page, 'light', 'choose');
   const mapButton = page.getByRole('link', { name: 'Map' });
   const place = await mapButton.boundingBox();
@@ -101,12 +105,21 @@ test('a tap on the introduction skips it, and chooses nothing', async () => {
   await context.close();
 });
 
+// Taps at once, without waiting until the page is ready for it.
+const tapNow = (page, selector) =>
+  page.locator(selector).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    document.elementFromPoint(x + width / 2, y + height / 2).click();
+  });
+
 test('a tap on the finished license puts it back on the map', async () => {
   const { page, context } = await open(browser, { device: IPHONE, init: finishAll(SCENES.slice(1).map(({ id }) => id)), at: '#light' });
   await sceneIs(page, 'light', 'choose');
   await pick(page, 'Stop at the line');
   await goOn(page);
   await page.waitForSelector('.prize');
+  await tapNow(page, '.prize');
+  assert.equal(await page.locator('.prize').count(), 1, 'the second tap of a double tap does nothing');
   await page.locator('.prize').tap();
   await page.waitForSelector('.prize', { state: 'detached' });
   await page.getByRole('link', { name: `Next: ${SCENES[1].name}` }).waitFor();
@@ -132,13 +145,28 @@ test('the buttons of the lesson show only when they work', async () => {
 
 test('every stop is open from the start, and the way back leads to the map', async () => {
   const { page, context } = await open(browser);
-  await page.getByRole('link', { name: 'Left turn', exact: true }).click();
+  await page.getByRole('link', { name: 'Left turn on red', exact: true }).click();
   await sceneIs(page, 'left', 'choose');
   await page.goBack();
   await mapIs(page);
   await page.route(HUB, (route) => route.fulfill({ body: 'hub' }));
   await page.getByRole('link', { name: '‹ Games' }).click();
   await page.waitForURL(HUB);
+  await context.close();
+});
+
+test('a double tap on the map button stays in the game, and the way back in the browser skips the scene that was left', async () => {
+  const { page, context } = await open(browser);
+  await page.getByRole('link', { name: 'Left turn on red', exact: true }).click();
+  await sceneIs(page, 'left', 'choose');
+  await page.getByRole('link', { name: 'Map' }).click();
+  await mapIs(page);
+  await tapNow(page, '.hub');
+  await page.waitForTimeout(500);
+  assert.equal(page.url(), `${GAME}#`);
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('body').getAttribute('data-screen'), 'map');
   await context.close();
 });
 
@@ -214,6 +242,14 @@ test('the car still finds its stop when the screen turns while it drives', async
   await context.close();
 });
 
+test('the map of a phone shows the car and its stop, however far east they are', async () => {
+  const { page, context } = await open(browser, { device: IPHONE, init: finishAll(SCENES.slice(0, 4).map(({ id }) => id)) });
+  const [land, ...shown] = await page.locator('.land, [data-id=train], .car').evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON()));
+  assert.equal(shown.length, 2);
+  for (const { left, right } of shown) assert.ok(left > land.left && right < land.right);
+  await context.close();
+});
+
 test('a stop that is picked during the drive is not passed by', async () => {
   const { page, context } = await open(browser, { calm: false, at: '#drive' });
   await page.locator('li [data-id=left]').click({ force: true });
@@ -226,8 +262,8 @@ test('the car faces along the road', async () => {
   const { page, context } = await open(browser);
   const direction = () => page.locator('.car').evaluate(({ style }) => style.scale);
   assert.equal(await direction(), '1');
-  await goTo(page, 'left');
-  await sceneIs(page, 'left', 'choose');
+  await goTo(page, 'line');
+  await sceneIs(page, 'line', 'choose');
   await page.goBack();
   await mapIs(page);
   assert.equal(await direction(), '-1 1');
