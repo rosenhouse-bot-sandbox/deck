@@ -136,7 +136,7 @@ export default function sisters() {
         right: [[0.32, 0.34, 0.68, 0.74, '#f8cb5c']],
       }),
     ],
-    [300, post(480, 300, 84, moved(0, -26, 0.92, snowZone))],
+    [300, post(480, 300, 62, moved(0, -26, 0.92, snowZone))],
     ...[390, 560, 700, 850].map((x) => [314, pole(x, 314)]),
   );
   const random = createRandom(77);

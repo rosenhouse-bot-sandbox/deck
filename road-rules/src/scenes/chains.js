@@ -4,11 +4,11 @@ import { equals, pullOver, thing } from '../pictograms.js';
 import { FAR_LANE, NEAR_LANE } from '../road.js';
 
 const RED = [570, NEAR_LANE];
-const BLUE = [1100, FAR_LANE];
-const BEHIND = [60, NEAR_LANE];
-const ASIDE = [676, 508];
-const pullsOver = curve([RED, [590, 440], [616, 480], [640, 502], [658, 508], ASIDE]);
-const drivesOn = curve([ASIDE, [700, 502], [740, 460], [790, 436], [840, NEAR_LANE], [1100, NEAR_LANE]]);
+const BLUE = [1400, FAR_LANE];
+const BEHIND = [-120, NEAR_LANE];
+const ASIDE = [694, 508];
+const pullsOver = curve([RED, [600, 442], [630, 480], [654, 502], [674, 508], ASIDE]);
+const drivesOn = curve([ASIDE, [724, 502], [764, 464], [806, 438], [850, NEAR_LANE], [1100, NEAR_LANE]]);
 const slides = (k) => ({ ...curve([[620, NEAR_LANE], [672, 418], [700, 392]])(k), heading: mix(RIGHT, RIGHT - 62, k) });
 // The driver works at the back wheel.
 const besideWheel = ([x, y]) => [x - 66, y + 12];
@@ -53,7 +53,7 @@ export default {
       oops: { time: 2.4, at: [500, 440] },
       why: 'Get off the road first!',
       lights: { red: { brake: ALWAYS }, driver: { outside: [0.4, 9] }, yellow: { brake: [1.7, 9], chains: ALWAYS } },
-      moves: { driver: worksAt(RED), yellow: [leg(0.8, 2.4, straight(BEHIND, [447, NEAR_LANE]), 'stop')] },
+      moves: { driver: worksAt(RED), yellow: [leg(0.6, 2.4, straight(BEHIND, [447, NEAR_LANE]), 'stop')] },
       marks: (draw) => draw.chains(664, 610, 32),
     },
     {
@@ -73,7 +73,7 @@ export default {
         red: [leg(0, 1.2, pullsOver, 'stop'), leg(4.2, 6.6, drivesOn, 'start')],
         yellow: [leg(1.2, 3.8, straight(BEHIND, [1300, NEAR_LANE]), 'steady')],
       },
-      marks: (draw) => draw.arrow([[536, NEAR_LANE], ...draw.bend([566, NEAR_LANE], [592, 440], [604, 480])], { length: 32 }) + draw.chains(783, 610, 30),
+      marks: (draw) => draw.arrow([[520, NEAR_LANE], ...draw.bend([550, NEAR_LANE], [576, 440], [588, 480])], { length: 32 }) + draw.chains(782, 552, 30),
     },
   ],
   lesson: { text: 'Snow? Get off the road, then put on chains.', picture: pullOver + thing('chains') + equals + thing('car-chains') },

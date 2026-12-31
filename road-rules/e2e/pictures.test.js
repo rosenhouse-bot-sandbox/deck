@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { CAMERAS, project } from '../src/cameras.js';
+import { lamps } from '../src/lamps.js';
 import { poseAt } from '../src/motion.js';
 import { FAR_LANE, MIDDLE, NEAR_LANE, RIGHT_LANE } from '../src/road.js';
 import { SCENES, sceneOf } from '../src/scenes/index.js';
@@ -13,9 +14,9 @@ const YELLOW = '#f2b12e';
 const CREAM = '#fbf0d9';
 const LIT_LANE = '#7fcdd6';
 // The main color of everything that can be on the road.
-const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', farmer: '#fbf3e0', tractor: '#1b2338', deer: '#c26a3a', ambulance: '#e6dbc4', gate: '#1b2338' };
+const COLORS = { red: '#cf3a2b', blue: '#2b7299', yellow: '#e6a329', white: '#fbf3e0', truck: '#ead8b4', bus: '#efaa22', kid: '#35a093', farmer: '#fbf3e0', tractor: '#1b2338', deer: '#c26a3a', ambulance: '#e6dbc4', gate: '#1b2338', driver: '#35a093' };
 // The middle of what is narrow is up here.
-const NARROW = { kid: 30, farmer: 50, gate: 72 };
+const NARROW = { kid: 30, farmer: 50, driver: 40, gate: 72 };
 
 let stopPreview;
 let browser;
@@ -76,7 +77,8 @@ function circleOf(scene, name, picture, option = scene.intro) {
   const up = NARROW[model];
   const circle = circleOnPart(scene, picture, pose, [0, 0, up ?? 25], up ? 24 : 34, COLORS[color ?? model]);
   const isInside = (middle, start, size) => middle > start + circle.radius && middle < start + size - circle.radius;
-  const isShown = pose.y > (CAMERAS[scene.camera].crest ?? -Infinity) && isInside(circle.x, box.x, box.width) && isInside(circle.y, box.y, box.height);
+  const isInCar = model === 'driver' && !lamps(option.lights?.driver, option.rest ?? 0, 0).includes('outside');
+  const isShown = !isInCar && pose.y > (CAMERAS[scene.camera].crest ?? -Infinity) && isInside(circle.x, box.x, box.width) && isInside(circle.y, box.y, box.height);
   return isShown && { ...circle, name };
 }
 

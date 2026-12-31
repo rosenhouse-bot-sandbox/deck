@@ -20,7 +20,8 @@ async function assertFits(page, where) {
       const { left, top, right, bottom } = boxOf(element);
       const name = element.ariaLabel ?? element.className ?? element.tagName;
       if (left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1) found.push(`${name} is not all on the screen`);
-      if (element.matches('a, button') && Math.min(right - left, bottom - top) < smallest) found.push(`${name} is small`);
+      // The way out of the game is small, so that a child does not take it.
+      if (element.matches('a:not(.source *), button') && Math.min(right - left, bottom - top) < smallest) found.push(`${name} is small`);
       if (element.matches('h1, .board, .hub') && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + LETTER_ROOM)) found.push(`${name} has more than fits`);
     }
     const heading = screen.querySelector('h1');

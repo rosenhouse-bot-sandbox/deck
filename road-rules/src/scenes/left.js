@@ -83,8 +83,8 @@ export default {
     },
   ],
   lesson: {
-    text: 'One-way street: stop on red, then turn left into the near lane.',
+    text: 'One-way street: stop on red, then turn left.',
     picture: light('red') + equals + hand + goLeft,
-    source: { text: 'Yes, Oregon allows this! Read it in the driver manual.', href: 'https://www.oregon.gov/odot/dmv/pages/online_manual/study-section_1.aspx' },
+    source: { text: 'Surprised? Oregon allows this.', link: 'Driver manual', href: 'https://www.oregon.gov/odot/dmv/pages/online_manual/study-section_1.aspx' },
   },
 };

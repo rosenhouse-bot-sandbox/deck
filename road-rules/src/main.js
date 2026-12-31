@@ -32,8 +32,8 @@ const player = createPlayer(sceneScreen, stage, {
   },
 });
 
-// A controller gets the first of these.
-const CHOICES = ['.go', '.choices [aria-disabled=false]', '.again', 'a'];
+// A controller gets the first of these. It could not come back from a page outside the game.
+const CHOICES = ['.go', '.choices [aria-disabled=false]', '.again', 'a:not([target])'];
 const controls = createControls({
   targets() {
     const screen = document.querySelector('section:not([hidden])');

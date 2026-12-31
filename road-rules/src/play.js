@@ -23,6 +23,8 @@ const oopsBadge = ({ at: [x, y] }) =>
 const overlay = ({ marks, look, oops }, draw) =>
   `<svg aria-hidden="true"><g class="marks">${marks(draw)}</g>${look ? `<g class="look">${look(draw)}</g>` : ''}${oops ? oopsBadge(oops) : ''}</svg>`;
 
+const sourceOf = ({ source }) => (source ? `${source.text} <a href="${source.href}" target="_blank" rel="noopener">${source.link}</a>` : '');
+
 const cardOf = (name) => `./things/${name}.webp`;
 
 const show = (svg, { x, y, width, height }) => svg.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);
@@ -80,6 +82,7 @@ export function createPlayer(section, stage, { sound, calm, onDone }) {
       find('.pictograms').innerHTML = scene.lesson.picture;
       lesson.hidden = false;
       find('.lesson p').textContent = scene.lesson.text;
+      find('.source').innerHTML = sourceOf(scene.lesson);
     }
   }
 

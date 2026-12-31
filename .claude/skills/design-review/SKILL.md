@@ -20,7 +20,10 @@ Ask of every screen:
 - Which taps, choices and words before play could go?
 - Does the next thing to press stand out from what is around and behind it?
 - Is it clear what the player can choose, and what happens by itself?
+- When there is something to work out, does anything point at one answer before the player has thought?
+- Are the words that matter where the player already looks?
 - Does each place feel as the user described it?
+- Does whoever comes back look the same on every screen, and on the way between them?
 - Do small movements of a finger or a stick have small effects?
 
 Return at most 12 findings, worst first. For each, name the screen and device, what is wrong as the player sees it, and what you would do instead. Do not praise.

@@ -23,7 +23,7 @@ const goTo = (page, id) => page.evaluate((id) => (location.hash = id), id);
 
 test('a player makes the whole trip, tries every wrong choice, and the map remembers it', async () => {
   const { page, errors, context } = await open(browser);
-  assert.equal(await finishedStops(page), '0 of 10 stops finished');
+  assert.equal(await finishedStops(page), '0 of 12 stops finished');
   await page.getByRole('link', { name: 'Next: Red light' }).click();
   for (const scene of SCENES) {
     for (const { label, why, id } of wrongs(scene)) {
@@ -43,6 +43,8 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
     await pick(page, rightOf(scene).label);
     await sceneIs(page, scene.id, 'done');
     assert.equal(await page.getByRole('status').textContent(), scene.lesson.text);
+    const { source } = scene.lesson;
+    assert.deepEqual(await page.locator('.source a').evaluateAll((links) => links.map(({ href, target }) => [href, target])), source ? [[source.href, '_blank']] : []);
     await page.waitForFunction(() => {
       const pictures = [...document.querySelectorAll('.pictograms :is(img, svg)')];
       return pictures.length && pictures.every((each) => each.matches('svg') || each.naturalWidth);
@@ -50,13 +52,13 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
     await goOn(page);
   }
   await mapIs(page);
-  assert.equal(await finishedStops(page), '10 of 10 stops finished');
+  assert.equal(await finishedStops(page), '12 of 12 stops finished');
   await page.waitForSelector('.prize');
   assert.equal(await page.locator('.badge').count(), SCENES.length);
   assert.equal(await page.getByRole('link', { name: 'Play again' }).getAttribute('href'), '#light');
   await page.reload();
   await mapIs(page);
-  assert.equal(await finishedStops(page), '10 of 10 stops finished');
+  assert.equal(await finishedStops(page), '12 of 12 stops finished');
   assert.equal(await page.locator('.prize').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
