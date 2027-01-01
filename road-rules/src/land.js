@@ -22,14 +22,21 @@ const STOPS = {
   sign: [-121.7, 45.37], // Mount Hood
   train: [-117.3, 45.35], // Wallowa Mountains
   line: [-120.27, 44.66], // Painted Hills
+  gravel: [-117.3, 43.3], // Leslie Gulch
+  half: [-118.58, 42.64], // Steens Mountain
   circle: [-121.14, 44.37], // Smith Rock
   chains: [-121.77, 44.1], // Three Sisters
   corner: [-122.11, 42.94], // Crater Lake
+  merge: [-122.87, 42.33], // Medford
   siren: [-123.35, 43.21], // Umpqua Valley
+  street: [-123.09, 44.05], // Eugene
   oncoming: [-124.08, 44.68], // Yaquina Head
+  hill: [-123.83, 46.19], // Astoria
   left: [-122.77, 45.59], // Portland
 };
 const LICENSE_WIDTH = 100;
+// On an upright screen, the way back to the other games is above the state, and the green button is below it.
+const [ABOVE, BELOW] = [76, 78];
 const SMALLEST_STOP = 44;
 const SMALLEST_LAND = 336;
 
@@ -92,7 +99,7 @@ function shoreAt(river, x) {
 // The green button and the license lie over the map, which leaves room for them.
 export function mapLayout({ width, height }) {
   const upright = height > width;
-  const room = upright ? { x: 0.08 * width, y: 0.1 * height, width: 0.84 * width, height: 0.7 * height } : { x: 0.08 * width, y: 0.07 * height, width: 0.74 * width, height: 0.86 * height };
+  const room = upright ? { x: 0.08 * width, y: Math.max(ABOVE, 0.1 * height), width: 0.84 * width, height: 0.7 * height } : { x: 0.08 * width, y: 0.1 * height, width: 0.74 * width, height: 0.83 * height };
   const land = { height: Math.max(SMALLEST_LAND, Math.min(room.height, room.width / SHAPE)) };
   land.width = land.height * SHAPE;
   const [spareWidth, spareHeight] = [room.width - land.width, room.height - land.height];
@@ -107,7 +114,7 @@ export function mapLayout({ width, height }) {
   return {
     land,
     at,
-    size: { width: width - Math.min(0, spareWidth), height: height - Math.min(0, spareHeight) },
+    size: { width: width - Math.min(0, spareWidth), height: Math.max(height, land.y + land.height + (upright ? BELOW : 0.07 * height)) },
     stops: Object.fromEntries(Object.keys(STOPS).map((id, i) => [id, spots[i]])),
     stop,
     unit,

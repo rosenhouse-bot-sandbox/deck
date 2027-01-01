@@ -12,9 +12,8 @@ import { createVehicle } from './vehicles.js';
 const ORDER = { ground: -9e6, background: -8e6, paint: -7e6, shadows: -6e6 };
 const STRIDE = 0.34;
 const HOP = 0.38;
-// The highway goes from the viewer to the crest of a hill, and then down.
 const VIEWER = 940;
-const CREST = CAMERAS.highway.crest;
+// The road goes down beyond the crest of a hill.
 const DESCENT = 0.24;
 
 const LIT_LANE = '#7fcdd6';
@@ -72,15 +71,20 @@ function standee(texture, { width, height, foot }) {
   return new THREE.Mesh(geometry, flat('#ffffff', { map: texture, depthTest: false, depthWrite: false }));
 }
 
-const dashes = () => {
+const ASIDE = 8;
+const solid = (crest, across) => ribbon([crest, VIEWER].map((y) => [MIDDLE + across, y]), 7);
+const dashes = (crest, across = 0) => {
   const [on, off] = [46, 38];
-  const starts = Array.from({ length: Math.ceil((VIEWER - CREST) / (on + off)) }, (_, i) => CREST + i * (on + off));
-  return starts.map((y) => ribbon([[MIDDLE, y], [MIDDLE, y + on]], 7));
+  const starts = Array.from({ length: Math.ceil((VIEWER - crest) / (on + off)) }, (_, i) => crest + i * (on + off));
+  return starts.map((y) => ribbon([[MIDDLE + across, y], [MIDDLE + across, y + on]], 7));
 };
 const LINES = {
-  broken: () => onGround(dashes(), YELLOW),
-  white: () => onGround(dashes(), CREAM),
-  double: () => onGround([-6, 6].map((side) => ribbon([CREST, VIEWER].map((y) => [MIDDLE + side, y]), 5)), YELLOW),
+  broken: (crest) => onGround(dashes(crest), YELLOW),
+  white: (crest) => onGround(dashes(crest), CREAM),
+  // The dashes are on the side of the red car, or on the other one.
+  mine: (crest) => onGround([...dashes(crest, ASIDE), solid(crest, -ASIDE)], YELLOW),
+  theirs: (crest) => onGround([...dashes(crest, -ASIDE), solid(crest, ASIDE)], YELLOW),
+  double: (crest) => onGround([solid(crest, -ASIDE), solid(crest, ASIDE)], YELLOW),
 };
 const wayArrow = (x, y) => [[x - 7, y + 60], [x - 7, y], [x - 20, y], [x, y - 60], [x + 20, y], [x + 7, y], [x + 7, y + 60]];
 
@@ -101,19 +105,19 @@ function createLanes(options) {
   };
 }
 
-function createLines(options) {
+function createLines(options, crest) {
   // The brush clips the part of a line that is not painted yet.
   const brush = new THREE.Plane(new THREE.Vector3(0, 0, 1));
-  const lines = Object.fromEntries(options.map(({ line }) => [line, LINES[line]()]));
+  const lines = Object.fromEntries(options.map(({ line }) => [line, LINES[line](crest)]));
   for (const { material } of Object.values(lines)) material.clippingPlanes = [brush];
-  const slot = onGround([ribbon([[MIDDLE, CREST], [MIDDLE, VIEWER]], 26)], CREAM);
+  const slot = onGround([ribbon([[MIDDLE, crest], [MIDDLE, VIEWER]], 26)], CREAM);
   slot.material.opacity = 0.28;
   const ways = onGround([120, 640].flatMap((y) => [wayArrow(RIGHT_LANE, y), wayArrow(LEFT_LANE, y)]), CREAM);
   return {
     meshes: [...Object.values(lines), slot, ways],
     show({ line, painted, oneWay = false }) {
       for (const [name, mesh] of Object.entries(lines)) mesh.visible = name === line;
-      brush.constant = -mix(VIEWER, CREST, painted);
+      brush.constant = -mix(VIEWER, crest, painted);
       slot.visible = !line;
       ways.visible = oneWay;
     },
@@ -148,7 +152,7 @@ export function createWorld(scene, pictures, landscape) {
   const back = backdrop(landscape);
   layer(ORDER.background, back);
 
-  const paint = scene.options[0].line ? createLines(scene.options) : createLanes(scene.options);
+  const paint = scene.options[0].line ? createLines(scene.options, crest) : createLanes(scene.options);
   layer(ORDER.paint, ...paint.meshes).position.x = -x0;
 
   const shadows = layer(ORDER.shadows);
@@ -161,7 +165,7 @@ export function createWorld(scene, pictures, landscape) {
     const vehicle = createVehicle(actor, pictures);
     root.add(vehicle.body);
     shadows.add(vehicle.shadow);
-    return { name, ...vehicle };
+    return { name, parked: actor.steer, ...vehicle };
   });
 
   const signal = scene.signal && createSignal(scene.signal, scene.camera, pictures);
@@ -170,7 +174,7 @@ export function createWorld(scene, pictures, landscape) {
     post.position.set(...signal.position);
     post.scale.setScalar(signal.scale);
   }
-  if (scene.camera === 'highway') {
+  if (crest > -Infinity) {
     // Hides what is beyond the crest of the hill.
     const hill = new THREE.Mesh(new THREE.PlaneGeometry(4000, 900), flat('#000000', { colorWrite: false, depthWrite: true }));
     hill.position.set(0, -450, crest);
@@ -183,9 +187,16 @@ export function createWorld(scene, pictures, landscape) {
     deer.rotation.z = moving ? Math.cos(phase) * 0.08 : 0;
   }
 
-  function placeVehicle(vehicle, { x, y, heading, moving, raised }, lit, clock) {
+  function placeVehicle(vehicle, { x, y, heading, moving, raised, steer = vehicle.parked }, lit, clock) {
     vehicle.shadow.visible = y > crest;
-    vehicle.place(standAt(scene.camera, x, y, Math.max(0, (crest - y) * DESCENT)), heading, { lit, swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0, raised });
+    const drop = Math.max(0, (crest - y) * DESCENT);
+    vehicle.place(standAt(scene.camera, x, y, { drop, isUpright: vehicle.isPerson }), heading, {
+      ground: standAt(scene.camera, x, y, { drop }),
+      lit,
+      swing: moving ? Math.sin((clock / STRIDE) * Math.PI * 2) : 0,
+      raised,
+      steer,
+    });
   }
 
   return {

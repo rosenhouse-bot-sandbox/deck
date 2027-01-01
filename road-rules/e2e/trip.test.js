@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { SCENES } from '../src/scenes/index.js';
 import { launch } from './browser.js';
-import { IPHONE, finishAll, finishedStops, goOn, mapIs, open, pick, rightOf, sceneIs, wrongs } from './player.js';
+import { IPHONE, finishAll, finishedStops, goOn, mapIs, open, pick, readOn, rightOf, sceneIs, wrongs } from './player.js';
 import { GAME, HUB, startPreview } from './preview.js';
 
 let stopPreview;
@@ -23,7 +23,7 @@ const goTo = (page, id) => page.evaluate((id) => (location.hash = id), id);
 
 test('a player makes the whole trip, tries every wrong choice, and the map remembers it', async () => {
   const { page, errors, context } = await open(browser);
-  assert.equal(await finishedStops(page), '0 of 12 stops finished');
+  assert.equal(await finishedStops(page), `0 of ${SCENES.length} stops finished`);
   await page.getByRole('link', { name: 'Next: Red light' }).click();
   for (const scene of SCENES) {
     for (const { label, why, id } of wrongs(scene)) {
@@ -33,6 +33,7 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
       await sceneIs(page, scene.id, 'oops');
       assert.equal(await heading(page), why, `${scene.id} ${id}`);
       if (scene.id === 'corner') assert.equal(await opacityOf(page, '.chosen .look'), '1');
+      await readOn(page);
     }
     await sceneIs(page, scene.id, 'choose');
     for (const { label } of wrongs(scene)) {
@@ -52,13 +53,13 @@ test('a player makes the whole trip, tries every wrong choice, and the map remem
     await goOn(page);
   }
   await mapIs(page);
-  assert.equal(await finishedStops(page), '12 of 12 stops finished');
+  assert.equal(await finishedStops(page), `${SCENES.length} of ${SCENES.length} stops finished`);
   await page.waitForSelector('.prize');
   assert.equal(await page.locator('.badge').count(), SCENES.length);
   assert.equal(await page.getByRole('link', { name: 'Play again' }).getAttribute('href'), '#light');
   await page.reload();
   await mapIs(page);
-  assert.equal(await finishedStops(page), '12 of 12 stops finished');
+  assert.equal(await finishedStops(page), `${SCENES.length} of ${SCENES.length} stops finished`);
   assert.equal(await page.locator('.prize').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
@@ -247,6 +248,16 @@ test('the map of a phone shows the car and its stop, however far east they are',
   const [land, ...shown] = await page.locator('.land, [data-id=train], .car').evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON()));
   assert.equal(shown.length, 2);
   for (const { left, right } of shown) assert.ok(left > land.left && right < land.right);
+  await context.close();
+});
+
+test('the map of a phone first slides from its far side to the car', async () => {
+  const { page, context } = await open(browser, {
+    device: IPHONE,
+    calm: false,
+    init: () => addEventListener('scroll', ({ target }) => (window.farthest = Math.max(window.farthest ?? 0, target.scrollLeft)), true),
+  });
+  await page.waitForFunction(() => window.farthest > 40 && document.querySelector('.ground').scrollLeft === 0);
   await context.close();
 });
 

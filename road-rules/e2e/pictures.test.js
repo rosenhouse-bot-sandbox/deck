@@ -218,6 +218,28 @@ test('the line that the player picks is painted on the road, as far as the hill'
   await context.close();
 });
 
+test('every picture paints its two lines on the road', async () => {
+  const { page, context } = await open(browser, { at: '#half' });
+  const scene = sceneOf('half');
+  await sceneIs(page, 'half', 'choose');
+  const pictures = await picturesOn(page);
+  const places = Array.from({ length: 18 }, (_, i) => -150 + i * 20);
+  const parts = await countColors(
+    page,
+    pictures.flatMap((picture) => [-8, 8].flatMap((across) => places.map((y) => circleAt(scene, picture, [MIDDLE + across, y], 4, YELLOW)))),
+  );
+  const looks = pictures.map(({ label }, i) => {
+    const lines = [0, 1].map((j) => parts.slice((2 * i + j) * places.length, (2 * i + j + 1) * places.length).filter((part) => part > 0.2).length / places.length);
+    return [scene.options.find((option) => option.label === label).line, ...lines.map((painted) => (painted > 0.95 ? 'solid' : painted > 0.3 ? 'broken' : 'none'))];
+  });
+  assert.deepEqual(looks.toSorted(), [
+    ['double', 'solid', 'solid'],
+    ['mine', 'solid', 'broken'],
+    ['theirs', 'broken', 'solid'],
+  ]);
+  await context.close();
+});
+
 test('the player puts the picked sign on the post', async () => {
   const { page, context } = await open(browser, { at: '#sign' });
   const scene = sceneOf('sign');

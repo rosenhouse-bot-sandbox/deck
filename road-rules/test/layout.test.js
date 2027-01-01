@@ -9,7 +9,7 @@ import { nameBox } from '../tools/art/names.js';
 import { SCREENS } from './screens.js';
 
 // The place in the picture, as [x, y, width, height].
-const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250], sisters: [362, 84, 440, 170], lighthouse: [541, 112, 85, 150] };
+const LANDMARKS = { coast: [398, 72, 206, 198], gorge: [484, 112, 52, 240], hood: [455, 122, 292, 234], hills: [440, 270, 300, 80], lake: [460, 172, 220, 90], city: [440, 44, 310, 218], tulips: [420, 166, 126, 216], vines: [496, 116, 130, 180], wheat: [400, 70, 220, 330], canyon: [396, 48, 320, 250], sisters: [362, 84, 440, 170], lighthouse: [541, 112, 85, 150], gulch: [420, 120, 340, 200], steens: [420, 122, 340, 130], orchard: [480, 110, 220, 120], butte: [440, 150, 260, 110], astoria: [420, 110, 340, 160] };
 const every = Object.entries(SCREENS).flatMap(([name, screen]) => SCENES.map((scene) => [name, scene.id, screen, scene]));
 
 const right = ({ x, width }) => x + width;

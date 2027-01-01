@@ -41,7 +41,16 @@ function road(kind) {
     const x = (y, across) => 52 + across * (18 + (y - 8) * 0.255);
     return fill([[x(y0, from), y0], [x(y0, to), y0], [x(y1, to), y1], [x(y1, from), y1]], color);
   };
-  const dashes = [[22, 40], [54, 80], [98, 124]].map(([y0, y1]) => strip(y0, y1, -0.11, 0.11, kind === 'white' ? CREAM : YELLOW)).join('');
+  const dashes = (from, to, color = YELLOW) => [[22, 40], [54, 80], [98, 124]].map(([y0, y1]) => strip(y0, y1, from, to, color)).join('');
+  const [left, right] = [[-0.24, -0.08], [0.08, 0.24]];
+  const solid = (side) => strip(20, 124, ...side, YELLOW);
+  const lines = {
+    broken: () => dashes(-0.11, 0.11),
+    white: () => dashes(-0.11, 0.11, CREAM),
+    double: () => solid(left) + solid(right),
+    mine: () => solid(left) + dashes(...right),
+    theirs: () => dashes(...left) + solid(right),
+  };
   return (
     fill('M0 0H104V34H0Z', '#8db9a8') +
     fill('M0 20Q26 4 52 14T104 18V34H0Z', '#b5432e') +
@@ -50,7 +59,7 @@ function road(kind) {
     strip(20, 124, -1, 1, ROAD) +
     strip(20, 124, -0.9, -0.85, CREAM) +
     strip(20, 124, 0.85, 0.9, CREAM) +
-    (kind === 'double' ? strip(20, 124, -0.24, -0.08, YELLOW) + strip(20, 124, 0.08, 0.24, YELLOW) : dashes)
+    lines[kind]()
   );
 }
 
@@ -69,10 +78,12 @@ export const things = {
   'line-broken': picture(road('broken'), 104, 124, 0, 0),
   'line-double': picture(road('double'), 104, 124, 0, 0),
   'line-white': picture(road('white'), 104, 124, 0, 0),
+  'line-mine': picture(road('mine'), 104, 124, 0, 0),
+  'line-theirs': picture(road('theirs'), 104, 124, 0, 0),
 };
 
 // The map shows a circle [x, y, radius] of each landscape.
-const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112], tulips: [470, 290, 150], vines: [560, 222, 136], wheat: [500, 210, 150], canyon: [560, 196, 158], sisters: [560, 186, 128], lighthouse: [560, 196, 108] };
+const VIEWS = { coast: [512, 176, 118], gorge: [508, 262, 170], hood: [591, 226, 128], hills: [591, 292, 96], lake: [562, 196, 104], city: [462, 130, 112], tulips: [470, 290, 150], vines: [560, 222, 136], wheat: [500, 210, 150], canyon: [560, 196, 158], sisters: [560, 186, 128], lighthouse: [560, 196, 108], gulch: [591, 250, 190], steens: [600, 222, 130], orchard: [600, 190, 130], butte: [606, 214, 120], astoria: [560, 330, 210] };
 
 export function medal(place, landscape, size) {
   const [x, y, radius] = VIEWS[place];
