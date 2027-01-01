@@ -120,7 +120,7 @@ function saveOffline(games) {
   return Promise.all(
     workers.map(async (worker) => {
       const registration = await navigator.serviceWorker.register(worker);
-      // A new worker needs no update, and in WebKit one can stop the player from opening the game.
+      // WebKit can fail to open a game whose worker gets an update while it installs.
       if (registration.active) await registration.update();
     }),
   );
