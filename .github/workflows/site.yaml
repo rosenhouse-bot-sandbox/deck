@@ -104,5 +104,9 @@ jobs:
     concurrency:
       group: pages
     steps:
+      # GitHub Pages sometimes fails a good deploy.
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4

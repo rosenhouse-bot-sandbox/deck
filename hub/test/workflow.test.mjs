@@ -29,3 +29,13 @@ test('each shard job runs its own shard', () => {
 test('deploy waits for the browser tests', () => {
   assert.match(workflow, /^ +needs: \[build, e2e\]$/m);
 });
+
+test('a failed deploy gets one more try, and the job fails when both fail', () => {
+  const [, deployJob] = workflow.split(/^  deploy:$/m);
+  const [, first, retry = ''] = deployJob.split(/^ +- /m);
+  for (const step of [first, retry]) assert.match(step, /^ *uses: actions\/deploy-pages@/m);
+  assert.match(first, /^id: deploy$/m);
+  assert.match(first, /^ +continue-on-error: true$/m);
+  assert.match(retry, /^if: steps\.deploy\.outcome == 'failure'$/m);
+  assert.doesNotMatch(retry, /continue-on-error/);
+});
