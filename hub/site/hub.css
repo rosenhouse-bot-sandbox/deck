@@ -24,6 +24,7 @@ body {
 
 header { padding: clamp(12px, 3vh, 28px) var(--edge) 0; text-align: center; }
 h1 { margin: 0; font-size: clamp(1.6rem, 5vmin, 2.25rem); letter-spacing: 0.02em; }
+#status { margin: 0; }
 
 main {
   container-type: size;
@@ -106,9 +107,6 @@ main {
 }
 
 .title { display: block; padding: 14px 18px; font-size: 1.5rem; font-weight: 600; }
-
-#status { padding: var(--edge); color: var(--muted); text-align: center; }
-#status:empty { display: none; }
 
 footer {
   display: flex;

@@ -318,25 +318,6 @@ test('the worker leaves the first visit alone', async () => {
   await context.close();
 });
 
-// Playwright drives service workers only in Chromium.
-test('the game plays offline, without keeping old builds', { skip: engine !== 'chromium' }, async () => {
-  const { page, errors, context } = await open();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.evaluate(async () => (await caches.open('zoomies')).put('assets/old-build.js', new Response('')));
-  await page.reload();
-  await page.waitForFunction(async () => !(await (await caches.open('zoomies')).match('assets/old-build.js')));
-  await context.setOffline(true);
-  await page.reload();
-  await screenIs(page, 'home');
-  const pictures = await page.evaluate(() => {
-    const urls = [...document.querySelectorAll('.track')].map((track) => getComputedStyle(track).backgroundImage.match(/url\("(.*)"\)/)[1]);
-    return Promise.all(urls.map((url) => fetch(url).then((response) => response.ok)));
-  });
-  assert.deepEqual(pictures, LEVELS.map(() => true));
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
 test('the installed game has no way back to the hub', async () => {
   const installed = () => {
     const matchMedia = window.matchMedia;

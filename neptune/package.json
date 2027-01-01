@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.mjs && node ../hub/offline.mjs dist",
     "test": "node --test 'test/*.test.mjs'",
     "e2e": "node --test --test-concurrency=1 --test-timeout=600000 e2e/game.test.mjs",
     "e2e:webkit": "E2E_BROWSER=webkit node --test --test-timeout=600000 e2e/game.test.mjs"

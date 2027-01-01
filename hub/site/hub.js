@@ -114,6 +114,18 @@ addEventListener('pageshow', (e) => {
   if (e.persisted) readers.clear();
 });
 
+// Saves the hub and every game on this device, so that they all open offline.
+function saveOffline(games) {
+  const workers = ['sw.js', ...games.map((game) => game.worker).filter(Boolean)];
+  return Promise.all(
+    workers.map(async (worker) => {
+      const registration = await navigator.serviceWorker.register(worker);
+      // A new worker needs no update, and in WebKit one can stop the player from opening the game.
+      if (registration.active) await registration.update();
+    }),
+  );
+}
+
 async function load() {
   try {
     const response = await fetch('games.json');
@@ -121,6 +133,9 @@ async function load() {
     const games = await response.json();
     list.append(...games.map(card));
     select(current(), !IOS);
+    if (location.hash === '#unsaved') status.textContent = 'That game is not saved on this device yet. Open it once with internet.';
+    // Offline, there is nothing to update.
+    saveOffline(games).catch(() => {});
   } catch {
     status.textContent = 'Could not load the list of games.';
   }

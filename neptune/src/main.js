@@ -262,6 +262,7 @@ function poll(now) {
   requestAnimationFrame(poll);
 }
 
+navigator.serviceWorker?.register('./sw.js');
 // Without storage the game can still be added and played.
 files = await store.get('game').catch((error) => void console.error(error));
 showScreen(files ? 'ready' : 'add');

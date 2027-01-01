@@ -58,7 +58,8 @@ async function visitAs(options, touchPoints) {
 }
 
 async function visit(options, touchPoints) {
-  context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, ...options });
+  // A worker would serve the files that a test takes away.
+  context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, serviceWorkers: 'block', ...options });
   page = await context.newPage();
   if (touchPoints) await page.addInitScript((n) => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => n }), touchPoints);
   page.setDefaultTimeout(10_000);
