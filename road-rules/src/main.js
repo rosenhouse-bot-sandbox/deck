@@ -139,6 +139,7 @@ sceneScreen.querySelector('.back').addEventListener('click', (event) => {
 clickOnTouch(document.body);
 addEventListener('resize', resize);
 for (const type of ['touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), { capture: true });
+navigator.serviceWorker?.register('./sw.js');
 resize();
 route();
 requestAnimationFrame(loop);

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ../hub/offline.mjs dist",
     "test": "vitest run",
     "pictures": "node tools/pictures.js",
     "e2e": "node --test --test-timeout=600000 e2e/*.test.js",

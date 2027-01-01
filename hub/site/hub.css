@@ -71,6 +71,7 @@ main {
 
 #games a {
   display: block;
+  position: relative;
   border-radius: 14px;
   background: var(--card);
   color: inherit;
@@ -106,6 +107,16 @@ main {
 }
 
 .title { display: block; padding: 14px 18px; font-size: 1.5rem; font-weight: 600; }
+
+.note {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  padding: 4px 14px;
+  border-radius: 99px;
+  background: var(--bg);
+  font-size: 1.125rem;
+}
+.note:empty { display: none; }
 
 #status { padding: var(--edge); color: var(--muted); text-align: center; }
 #status:empty { display: none; }

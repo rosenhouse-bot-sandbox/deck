@@ -18,7 +18,8 @@ export const SCREENS = {
 };
 
 export async function open(browser, { device = DECK, calm = true, init = () => {}, at = '' } = {}) {
-  const context = await browser.newContext({ ...device, ...(calm && CALM) });
+  // A worker would serve the files that a test takes away.
+  const context = await browser.newContext({ ...device, ...(calm && CALM), serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.addInitScript(init);
   const errors = collectErrors(page);

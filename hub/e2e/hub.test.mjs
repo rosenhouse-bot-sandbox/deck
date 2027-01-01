@@ -6,7 +6,8 @@ import { extname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { catalog } from '../catalog.mjs';
+import { addHub } from '../catalog.mjs';
+import { writeWorker } from '../offline.mjs';
 
 const HUB = fileURLToPath(new URL('../site', import.meta.url));
 // In title order, three to a row at 1280×800. Five rows are more than fit on screen.
@@ -33,8 +34,9 @@ function buildSite() {
       join(dir, 'index.html'),
       `<!doctype html><title>${title}</title><style>@view-transition { navigation: auto; }</style><a href="../">Hub</a>`,
     );
+    writeWorker(dir);
   }
-  writeFileSync(join(root, 'games.json'), JSON.stringify(catalog(root)));
+  addHub(root);
   return root;
 }
 
