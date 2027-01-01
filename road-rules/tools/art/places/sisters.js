@@ -7,7 +7,7 @@ import { snowZone } from '../signs.js';
 const [SNOW, SHADE, BLUE] = ['#fdf6e4', '#c6d3e0', '#94a8c6'];
 
 export default function sisters() {
-  const { ground, rect, stand, post, cottage, put } = createKit('climb');
+  const { ground, rect, stand, post, cottage, put } = createKit('mountain');
   const sky = band(0, 40, '#4f86a0') + wash(34, '#7fb0b4', 6, 3) + wash(84, '#b5d0bd', 6, 8) + wash(132, '#ead9a8', 6, 5) + wash(170, '#f3bf82', 5, 2) + wash(204, '#e99c74', 4, 9);
 
   // South Sister, Middle Sister, and craggy North Sister, as seen from the east.
@@ -42,7 +42,7 @@ export default function sisters() {
   const ridges =
     fill('M-10 300 V226 Q60 196 150 218 Q250 236 340 224 Q440 250 560 246 Q700 252 800 230 Q920 196 1010 214 Q1100 206 1190 190 V320 H-10Z', BLUE) +
     treeline(262, [16, 30], 74, ['#4d6d8c', '#dfe6ea'], 5) +
-    fill('M-10 440 V270 Q120 252 260 268 T560 268 T860 262 T1190 246 V440 H-10Z', '#dbe5ea') +
+    fill('M-10 440 V270 Q120 252 260 268 T560 268 T860 262 T1190 246 V520 H-10Z', '#dbe5ea') +
     treeline(296, [26, 46], 50, ['#2f5d74', '#eef0e8'], 8);
 
   // The road climbs to the pass on the right.
@@ -67,15 +67,16 @@ export default function sisters() {
   const hillside = fill('M700 372 Q780 340 806 318 Q850 268 880 240 Q930 214 980 216 Q1080 226 1190 214 L1400 206 V390 H700Z', '#eef0ea') + fill('M1000 390 Q1060 300 1010 218 Q1080 228 1190 214 L1400 206 V390Z', SHADE);
   const pass = moved(-190, 0, 1, hillside + fill(tapered(7), SHADE) + fill(tapered(0), '#5d5a76'));
 
-  const field =
-    fill('M-10 346 Q200 326 420 344 T800 346 T1190 340 V560 H-10Z', '#f3efe2') +
-    fill('M-10 372 Q180 352 360 372 T760 368 Q900 380 1190 366 V560 H-10Z', SNOW) +
-    fill('M40 398 Q160 384 300 400 Q170 412 40 398Z M640 384 Q760 374 860 388 Q750 398 640 384Z', SHADE);
   const ragged = (y0, y1, color, seed, rough = 5) => {
     const random = createRandom(seed);
     const edge = (y) => Array.from({ length: 121 }, (_, i) => [-1500 + i * 35, y + (random() - 0.5) * rough]);
     return ground([...edge(y0), ...edge(y1).reverse()], color);
   };
+  const drift = (x, y, width, depth) => {
+    const edge = (side) => Array.from({ length: 13 }, (_, i) => [x + (width * i) / 12, y + side * depth * Math.sin((i / 12) * Math.PI) ** 0.8]);
+    return ground([...edge(-0.4), ...edge(0.6).reverse()], SHADE);
+  };
+  const field = ragged(-640, 330, '#f3efe2', 21, 50) + ragged(-430, 330, SNOW, 22, 40) + drift(-420, -250, 520, 60) + drift(760, -330, 620, 60) + drift(130, 40, 360, 34) + drift(980, 20, 420, 40);
   // Snow lies between the tracks of the wheels.
   const road =
     ragged(312, 334, SHADE, 4, 3) +
@@ -86,17 +87,14 @@ export default function sisters() {
     ragged(457, 474, '#e8ebe6', 15) +
     rect(-1500, 394, 2700, 397.4, YELLOW) +
     rect(-1500, 402, 2700, 405.4, YELLOW);
+  // The plow opened a place beside the road.
+  const track = (points) => ground(ribbon(points, 7), '#dfe5e6', 'opacity=".55"');
   const pullOut =
-    ground([[470, 468], [900, 468], [856, 552], [520, 552]], '#75738c') +
-    ground([[500, 480], [868, 480], [862, 486], [506, 486]], '#dfe5e6', 'opacity=".55"') +
-    ground([[520, 512], [848, 512], [842, 517], [526, 517]], '#dfe5e6', 'opacity=".4"') +
-    ground([[526, 540], [856, 540], [852, 546], [534, 546]], '#dfe5e6', 'opacity=".55"');
-  const near = rect(-1500, 466, 2700, 900, SNOW) + ground([[-600, 500], [440, 500], [500, 560], [420, 600], [-600, 640]], '#e6ebe8') + ground([[900, 490], [2000, 500], [2000, 620], [860, 590]], '#e6ebe8');
-  const banks =
-    fill('M392 700 Q470 664 560 676 T760 670 Q840 672 900 690 V720 H392Z', '#dfe6e8') +
-    fill('M-10 716 Q160 668 340 694 T700 690 T1000 684 T1190 690 V850 H-10Z', SHADE) +
-    fill('M-10 734 Q180 690 380 716 T760 710 T1190 712 V850 H-10Z', SNOW) +
-    fill('M120 760 Q300 728 470 764 Q300 780 120 760Z M650 756 Q800 732 980 762 Q800 780 650 756Z', SHADE);
+    ground([[452, 456], [904, 456], [836, 556], [506, 556]], '#e8ebe6') +
+    ground([[470, 452], [884, 452], [822, 548], [520, 548]], '#6a6682') +
+    track([[430, 446], [500, 452], [560, 484], [610, 497], [720, 497], [790, 480], [850, 452]]) +
+    track([[470, 460], [530, 484], [584, 520], [640, 531], [726, 531], [800, 508], [872, 460]]);
+  const near = rect(-1500, 466, 2700, 900, SNOW) + drift(-300, 540, 640, 26) + drift(860, 530, 560, 26) + drift(330, 604, 380, 16) + drift(720, 616, 330, 14) + drift(-60, 640, 420, 18);
 
   const fir = (x, y, height) => {
     const tiers = 5;
@@ -144,11 +142,8 @@ export default function sisters() {
     const [x, y, r] = [random() * 1180, random() * 844, 1.1 + random() * 2.6];
     return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${SNOW}" opacity=".85"/>`;
   }).join('');
-  // What is not on the plan leans like the road.
-  const lean = (art) => `<g transform="translate(590 0) skewY(-6.5) translate(-590 0)">${art}</g>`;
-  const front = fill('M-10 850 V800 Q120 776 300 806 T700 800 T1190 796 V850Z', '#e6ebe8');
   return poster(
-    sky + cloud(270, 96, 150, '#b5d0bd', 9) + cloud(820, 84, 170, '#b5d0bd', 9) + south + north + middle + ridges + pass + lean(field) + near + road + pullOut + props + nameSign('sisters') + lean(banks + front) + flakes,
+    sky + cloud(270, 96, 150, '#b5d0bd', 9) + cloud(820, 84, 170, '#b5d0bd', 9) + south + north + middle + ridges + pass + field + near + road + pullOut + props + nameSign('sisters') + flakes,
     37,
   );
 }

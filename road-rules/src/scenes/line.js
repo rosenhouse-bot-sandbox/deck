@@ -1,9 +1,7 @@
 import { DOWN, UP, leg, straight } from '../motion.js';
 import { equals, noPassing, thing } from '../pictograms.js';
-import { LEFT_LANE, RIGHT_LANE } from '../road.js';
+import { BEYOND_THE_HILL, LEFT_LANE, ON_THE_HILL, RIGHT_LANE } from '../road.js';
 
-const BEYOND_THE_HILL = [LEFT_LANE, -900];
-const ON_THE_HILL = [LEFT_LANE, -380];
 const BEHIND = [RIGHT_LANE, 570];
 
 // The red car trusts the line, passes the tractor, and meets a truck.

@@ -23,7 +23,7 @@ function spire(x, foot, width, height, [lit, body, shade], seed) {
     return `<ellipse cx="${x + across}" cy="${foot - height * up}" rx="${r}" ry="${r * 1.7}" fill="#5e2e26" opacity=".62"/>`;
   });
   const crack = (at) => fill([[x + at * width, foot], [x + at * width * 0.62, foot - height * 0.66], [x + at * width + width * 0.05, foot]], shade, 'opacity=".8"');
-  return fill(outline, body) + fill([...left, top, ...ridge.toReversed()].slice(0, steps + 2).concat([[x - width * 0.2, foot]]), lit) + fill(face, body) + fill([...right.toReversed(), [x + width * 0.24, foot], [x + width * 0.16, foot - height * 0.5]], shade) + crack(-0.24) + crack(0.1) + holes.join('');
+  return fill(outline, body) + fill([...left, top, ridge.at(-1), [x - width * 0.2, foot]], lit) + fill(face, body) + fill([...right.toReversed(), [x + width * 0.24, foot], [x + width * 0.16, foot - height * 0.5]], shade) + crack(-0.24) + crack(0.1) + holes.join('');
 }
 
 const sage = fill('M4 0L60 -14L52 -20L0 -6Z', INK, 'opacity=".26"') + fill('M-22 0Q-26 -16 -14 -18Q-12 -32 2 -28Q16 -32 18 -18Q28 -14 22 0Z', '#8fa88a') + fill('M2 0Q8 -14 4 -28Q16 -32 18 -18Q28 -14 22 0Z', '#557266');

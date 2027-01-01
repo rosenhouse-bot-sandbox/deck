@@ -229,7 +229,7 @@ function person({ coat, hip = 17, stretch = 1 }) {
 }
 
 function driver() {
-  const { model, add, head, walk } = person({ coat: 'yellow', hip: 24, stretch: 1.15 });
+  const { model, add, head, walk } = person({ coat: 'yellow', hip: 21, stretch: 1.05 });
   add(BALL, plain('teal'), 0, head + 6, 0, [11.4, 8, 11]);
   add(BALL, plain('white'), 0, head + 15, 0, [4, 4, 4]);
   return { model, walk };
@@ -406,7 +406,7 @@ function lampOf({ color, at, radius }) {
   return lamp;
 }
 
-// `place` moves the `body` and the `shadow`. `lit` names the lamps and chains that are on. `steer` turns the front wheels to the right, in degrees.
+// `place` moves the `body`, and the `shadow` on the `ground`. `lit` names the lamps and chains that are on. `steer` turns the front wheels to the right, in degrees.
 export function createVehicle({ model: kind, ...details }, pictures) {
   const { model, lamps = {}, sign, walk, arm, front = [], chains = [] } = MODELS[kind](details);
   const body = new THREE.Group();
@@ -431,10 +431,10 @@ export function createVehicle({ model: kind, ...details }, pictures) {
     body,
     shadow: cast,
     isPerson: Boolean(walk),
-    place(matrix, heading, { lit = [], swing = 0, raised = 0, steer = 0 } = {}) {
+    place(matrix, heading, { ground = matrix, lit = [], swing = 0, raised = 0, steer = 0 } = {}) {
       const turned = (-heading * Math.PI) / 180;
       body.matrix.copy(matrix);
-      cast.matrix.copy(matrix);
+      cast.matrix.copy(ground);
       model.rotation.y = turned;
       cast.material.uniforms.heading.value = turned;
       walk?.(swing);

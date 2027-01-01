@@ -1,7 +1,8 @@
 // The landscapes are SVG posters in a few flat inks, with faceted light and long shadows.
-import { WORLD, project } from '../../src/cameras.js';
+import { CAMERAS, WORLD, project } from '../../src/cameras.js';
 import { SUN } from '../../src/inks.js';
 import { ribbon } from '../../src/marks.js';
+import { mix } from '../../src/motion.js';
 import { ROAD_EDGES } from '../../src/road.js';
 import { CREAM, INK, ROAD, YELLOW, fill, moved, svg } from '../../src/svg.js';
 
@@ -48,7 +49,16 @@ export function createKit(camera) {
   const place = ([x, y, z]) => at(x, y, z);
   const drop = ([x, y, z]) => at(x + SHADOW.x * z, y + SHADOW.y * z);
 
-  const ground = (points, color, attributes) => fill(points.map(place), color, attributes);
+  // An edge bends where the road gets level or steep.
+  const { level = [] } = CAMERAS[camera];
+  const bends = (from, to) =>
+    level
+      .map((x) => (x - from[0]) / (to[0] - from[0]))
+      .filter((k) => k > 0 && k < 1)
+      .sort()
+      .map((k) => from.map((value, i) => mix(value, to[i], k)));
+  const bent = (points) => points.flatMap((from, i) => [from, ...bends(from, points[(i + 1) % points.length])]);
+  const ground = (points, color, attributes) => fill(bent(points).map(place), color, attributes);
   const rect = (x0, y0, x1, y1, color) => ground([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], color);
   const line = (x0, y0, x1, y1, width, color) => ground(ribbon([[x0, y0], [x1, y1]], width), color);
   const cast = (points) => fill(points.map(drop), INK, SHADOW_INK);

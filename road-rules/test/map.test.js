@@ -48,6 +48,13 @@ describe.each(Object.entries(FRAMES))('on the map of an %s', (_, [width, height]
     }
   });
 
+  test.runIf(height > width)('no stop is under the way back to the other games, and the map scrolls until none is under the green button', () => {
+    for (const [x, y] of Object.values(stops)) {
+      expect(x - stop / 2 > 130 || y - stop / 2 > 58).toBe(true);
+      expect(y + stop / 2).toBeLessThan(size.height - 84);
+    }
+  });
+
   test('the map fills the frame, and the state has its real shape', () => {
     expect(size.width).toBeGreaterThanOrEqual(width);
     expect(size.height).toBeGreaterThanOrEqual(height);
@@ -79,13 +86,16 @@ describe.each(Object.entries(FRAMES))('on the map of an %s', (_, [width, height]
 });
 
 test('the license has a star for each stop, and fills those that are finished', () => {
-  const stars = [...license(17, 4).matchAll(/translate\(([\d.]+) ([\d.]+)\)[^>]*><path[^>]*fill="(#\w+)"/g)].map(([, x, y, color]) => ({ x: Number(x), y: Number(y), color }));
-  expect(stars.map(({ color }) => color === YELLOW)).toEqual(Array.from({ length: 17 }, (_, i) => i < 4));
-  expect(new Set(stars.map(({ x, y }) => `${x} ${y}`)).size).toBe(17);
+  const count = SCENES.length;
+  const stars = [...license(count, 4).matchAll(/translate\(([\d.]+) ([\d.]+)\)[^>]*><path[^>]*fill="(#\w+)"/g)].map(([, x, y, color]) => ({ x: Number(x), y: Number(y), color }));
+  expect(stars.map(({ color }) => color === YELLOW)).toEqual(Array.from({ length: count }, (_, i) => i < 4));
+  expect(new Set(stars.map(({ x, y }) => `${x} ${y}`)).size).toBe(count);
   for (const { x, y } of stars) {
     expect(x).toBeGreaterThan(44);
     expect(x).toBeLessThan(94);
     expect(y).toBeGreaterThan(22);
     expect(y).toBeLessThan(60);
+    // The seal of a finished license is here.
+    expect(Math.hypot(x - 37, y - 56)).toBeGreaterThan(14);
   }
 });

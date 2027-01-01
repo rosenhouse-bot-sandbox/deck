@@ -1,4 +1,4 @@
-import { CREAM, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, moved, poster, wash } from '../kit.js';
+import { CREAM, ROAD, YELLOW, band, cloud, createKit, createRandom, fill, poster, wash } from '../kit.js';
 import { ribbon } from '../../../src/marks.js';
 import { curve } from '../../../src/motion.js';
 import { nameSign } from '../names.js';
@@ -6,7 +6,7 @@ import { nameSign } from '../names.js';
 const SNOW = '#fdf6e4';
 
 export default function orchard() {
-  const { ground, rect, line, dash, stand, block, cottage, bush, put } = createKit('crossing');
+  const { ground, rect, line, dash, stand, block, cottage, bush, put } = createKit('freeway');
   const sky = band(0, 50, '#3c7f96') + wash(42, '#6fb0ae', 6, 3) + wash(92, '#a9cfb4', 6, 8) + wash(136, '#ecdfae', 6, 5) + wash(172, '#f3c08a', 5, 2);
   // Mount McLoughlin is a cone, with a hollow on its north side.
   const mountain =

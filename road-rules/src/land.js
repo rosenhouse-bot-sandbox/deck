@@ -35,6 +35,8 @@ const STOPS = {
   left: [-122.77, 45.59], // Portland
 };
 const LICENSE_WIDTH = 100;
+// On an upright screen, the way back to the other games is above the state, and the green button is below it.
+const [ABOVE, BELOW] = [76, 78];
 const SMALLEST_STOP = 44;
 const SMALLEST_LAND = 336;
 
@@ -97,7 +99,7 @@ function shoreAt(river, x) {
 // The green button and the license lie over the map, which leaves room for them.
 export function mapLayout({ width, height }) {
   const upright = height > width;
-  const room = upright ? { x: 0.08 * width, y: 0.1 * height, width: 0.84 * width, height: 0.7 * height } : { x: 0.08 * width, y: 0.1 * height, width: 0.74 * width, height: 0.83 * height };
+  const room = upright ? { x: 0.08 * width, y: Math.max(ABOVE, 0.1 * height), width: 0.84 * width, height: 0.7 * height } : { x: 0.08 * width, y: 0.1 * height, width: 0.74 * width, height: 0.83 * height };
   const land = { height: Math.max(SMALLEST_LAND, Math.min(room.height, room.width / SHAPE)) };
   land.width = land.height * SHAPE;
   const [spareWidth, spareHeight] = [room.width - land.width, room.height - land.height];
@@ -112,7 +114,7 @@ export function mapLayout({ width, height }) {
   return {
     land,
     at,
-    size: { width: width - Math.min(0, spareWidth), height: height - Math.min(0, spareHeight) },
+    size: { width: width - Math.min(0, spareWidth), height: Math.max(height, land.y + land.height + (upright ? BELOW : 0.07 * height)) },
     stops: Object.fromEntries(Object.keys(STOPS).map((id, i) => [id, spots[i]])),
     stop,
     unit,

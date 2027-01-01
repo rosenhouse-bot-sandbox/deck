@@ -10,7 +10,7 @@ const horse = (coat, mane) =>
   fill('M8 -41L20 -58L24 -61L23 -52L14 -36Z M-26 -38Q-40 -34 -37 -14Q-32 -20 -28 -30Z', mane);
 
 export default function steens() {
-  const { rect } = createKit('highway');
+  const { rect } = createKit('desert');
   const sky = band(0, 60, '#3b5f8c') + wash(48, '#6f95ac', 6, 3) + wash(104, '#a9c3b6', 6, 8) + wash(146, '#e9d9a6', 6, 5) + wash(182, '#f2b67c', 5, 2);
   // The east side of the mountain is a steep wall with gorges. Snow stays in them.
   const mountain =
@@ -28,7 +28,7 @@ export default function steens() {
     fill('M-10 470Q300 362 591 357Q880 362 1190 462V850H-10Z', '#dcb876') +
     fill('M-10 640Q330 462 548 364L495 660L455 850H-10Z', '#e8cb8c') +
     fill('M1190 610Q840 440 634 362L695 660L735 850H1190Z', '#c79c5c');
-  const along = (x0, x1, color) => rect(x0, CAMERAS.highway.crest, x1, 780, color);
+  const along = (x0, x1, color) => rect(x0, CAMERAS.desert.crest, x1, 780, color);
   const road = along(509, 673, '#b58a51') + along(523, 659, ROAD) + along(529, 534, CREAM) + along(648, 653, CREAM);
   const random = createRandom(19);
   const bunches = Array.from({ length: 34 }, (_, i) => {

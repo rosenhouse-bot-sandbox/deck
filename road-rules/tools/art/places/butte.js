@@ -25,7 +25,8 @@ export default function butte() {
   const seams = Array.from({ length: 34 }, (_, i) => rect(-400 + i * 56, 288, -398 + i * 56, 318, '#b9ad98')).join('');
   // Nobody painted a line on this street.
   const street = rect(-900, 328, 2100, 332, CREAM) + rect(-900, 332, 2100, 468, ROAD) + rect(-900, 468, 2100, 476, CREAM) + rect(-900, 332, 2100, 340, '#5d5971') + rect(-900, 460, 2100, 468, '#5d5971');
-  const patch = ground([[120, 372], [300, 366], [310, 404], [140, 410]], '#6d6980') + ground([[850, 410], [1010, 402], [1022, 440], [862, 446]], '#6d6980') + `<g opacity=".6">${ground([[430, 352], [470, 346], [560, 356], [610, 350], [612, 353], [560, 360], [470, 350], [431, 355]], '#4b4760')}</g>`;
+  const disc = (x, y, radius, color) => ground(Array.from({ length: 20 }, (_, i) => [x + radius * Math.cos((i * Math.PI) / 10), y + radius * Math.sin((i * Math.PI) / 10)]), color);
+  const manhole = disc(900, 400, 20, '#3a3f58') + disc(900, 400, 16, '#6d6980') + disc(900, 400, 11, '#4b4760');
   const yard = rect(-900, 476, 2100, 490, '#87ab70') + rect(-900, 490, 2100, 524, '#d8cdb8') + rect(-900, 524, 2100, 760, '#7da26c');
   const nearSeams = Array.from({ length: 34 }, (_, i) => rect(-400 + i * 56, 490, -398 + i * 56, 524, '#b9ad98')).join('');
   const leaves = Array.from({ length: 90 }, () => {
@@ -38,7 +39,7 @@ export default function butte() {
       const angle = (Math.PI * 2 * i) / 18;
       return [(cx + Math.cos(angle) * r * (1 + 0.08 * Math.sin(i * wave))) * size, (cy + Math.sin(angle) * r * 0.9 * (1 + 0.08 * Math.cos(i * wave))) * size];
     });
-    const trunk = [[-5, 0], [-3.500, 50], [3.500, 50], [5, 0]].map(([a, b]) => [a * size, b * size]);
+    const trunk = [[-5, 0], [-3.5, 50], [3.5, 50], [5, 0]].map(([a, b]) => [a * size, b * size]);
     return [y, stand(x, y, [blob(0, 86, 48, 2.3), trunk, blob(10, 78, 38, 2.9), blob(-14, 98, 24, 2.1)], [body, '#5b3a34', shade, lit])];
   };
   const ORANGE = ['#f5a04a', '#e07b2e', '#b4552a'];
@@ -74,7 +75,7 @@ export default function butte() {
     [640, bush(250, 640, 30)],
     [640, bush(940, 640, 30)],
   );
-  const chalk = [[640, 497], [654, 497], [668, 490.500], [668, 503.500], [682, 497], [696, 490.500], [696, 503.500], [710, 497]].map(([x, y]) => ground([[x, y], [x + 11, y], [x + 11, y + 11], [x, y + 11]], '#7fb0c4', 'opacity=".9"')).join('');
+  const chalk = [[640, 497], [654, 497], [668, 490.5], [668, 503.5], [682, 497], [696, 490.5], [696, 503.5], [710, 497]].map(([x, y]) => ground([[x, y], [x + 11, y], [x + 11, y + 11], [x, y + 11]], '#7fb0c4', 'opacity=".9"')).join('');
   const front = fill('M-10 850V800Q90 770 200 796T420 850Z M1190 850V792Q1090 766 980 798T780 850Z', '#1f4f55');
-  return poster(sky + cloud(700, 84, 170, '#bcd8b4', 9) + cloud(330, 116, 170, '#bcd8b4', 9) + cloud(930, 72, 180, '#7fbab0', 9) + top + woods + hills + grove + lawn + walk + seams + street + patch + yard + nearSeams + chalk + leaves + props + nameSign('butte') + front, 53);
+  return poster(sky + cloud(700, 84, 170, '#bcd8b4', 9) + cloud(330, 116, 170, '#bcd8b4', 9) + cloud(930, 72, 180, '#7fbab0', 9) + top + woods + hills + grove + lawn + walk + seams + street + manhole + yard + nearSeams + chalk + leaves + props + nameSign('butte') + front, 53);
 }

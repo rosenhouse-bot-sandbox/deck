@@ -20,6 +20,7 @@ export function createMap(section, { scenes, progress, calm }) {
   let hasWon;
   let lengths;
   let drive;
+  let isNew = true;
 
   const medal = (scene) => `<img src="./things/stop-${scene.picture}.webp" alt="" draggable="false">`;
   const stopLink = (scene) => {
@@ -74,10 +75,18 @@ export function createMap(section, { scenes, progress, calm }) {
     placeCar(parked(at));
   }
 
+  // A small screen slides over the state, so that the player knows that there is more of it.
+  function lookAround() {
+    const { scrollLeft } = ground;
+    ground.scrollLeft = ground.scrollWidth;
+    ground.scrollTo({ left: scrollLeft, behavior: 'smooth' });
+  }
   function show(id, { won = false } = {}) {
     at = id;
     hasWon = won;
     draw();
+    if (isNew && ground && !calm()) lookAround();
+    isNew = false;
   }
   frame.addEventListener('click', ({ target }) => {
     if (target.closest('.prize')) show(at);

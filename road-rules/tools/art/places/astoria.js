@@ -2,10 +2,10 @@ import { CAMERAS } from '../../../src/cameras.js';
 import { CREAM, GLASS, ROAD, band, cloud, createKit, createRandom, fill, gull, moved, poster, wash } from '../kit.js';
 import { nameSign } from '../names.js';
 
-const { grade } = CAMERAS.slope;
+const { grade } = CAMERAS.steep;
 
 export default function astoria() {
-  const { ground, rect, cast, bush, fir, put } = createKit('slope');
+  const { ground, rect, cast, bush, fir, put } = createKit('steep');
   const sky = band(0, 40, '#3c6b8c') + wash(34, '#6f9fa6', 6, 3) + wash(80, '#a9c3b0', 6, 8) + wash(124, '#e8d9a6', 6, 5) + wash(160, '#f3bf82', 5, 2) + wash(192, '#e99c74', 4, 9);
   const washington = fill('M-10 250V206Q80 186 180 200T380 196T560 208T760 200V260H-10Z', '#5f7f98') + fill('M-10 256V228Q120 212 260 222T520 224T760 220V262H-10Z', '#46687f');
   const river =
@@ -46,11 +46,11 @@ export default function astoria() {
     const middle = x + width / 2;
     const at = (across, z, depth = y) => [across, depth, z + grade * (middle - across)];
     const quad = (a, b, low, high, color, depth = y) => ground([at(a, high, depth), at(b, high, depth), at(b, low, depth), at(a, low, depth)], color);
-    const window = (across, z, w = 13, h = 22) => quad(across - w / 2 - 2.500, across + w / 2 + 2.500, z - 2.500, z + h + 2.500, CREAM) + quad(across - w / 2, across + w / 2, z, z + h, '#ffd98a') + quad(across - 0.8, across + 0.8, z, z + h, CREAM);
+    const window = (across, z, w = 13, h = 22) => quad(across - w / 2 - 2.5, across + w / 2 + 2.5, z - 2.5, z + h + 2.5, CREAM) + quad(across - w / 2, across + w / 2, z, z + h, '#ffd98a') + quad(across - 0.8, across + 0.8, z, z + h, CREAM);
     const back = y - 64;
     const foot = -Math.abs(grade) * width;
     const side = ground([at(x + width, height), at(x + width, height, back), at(x + width, foot, back), at(x + width, foot)], shade);
-    const wall = quad(x, x + width, foot, height, body) + quad(x, x + width, foot, 8, '#8d8698') + [0.25, 0.5, 0.75].map((k) => quad(x, x + width, 8 + (height - 8) * k, 9.500 + (height - 8) * k, shade)).join('');
+    const wall = quad(x, x + width, foot, height, body) + quad(x, x + width, foot, 8, '#8d8698') + [0.25, 0.5, 0.75].map((k) => quad(x, x + width, 8 + (height - 8) * k, 9.5 + (height - 8) * k, shade)).join('');
     const peak = height + width * 0.52;
     const gable = ground([at(x, height), at(middle, peak), at(x + width, height)], lit) + ground([at(x - 7, height - 5), at(middle, peak + 7), at(x + width + 7, height - 5), at(x + width + 7, height - 12), at(middle, peak - 2), at(x - 7, height - 12)], CREAM);
     const cover = ground([at(middle, peak + 7), at(middle, peak + 7, back), at(x + width + 7, height - 5, back), at(x + width + 7, height - 5)], roofShade) + ground([at(middle, peak + 7), at(middle, peak + 7, back), at(x - 7, height - 5, back), at(x - 7, height - 5)], roofLit);
@@ -63,7 +63,7 @@ export default function astoria() {
   const [cream, teal, blue, brick, gold, slate, rose] = [['#b99f78', '#ead8b4', CREAM], ['#17454b', '#2c7a78', '#66afa1'], ['#17405e', '#2b7299', '#62a9c0'], ['#6e2a2b', '#a8402f', '#d06a47'], ['#a9661a', '#e6a329', '#f8cb5c'], ['#3a3f58', '#56607c', '#7d8aa3'], ['#9c5a62', '#d98f86', '#efb5a4']];
   const yard = rect(-600, 60, 1900, 300, '#5c8b55') + ground([[-600, 150], [1900, 170], [1900, 240], [-600, 220]], '#6f9a6a');
   const walk = rect(-600, 292, 1900, 324, '#d8cdb8') + Array.from({ length: 40 }, (_, i) => rect(-400 + i * 50, 292, -398 + i * 50, 324, '#b9ad98')).join('') + rect(-600, 324, 1900, 332, CREAM);
-  const street = rect(-600, 332, 1900, 468, ROAD) + ground([[100, 380], [260, 376], [268, 410], [112, 414]], '#5d5971') + ground([[820, 392], [930, 388], [938, 418], [826, 424]], '#5d5971');
+  const street = rect(-600, 332, 1900, 468, ROAD);
   // The curb is high enough to stop a wheel.
   const curb = rect(-600, 466, 1900, 470, '#8d8698') + rect(-600, 468, 1900, 480, CREAM) + rect(-600, 480, 1900, 524, '#d8cdb8') + Array.from({ length: 40 }, (_, i) => rect(-400 + i * 50, 480, -398 + i * 50, 524, '#b9ad98')).join('') + rect(-600, 524, 1900, 760, '#5c8b55') + ground([[-600, 580], [1900, 560], [1900, 640], [-600, 660]], '#6f9a6a');
   const props = put(
