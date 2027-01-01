@@ -1,25 +1,32 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { addHub } from '../catalog.mjs';
-import { saveOffline } from '../offline.mjs';
+import { writeWorker } from '../offline.mjs';
 import { createDevice, saved, serve } from './device.mjs';
 
 const HUB = fileURLToPath(new URL('../site', import.meta.url));
+const PAGE = `<!doctype html><title>Maze</title>
+<script>navigator.serviceWorker.register('./sw.js')</script>`;
+const COVER = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"/>';
 
-// Builds the hub with one game, whose page shows the names of its files.
-function build(files) {
+// Builds the hub with a game here, whose page and walls name the build, and a game elsewhere.
+function build(name) {
   const root = mkdtempSync(join(tmpdir(), 'site-'));
-  const game = join(root, 'maze');
-  mkdirSync(game);
-  const scripts = Object.keys(files).map((name) => `<script src="./${name}"></script>`);
-  writeFileSync(join(game, 'index.html'), `<!doctype html><title>Maze</title><script>navigator.serviceWorker.register('./sw.js')</script><body>${scripts.join('')}`);
-  writeFileSync(join(game, 'game.json'), '{ "title": "Maze" }');
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(game, name), `document.body.append('${text} ')`);
-  saveOffline(game);
+  const files = {
+    'maze/index.html': `${PAGE}<body>${name} page <script src="./walls.js"></script><script src="./floor.js"></script>`,
+    'maze/walls.js': `document.body.append('${name} walls ')`,
+    'maze/floor.js': `document.body.append('floor')`,
+    'maze/cover.svg': COVER,
+    'maze/game.json': '{ "title": "Maze", "cover": "cover.svg" }',
+    'viz/game.json': '{ "title": "Viz", "url": "https://viz.example/" }',
+  };
+  for (const folder of ['maze', 'viz']) mkdirSync(join(root, folder));
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
+  writeWorker(join(root, 'maze'));
   cpSync(HUB, root, { recursive: true });
   addHub(root);
   return root;
@@ -30,7 +37,7 @@ let launch;
 let context;
 
 beforeEach(async () => {
-  site = await serve(build({ 'walls.js': 'walls', 'floor.js': 'floor' }));
+  site = await serve(build('old'));
   launch = createDevice();
   context = await launch();
 });
@@ -52,100 +59,163 @@ async function relaunch() {
 }
 
 const text = (page) => page.evaluate(() => document.body.textContent.trim());
+const OLD = 'old page old walls floor';
+const NEW = 'new page new walls floor';
 
 // Makes the browser look for a new build. Returns whether it saved one.
 const update = (page) =>
   page.evaluate(async () => {
     const { installing } = await (await navigator.serviceWorker.ready).update();
     return new Promise((resolve) => {
-      installing.addEventListener('statechange', () => {
-        if (['activated', 'redundant'].includes(installing.state)) resolve(installing.state === 'activated');
-      });
+      installing.addEventListener('statechange', () => resolve(installing.state !== 'redundant'), { once: true });
     });
   });
 
-const savedFiles = (page) =>
-  page.evaluate(async () => {
-    const keys = await (await caches.open('maze')).keys();
-    return keys.map(({ url }) => new URL(url).pathname.replace('/deck/maze/', '')).sort();
-  });
+const card = (page, title) => page.locator('#games a', { hasText: title });
+const words = (page, title) => card(page, title).innerText();
 
 test('after one visit to the hub, it and its games open offline', async () => {
+  site.maxAge = 0;
   await saved(await open(), 2);
   await site.stop();
   await relaunch();
   const page = await open();
-  await page.click('text=Maze');
+  await page.waitForFunction(() => document.querySelector('#games img')?.naturalWidth);
+  await card(page, 'Maze').click();
   await page.waitForURL('**/maze/');
-  assert.equal(await text(page), 'walls floor');
+  assert.equal(await text(page), OLD);
+  assert.equal(await page.evaluate(() => fetch('missing.js').then(() => 'answered', () => 'failed')), 'failed');
 });
+
+test('a card says so until its game is saved', async () => {
+  site.silent = (path) => path === 'maze/walls.js';
+  const page = await open();
+  await card(page, 'Saving…').waitFor();
+  assert.equal(await words(page, 'Viz'), 'V\nViz');
+  site.silent = () => false;
+  site.broken = (path) => path === 'maze/walls.js';
+  site.hangUp();
+  await card(page, 'Needs internet').waitFor();
+  site.broken = () => false;
+  await page.reload();
+  await saved(page, 2);
+  assert.equal(await words(page, 'Maze'), 'Maze');
+  await page.reload();
+  await card(page, 'Maze').waitFor();
+  assert.equal(await words(page, 'Maze'), 'Maze');
+});
+
+for (const [network, lose] of [
+  ['offline', () => site.stop()],
+  ['on a WiFi that never answers', () => (site.silent = () => true)],
+]) {
+  test(`${network}, a game that is not saved leads back to the hub`, async () => {
+    site.broken = (path) => path === 'maze/walls.js';
+    site.maxAge = 0;
+    await saved(await open(), 1);
+    await relaunch();
+    await lose();
+    const page = await open();
+    await page.evaluate(() => (window.left = false));
+    await card(page, 'Maze').click();
+    await page.waitForFunction(() => window.left === undefined);
+    assert.equal(page.url(), site.address);
+    await card(page, 'Maze').waitFor();
+  });
+}
 
 test('a visit to the hub saves new builds of its games', async () => {
   const page = await open();
   await saved(page, 2);
   assert.equal(site.requests.filter((path) => path === 'maze/sw.js').length, 1);
-  site.root = build({ 'hedges.js': 'hedges', 'floor.js': 'floor' });
+  site.root = build('new');
+  site.requests = [];
   await page.reload();
-  while (!(await savedFiles(page)).includes('hedges.js')) await page.waitForTimeout(50);
+  while (!site.requests.includes('maze/walls.js')) await page.waitForTimeout(50);
   await saved(page, 2);
   await site.stop();
   await relaunch();
-  assert.equal(await text(await open('maze/')), 'hedges floor');
+  assert.equal(await text(await open('maze/')), NEW);
 });
 
-test('the hub offline says so when a game is not saved', async () => {
-  writeFileSync(join(site.root, 'games.json'), JSON.stringify([{ title: 'Maze', url: 'maze/' }]));
-  saveOffline(site.root, ['index.html', 'hub.css', 'hub.js', 'nav.js', 'games.json']);
-  await saved(await open(), 1);
-  await site.stop();
+test('a new build shows at once, also to a browser that keeps old files', async () => {
+  await saved(await open('maze/'), 1);
+  site.root = build('new');
   await relaunch();
-  const page = await open();
-  await page.click('text=Maze');
-  const message = page.getByText('That game is not saved on this device yet.');
-  await message.waitFor();
-  const { y, height } = await message.boundingBox();
-  assert.ok(y + height <= page.viewportSize().height, 'the message is on the screen');
-  assert.equal(await page.locator('#games a').count(), 1);
+  const page = await open('maze/');
+  assert.equal(await text(page), NEW);
+  site.root = build('newest');
+  await page.reload();
+  assert.equal(await text(page), 'newest page newest walls floor');
 });
 
-test('a new build shows at once, and only what changed is loaded to save it', async () => {
+test('a page keeps its build while a newer one is saved', async () => {
+  await saved(await open('maze/'), 1);
+  await relaunch();
   const page = await open('maze/');
-  await saved(page, 1);
-  await page.evaluate(async () => (await caches.open('maze')).put('from-an-older-worker.js', new Response()));
-  site.root = build({ 'hedges.js': 'hedges', 'floor.js': 'floor' });
+  site.root = build('new');
   site.requests = [];
   assert.equal(await update(page), true);
-  assert.deepEqual(site.requests.sort(), ['maze/hedges.js', 'maze/index.html', 'maze/sw.js']);
-  assert.deepEqual(await savedFiles(page), ['', 'floor.js', 'game.json', 'hedges.js']);
-  await page.reload();
-  assert.equal(await text(page), 'hedges floor');
+  assert.deepEqual(site.requests.sort(), ['maze/index.html', 'maze/sw.js', 'maze/walls.js'], 'loads only what changed');
+  assert.match(await page.evaluate(async () => (await fetch('walls.js')).text()), /old walls/);
   await site.stop();
   await relaunch();
-  assert.equal(await text(await open('maze/')), 'hedges floor');
+  const next = await open('maze/');
+  assert.equal(await text(next), NEW);
+  const copies = await next.evaluate(async () => {
+    const [name] = await caches.keys();
+    return (await (await caches.open(name)).keys()).filter(({ url }) => url.includes('walls.js')).length;
+  });
+  assert.equal(copies, 1);
 });
 
 test('an old copy of a file is not saved as part of a new build', async () => {
   const page = await open('maze/');
   await saved(page, 1);
   const old = site.root;
-  site.root = build({ 'walls.js': 'hedges', 'floor.js': 'floor' });
+  site.root = build('new');
   site.stale = { 'maze/walls.js': old };
   assert.equal(await update(page), false);
   site.stale = {};
   assert.equal(await update(page), true);
 });
 
-test('a WiFi that never answers is asked only for the page, and a better one shows the new build', async () => {
+test('a WiFi that never answers delays a saved game only a little', async () => {
   site.maxAge = 0;
   await saved(await open('maze/'), 1);
   await relaunch();
-  site.silent = true;
-  site.requests = [];
+  site.silent = () => true;
+  const start = Date.now();
   const page = await open('maze/');
-  assert.equal(await text(page), 'walls floor');
-  assert.ok(!site.requests.some((path) => /walls|floor/.test(path)), `the browser asked for ${site.requests}`);
-  site.silent = false;
-  site.root = build({ 'walls.js': 'hedges', 'floor.js': 'floor' });
-  await page.reload();
-  assert.equal(await text(page), 'hedges floor');
+  assert.ok(Date.now() - start < 8000);
+  assert.equal(await text(page), OLD);
+});
+
+for (const [lost, shown] of [['index.html', OLD], ['walls.js', 'new page old walls floor']]) {
+  test(`a new build whose ${lost} does not arrive leaves no page waiting`, async () => {
+    site.maxAge = 0;
+    await saved(await open('maze/'), 1);
+    await relaunch();
+    site.root = build('new');
+    site.silent = (path) => path === `maze/${lost}`;
+    assert.equal(await text(await open('maze/')), shown);
+  });
+}
+
+test('a saved game opens when the site is broken', async () => {
+  await saved(await open('maze/'), 1);
+  await relaunch();
+  site.broken = (path) => path === 'maze/sw.js';
+  assert.equal(await text(await open('maze/')), OLD);
+  site.root = build('new');
+  site.broken = (path) => path === 'maze/index.html';
+  assert.equal(await text(await open('maze/')), OLD);
+});
+
+test('a game whose saved files are gone opens from the network', async () => {
+  const page = await open('maze/');
+  await saved(page, 1);
+  await page.evaluate(async () => Promise.all((await caches.keys()).map((name) => caches.delete(name))));
+  await relaunch();
+  assert.equal(await text(await open('maze/')), OLD);
 });

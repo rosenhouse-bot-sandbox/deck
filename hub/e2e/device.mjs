@@ -16,11 +16,13 @@ const TYPES = {
 
 // Serves a site under /deck/, as Pages does.
 export async function serve(root) {
-  const site = { root, maxAge: 600, silent: false, requests: [], stale: {} };
+  const nothing = () => false;
+  const site = { root, maxAge: 600, requests: [], silent: nothing, broken: nothing, stale: {} };
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname.replace('/deck/', '').replace(/(^|\/)$/, '$1index.html');
     site.requests.push(path);
-    if (site.silent) return;
+    if (site.silent(path)) return;
+    if (site.broken(path)) return response.writeHead(503).end();
     try {
       const body = readFileSync(join(site.stale[path] ?? site.root, path));
       response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': `max-age=${site.maxAge}` }).end(body);
@@ -30,9 +32,10 @@ export async function serve(root) {
   });
   await new Promise((resolve) => server.listen(0, resolve));
   site.address = `http://localhost:${server.address().port}/deck/`;
+  site.hangUp = () => server.closeAllConnections();
   // Playwright's own offline mode does not reach service workers in WebKit.
   site.stop = () => {
-    server.closeAllConnections();
+    site.hangUp();
     return new Promise((resolve) => server.close(resolve));
   };
   return site;

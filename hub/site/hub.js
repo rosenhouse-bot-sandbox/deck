@@ -38,7 +38,10 @@ function card(game) {
   const title = document.createElement('span');
   title.className = 'title';
   title.textContent = game.title;
-  link.append(cover, title);
+  const note = document.createElement('span');
+  note.className = 'note';
+  link.append(cover, title, note);
+  if (game.worker) save(game.worker, (words) => (note.textContent = words));
   link.addEventListener('focus', () => remember(link.getAttribute('href')));
   const item = document.createElement('li');
   item.append(link);
@@ -114,28 +117,41 @@ addEventListener('pageshow', (e) => {
   if (e.persisted) readers.clear();
 });
 
-// Saves the hub and every game on this device, so that they all open offline.
-function saveOffline(games) {
-  const workers = ['sw.js', ...games.map((game) => game.worker).filter(Boolean)];
-  return Promise.all(
-    workers.map(async (worker) => {
-      const registration = await navigator.serviceWorker.register(worker);
-      // WebKit can fail to open a game whose worker gets an update while it installs.
-      if (registration.active) await registration.update();
-    }),
-  );
+const isSaved = (worker) =>
+  new Promise((resolve, reject) => {
+    const check = () => {
+      if (worker.state === 'activated') resolve();
+      if (worker.state === 'redundant') reject(new Error('The files did not all arrive.'));
+    };
+    worker.addEventListener('statechange', check);
+    check();
+  });
+
+// Saves a page on this device, so that it opens offline. `say` gets the words for the player meanwhile.
+async function save(worker, say = () => {}) {
+  const { serviceWorker } = navigator;
+  const { href } = new URL(worker, location);
+  const known = (await serviceWorker.getRegistrations()).find(({ active }) => active?.scriptURL === href);
+  // Offline, there is nothing to update. WebKit can fail to open a game whose worker updates while it installs.
+  if (known) return known.update().catch(() => {});
+  try {
+    say('Saving…');
+    const { installing, waiting, active } = await serviceWorker.register(worker);
+    await isSaved(installing ?? waiting ?? active);
+    say('');
+  } catch {
+    say('Needs internet');
+  }
 }
 
 async function load() {
+  save('sw.js');
   try {
     const response = await fetch('games.json');
     if (!response.ok) throw new Error(response.statusText);
     const games = await response.json();
     list.append(...games.map(card));
     select(current(), !IOS);
-    if (location.hash === '#unsaved') status.textContent = 'That game is not saved on this device yet. Open it once with internet.';
-    // Offline, there is nothing to update.
-    saveOffline(games).catch(() => {});
   } catch {
     status.textContent = 'Could not load the list of games.';
   }

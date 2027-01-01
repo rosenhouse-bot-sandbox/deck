@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { saveOffline } from './offline.mjs';
+import { writeWorker } from './offline.mjs';
 
 // Resolves `path` from the game's folder to the site root, and checks the file is there.
 function local(root, dir, path, field) {
@@ -43,7 +43,7 @@ export function addHub(root) {
   if (!games.length) throw new Error(`no game.json under ${root}`);
   writeFileSync(join(root, 'games.json'), `${JSON.stringify(games, null, 2)}\n`);
   const files = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name);
-  saveOffline(root, [...files, ...games.flatMap(({ cover }) => cover ?? [])]);
+  writeWorker(root, [...files, ...games.flatMap(({ cover }) => cover ?? [])]);
   return games;
 }
 
