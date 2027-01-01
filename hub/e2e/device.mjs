@@ -18,10 +18,9 @@ const TYPES = {
 export async function serve(root) {
   const nothing = () => false;
   const site = { root, maxAge: 600, requests: [], silent: nothing, broken: nothing, stale: {} };
-  const server = createServer((request, response) => {
-    const path = new URL(request.url, 'http://x').pathname.replace('/deck/', '').replace(/(^|\/)$/, '$1index.html');
-    site.requests.push(path);
-    if (site.silent(path)) return;
+  const unanswered = [];
+  function answer(path, response) {
+    if (site.silent(path)) return unanswered.push(() => answer(path, response));
     if (site.broken(path)) return response.writeHead(503).end();
     try {
       const body = readFileSync(join(site.stale[path] ?? site.root, path));
@@ -29,13 +28,21 @@ export async function serve(root) {
     } catch {
       response.writeHead(404).end();
     }
+  }
+  const server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://x').pathname.replace('/deck/', '').replace(/(^|\/)$/, '$1index.html');
+    site.requests.push(path);
+    answer(path, response);
   });
   await new Promise((resolve) => server.listen(0, resolve));
   site.address = `http://localhost:${server.address().port}/deck/`;
-  site.hangUp = () => server.closeAllConnections();
+  site.speak = () => {
+    site.silent = nothing;
+    unanswered.splice(0).forEach((late) => late());
+  };
   // Playwright's own offline mode does not reach service workers in WebKit.
   site.stop = () => {
-    site.hangUp();
+    server.closeAllConnections();
     return new Promise((resolve) => server.close(resolve));
   };
   return site;

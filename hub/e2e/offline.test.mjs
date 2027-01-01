@@ -87,14 +87,13 @@ test('after one visit to the hub, it and its games open offline', async () => {
   assert.equal(await page.evaluate(() => fetch('missing.js').then(() => 'answered', () => 'failed')), 'failed');
 });
 
-test('a card says so until its game is saved', async () => {
+test('a card shows that its game is being saved, or could not be', async () => {
   site.silent = (path) => path === 'maze/walls.js';
   const page = await open();
   await card(page, 'Saving…').waitFor();
   assert.equal(await words(page, 'Viz'), 'V\nViz');
-  site.silent = () => false;
   site.broken = (path) => path === 'maze/walls.js';
-  site.hangUp();
+  site.speak();
   await card(page, 'Needs internet').waitFor();
   site.broken = () => false;
   await page.reload();
@@ -191,16 +190,43 @@ test('a WiFi that never answers delays a saved game only a little', async () => 
   assert.equal(await text(page), OLD);
 });
 
-for (const [lost, shown] of [['index.html', OLD], ['walls.js', 'new page old walls floor']]) {
-  test(`a new build whose ${lost} does not arrive leaves no page waiting`, async () => {
-    site.maxAge = 0;
-    await saved(await open('maze/'), 1);
-    await relaunch();
-    site.root = build('new');
-    site.silent = (path) => path === `maze/${lost}`;
-    assert.equal(await text(await open('maze/')), shown);
-  });
-}
+test('a new build shows only once all of it has arrived', async () => {
+  site.maxAge = 0;
+  await saved(await open('maze/'), 1);
+  await relaunch();
+  site.root = build('new');
+  site.silent = (path) => path === 'maze/walls.js';
+  const page = await open('maze/');
+  assert.equal(await text(page), OLD);
+  site.speak();
+  await page.reload();
+  assert.equal(await text(page), NEW);
+});
+
+// Both builds wait for the open page to close.
+test('a build does not drop the files of the next one', async () => {
+  site.maxAge = 0;
+  await saved(await open('maze/'), 1);
+  await relaunch();
+  const page = await open('maze/');
+  site.root = build('new');
+  await update(page);
+  site.root = build('newest');
+  site.silent = (path) => path === 'maze/index.html';
+  site.requests = [];
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready).update());
+  while (!site.requests.includes('maze/index.html')) await page.waitForTimeout(50);
+  // The walls are saved by then.
+  await page.waitForTimeout(500);
+  const hub = await open('games.json');
+  await page.close();
+  await hub.waitForTimeout(500);
+  site.speak();
+  await saved(hub, 1);
+  await site.stop();
+  await relaunch();
+  assert.equal(await text(await open('maze/')), 'newest page newest walls floor');
+});
 
 test('a saved game opens when the site is broken', async () => {
   await saved(await open('maze/'), 1);
@@ -212,10 +238,17 @@ test('a saved game opens when the site is broken', async () => {
   assert.equal(await text(await open('maze/')), OLD);
 });
 
-test('a game whose saved files are gone opens from the network', async () => {
+test('a game that lost its files saves them again', async () => {
+  site.maxAge = 0;
   const page = await open('maze/');
   await saved(page, 1);
   await page.evaluate(async () => Promise.all((await caches.keys()).map((name) => caches.delete(name))));
+  await relaunch();
+  site.broken = (path) => path === 'maze/sw.js';
+  assert.equal(await text(await open('maze/')), OLD);
+  site.broken = () => false;
+  await open('maze/');
+  await site.stop();
   await relaunch();
   assert.equal(await text(await open('maze/')), OLD);
 });
